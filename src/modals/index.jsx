@@ -9,8 +9,9 @@ import { AddressModal } from '../pages/client/address/AddressModal.jsx';
 import { HistoryModal, UrgentModal } from '../pages/asc/History.jsx';
 import { CloseoutModal } from '../pages/asc/Closeout.jsx';
 import { CallModal } from '../pages/asc/Outreach.jsx';
+import { DroppedModal } from '../pages/asc/Dropped.jsx';
 
-const DIALOGS = { search: SearchModal, missing: MissingModal, issue: IssueModal, address: AddressModal, ascHistory: HistoryModal, ascUrgent: UrgentModal, ascCloseout: CloseoutModal, ascCall: CallModal };
+const DIALOGS = { search: SearchModal, missing: MissingModal, issue: IssueModal, address: AddressModal, ascHistory: HistoryModal, ascUrgent: UrgentModal, ascCloseout: CloseoutModal, ascCall: CallModal, ascDropped: DroppedModal };
 
 export function Modals() {
   const [modal] = usePref('modal', null);

@@ -3,49 +3,68 @@ import { Icon } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
 import { useStarred, useMyActions, useMyNotes, useClientsById, useSession } from '../../state/data.js';
 import { Link } from '../../router.jsx';
-import { Segmented, Loaded } from '../../ui/controls.jsx';
+import { Segmented, Loaded, Table } from '../../ui/controls.jsx';
+import { AscStatus, FlagChips, StatusPill } from '../asc/parts.jsx';
+import { usDate } from '../../data/asc.js';
 import { ActionRow, NoteRow, StarButton, CopyButton, clientRoute } from '../../ui/records.jsx';
 import { byDueAsc, displayName, fullName, isOverdue, sortKey } from '../../lib.js';
 import { SearchLaunch, ALL, colabScope } from './HubShell.jsx';
 
-const PER_PAGE = 8;
+const PER_PAGE = 10;
 
-function StarredCarousel({ scope }) {
+// Starred clients as a table (v5): where each stands with ASC, when they were last contacted, their last event and
+// what's flagged. The star works as in ClientView.
+const STAR_SPEC = { grid: '44px minmax(150px,1.4fr) minmax(130px,1fr) minmax(110px,.9fr) minmax(130px,1fr) minmax(180px,2fr)', min: 820 };
+function StarredTable({ scope }) {
   const { query, clients } = useStarred();
+  const { staffName } = useSession();
   const [pageRaw, setPage] = usePref('home.starPage', 0);
-  const starred = clients.filter(scope.client).sort((a, b) => (sortKey(b.favorited, 'date') > sortKey(a.favorited, 'date') ? 1 : -1));
+  const starred = clients.filter(scope.client).sort((a, b) => {
+    const la = a.asc && a.asc.lastContact ? a.asc.lastContact.at : '', lb = b.asc && b.asc.lastContact ? b.asc.lastContact.at : '';
+    return la !== lb ? (la < lb ? 1 : -1) : displayName(a).localeCompare(displayName(b));
+  });
   const pages = Math.max(1, Math.ceil(starred.length / PER_PAGE));
   const page = Math.min(pageRaw, pages - 1);
   const shown = starred.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
   return (
     <section className="panel-card" aria-labelledby="starred-h">
       <div className="card-head">
-        <h2 className="card-title" id="starred-h"><Icon name="star" size={22} />My Starred Clients {query.ready && <span>({shown.length} of {starred.length})</span>}</h2>
+        <h2 className="card-title" id="starred-h"><Icon name="star" size={22} />My Starred Clients {query.ready && <span>({starred.length})</span>}</h2>
         <Link className="link-btn is-small is-inline" to="#starred-clients"><Icon name="external" size={14} />View All Starred Clients</Link>
       </div>
       <Loaded query={query} what="starred clients">{() => (starred.length ? (
-        <div className="carousel">
-          <button type="button" className="carousel-btn" aria-label="Previous starred clients" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon name="chevronLeft" size={30} /></button>
-          <div className="star-grid">
-            {shown.map((c) => (
-              <div className="star-card" key={c.id}>
-                <div className="star-card-top">
-                  <Link className="link-btn" to={clientRoute(c.id)}><Icon name={c.household ? 'users' : 'user'} /><span>{displayName(c)}</span></Link>
-                  <StarButton client={c} />
+        <>
+          <Table label="Starred clients" spec={STAR_SPEC} empty="No starred clients."
+            head={['Star', 'Client', 'Status', 'Last contacted', 'Last event', 'Flags'].map((h) => <div className="th" role="columnheader" key={h}>{h === 'Star' ? <span className="sr-only">Star</span> : h}</div>)}>
+            {shown.map((c) => {
+              const a = c.asc, last = a && a.lastContact;
+              return (
+                <div className="tr is-row is-ruled" role="row" key={c.id}>
+                  <div className="td is-tight" role="cell"><StarButton client={c} /></div>
+                  <div className="td" role="cell"><Link className="link-btn" to={a ? { page: 'client', id: c.id, sub: 'tab', tab: 'asc' } : clientRoute(c.id)}>{displayName(c)}</Link><small>MCI {c.mci}</small></div>
+                  <div className="td" role="cell"><AscStatus asc={a} plain /></div>
+                  <div className="td" role="cell">{last ? <>{usDate(last.at)}<small>{ago(last.at)} · {staffName(last.staff)}</small></> : <span className="asc-muted">Never</span>}</div>
+                  <div className="td" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
+                  <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={3} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
                 </div>
-                <div className="id-line">MCI ID: {c.mci}<CopyButton value={c.mci} label={'MCI ID for ' + fullName(c)} className="icon-btn" /></div>
-                <div className="id-line">SSN: *{c.ssn4}<CopyButton value={c.ssn4} label={'SSN last 4 for ' + fullName(c)} className="icon-btn" /></div>
-              </div>
-            ))}
-          </div>
-          <button type="button" className="carousel-btn" aria-label="Next starred clients" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}><Icon name="chevronRight" size={30} /></button>
-        </div>
+              );
+            })}
+          </Table>
+          {pages > 1 && (
+            <div className="star-pager">
+              <button type="button" className="btn-text" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon name="chevronLeft" size={16} />Previous</button>
+              <span>Page {page + 1} of {pages}</span>
+              <button type="button" className="btn-text" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next<Icon name="chevronRight" size={16} /></button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="empty-state"><Icon name="star" size={28} /><strong>No starred clients yet</strong><span>Star a client from search or their profile to keep them here.</span></div>
       ))}</Loaded>
     </section>
   );
 }
+const ago = (iso) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 
 function RecentActions({ scope }) {
   const lookup = useClientsById();
@@ -101,7 +120,7 @@ export function Home() {
   return (
     <>
       <div className="page-head"><h1 className="page-title is-welcome">Welcome, {user.first} <span aria-hidden="true">👋</span></h1><SearchLaunch /></div>
-      <StarredCarousel scope={ALL} />
+      <StarredTable scope={ALL} />
       <div className="home-grid">
         <RecentActions scope={ALL} />
         <RecentNotes scope={ALL} />
@@ -119,7 +138,7 @@ export function ColabHome({ id }) {
   return (
     <>
       <div className="page-head"><h1 className="page-title"><Icon name="layers" size={26} />{c.name}</h1><SearchLaunch /></div>
-      <StarredCarousel scope={scope} />
+      <StarredTable scope={scope} />
       <div className="home-grid">
         <RecentActions scope={scope} />
         <RecentNotes scope={scope} />

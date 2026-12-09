@@ -33,16 +33,19 @@ const summariesFor = (db, items) => {
 
 export const session = (db) => {
   ascReady(db); // staff roles arrive with the ASC data upgrade
-  return { user: db.staff.find((s) => s.id === db.userId), staff: db.staff, colabs: db.colabs, canReset: !!db.canReset, switchUsers: DEMO_USERS };
+  // v5 is ASC on its own: the other CoLabs' data stays, but they aren't offered. Add ids here to bring them back.
+  const shown = (c) => VISIBLE_COLABS.indexOf(c.id) >= 0;
+  return { user: db.staff.find((s) => s.id === db.userId), staff: db.staff, colabs: db.colabs.filter(shown), hiddenTags: db.colabs.filter((c) => !shown(c)).map((c) => c.tag), canReset: !!db.canReset, switchUsers: DEMO_USERS };
 };
 
-export const starredClients = (db) => db.clients.filter((c) => c.starred).map(summary);
+export const VISIBLE_COLABS = ['ASC'];
+export const starredClients = (db) => db.clients.filter((c) => c.starred).map((c) => clientSummaryOut(db, c));
 
 export function setStar(db, id, body) {
   const c = client(db, id);
   if (body && body.starred) { c.starred = String(body.starred); c.favorited = body.favorited || todayUS(); }
   else { c.starred = null; }
-  return summary(c);
+  return clientSummaryOut(db, c);
 }
 
 export function searchClients(db, q) {
@@ -64,10 +67,10 @@ export function searchClients(db, q) {
     return true;
   }).sort((a, b) => displayName(a).localeCompare(displayName(b)));
   // Like a real search service: past the limit, report how many matched but send none of them.
-  return { total: hits.length, results: hits.length > SEARCH_LIMIT ? [] : hits.map(summary) };
+  return { total: hits.length, results: hits.length > SEARCH_LIMIT ? [] : hits.map((c) => clientSummaryOut(db, c)) };
 }
 
-export const getClient = (db, id) => fullRecord(client(db, id));
+export const getClient = (db, id) => clientOut(db, client(db, id));
 export const revealSsn = (db, id) => ({ ssn: client(db, id).ssnFull || '' });
 
 export const clientNotes = (db, id) => { client(db, id); return db.notes.filter((n) => n.clientId === id); };
@@ -150,5 +153,6 @@ export function createReport(db, body) {
 
 // ASC contacts live in their own module.
 export * from './backend-asc.js';
+import { clientOut, clientSummaryOut } from './backend-asc.js';
 export * from './backend-ipv.js';
 import { DEMO_USERS, ascReady } from './backend-asc.js';

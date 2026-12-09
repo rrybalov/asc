@@ -26,7 +26,7 @@ function SupervisorsOnly({ title, icon, sub }) {
   return (
     <>
       <Head title={title} icon={icon} sub={sub} />
-      <div className="empty-box"><Icon name="lock" size={24} /><p>Only ASC supervisors can see this page.</p><Link className="btn-outline" to="#asc"><Icon name="headset" />ASC Contacts</Link></div>
+      <div className="empty-box"><Icon name="lock" size={24} /><p>Only ASC supervisors can see this page.</p><Link className="btn-outline" to="#asc"><Icon name="headset" />Contacts</Link></div>
     </>
   );
 }
@@ -47,7 +47,7 @@ export function CloseoutsPage() {
   const list = tab === 'pending' ? pending : decided;
   return (
     <>
-      <Head title="ASC Close-Outs" icon="door" sub="closeouts" />
+      <Head title="Close-Outs" icon="door" sub="closeouts" />
       <section className="panel-card" aria-labelledby="co-h">
         <div className="card-head">
           <h2 className="card-title" id="co-h">{sup ? 'Close-out requests' : 'Your close-out requests'}</h2>
@@ -98,12 +98,12 @@ export function TeamPage() {
   const sup = user.role === SUPERVISOR;
   const { query, team } = useTeamWork(sup);
   const [who, setWho] = usePref('asc.team.who', '');
-  if (!sup) return <SupervisorsOnly title="ASC Team" icon="users" sub="team" />;
+  if (!sup) return <SupervisorsOnly title="Team" icon="users" sub="team" />;
   const staff = team.staff;
   const current = staff.find((s) => s.id === who) || staff.find((s) => s.contacts.length + s.actions.length) || staff[0];
   return (
     <>
-      <Head title="ASC Team" icon="users" sub="team" />
+      <Head title="Team" icon="users" sub="team" />
       <section className="panel-card" aria-labelledby="team-h">
         <div className="card-head"><h2 className="card-title" id="team-h">Open work by person</h2></div>
         <p className="asc-hint">Move contacts in progress and open action items to someone else, for example when a coordinator is out. Each move is logged on the contact.</p>
@@ -199,11 +199,11 @@ export function ReportingPage() {
   const [busy, setBusy] = useState(false);
   const rows = report ? (show === 'problems' ? report.rows.filter((r) => r.problems.length) : report.rows) : [];
   const p = usePaged('asc.report', rows, [25, 50, 100]);
-  if (!sup) return <SupervisorsOnly title="ASC State Reporting" icon="chart" sub="reporting" />;
+  if (!sup) return <SupervisorsOnly title="State Reporting" icon="chart" sub="reporting" />;
   const submit = () => { setBusy(true); submitStateReport(period).then(() => setBusy(false), () => setBusy(false)); };
   return (
     <>
-      <Head title="ASC State Reporting" icon="chart" sub="reporting" />
+      <Head title="State Reporting" icon="chart" sub="reporting" />
       <section className="panel-card" aria-labelledby="rep-h">
         <div className="card-head">
           <h2 className="card-title" id="rep-h">Monthly ASC services</h2>

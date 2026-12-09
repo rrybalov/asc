@@ -1,4 +1,5 @@
 // Breadcrumb and the client's identity block.
+import { AscStatus } from '../asc/parts.jsx';
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { useApi, usePref } from '../../state/store.jsx';
@@ -44,14 +45,15 @@ export function Crumbs({ clientId, crumb, crumbIcon }) {
 }
 
 export function ClientHeader({ client: c }) {
-  const { colabTag } = useSession();
+  const { colabTag, colabs } = useSession();
+  const shown = c.colabs.filter((t) => colabs.some((x) => x.id === t)); // v5: hidden CoLabs aren't shown
   return (
     <section className="client-head" aria-label="Client identity">
       <div className="client-id">
         <div className="avatar"><Icon name={c.household ? 'users' : 'userSolid'} size={26} /></div>
         <div>
           <div className="client-name"><h1>{fullName(c)}</h1><StarButton client={c} size={24} /></div>
-          <div className="tags">{c.colabs.map((t) => <span className="tag" key={t}>{colabTag(t)}</span>)}</div>
+          <div className="tags">{shown.map((t) => <span className="tag" key={t}>{colabTag(t)}</span>)}{c.asc && <AscStatus asc={c.asc} />}</div>
         </div>
       </div>
       <dl className="ids">

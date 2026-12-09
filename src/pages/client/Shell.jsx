@@ -1,4 +1,6 @@
 // The client profile's frame: top bar, left rail, main column and the notes panel.
+import { AscRail } from '../asc/Rail.jsx';
+import { StartButtons } from '../asc/Start.jsx';
 import React from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { useApi, usePref } from '../../state/store.jsx';
@@ -22,22 +24,18 @@ export function Shell({ client, clientId, panelKey, children }) {
   return (
     <div className="app"><div className="shell">
       <header className="topbar">
-        <Link className="brand" to="#home"><BrandMark />CoLab</Link>
+        <Link className="brand" to="#home"><BrandMark />ASC</Link>
         <nav className="top-actions" aria-label="Profile actions">
+          {client && <StartButtons compact clientId={client.id} label={'Start a contact with ' + fullName(client)} />}
           <button type="button" className="btn-ghost" onClick={() => openModal('issue')}><Icon name="bug" />Report Issue</button>
           {client && <button type="button" className="btn-ghost" onClick={() => copyText(toast, location.href, 'Profile link')}><Icon name="mail" />Share Profile</button>}
           {client && <div className="user-chip"><Icon name={client.household ? 'users' : 'user'} size={20} /><div><strong>{fullName(client)}</strong><span>MCI ID: {client.mci}</span></div></div>}
         </nav>
       </header>
       <div className="body">
-        <nav className="rail" aria-label="Main">
-          <Link className="rail-btn" to="#home" aria-label="CoLab Home" data-tip="CoLab Home"><Icon name="home" size={20} /></Link>
-          <Link className="rail-btn" to="#my-action-items" aria-label="My Action Items" data-tip="My Action Items"><Icon name="inbox" size={20} /></Link>
-          <Link className="rail-btn" to="#starred-clients" aria-label="Starred Clients" data-tip="Starred Clients"><Icon name="star" size={20} /></Link>
-          <div className="rail-divider" />
+        <AscRail user={user}>
           {clientId && <Link className="rail-btn" to={tabRoute(clientId, 'overview')} aria-label="Client profile" aria-current="page" data-tip="Client profile"><Icon name="user" size={20} /></Link>}
-          <div className="rail-avatar" aria-label={'Signed in as ' + user.first + ' ' + user.last}>{user.initials}</div>
-        </nav>
+        </AscRail>
         <div className={'work' + (hasPanel && !panelOpen ? ' is-panel-closed' : '')}>
           <main className="main" id="main" tabIndex={-1}>{children}</main>
           {hasPanel && <Panel client={client} open={panelOpen} setOpen={setPanelOpen} />}

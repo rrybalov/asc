@@ -34,6 +34,13 @@ export function useSession() {
   }, [s]);
 }
 
+// v5: items filed under a hidden CoLab (IPV and the rest) stay in the data but aren't listed.
+function useShownTag() {
+  const { queries } = useData();
+  const hidden = queries.session.data.hiddenTags;
+  return useMemo(() => { const h = new Set(hidden || []); return (x) => !h.has(x.tag); }, [hidden]);
+}
+
 // ------------------------------------------------------------------ lists
 export function useStarred() {
   const { source } = useApi();
@@ -48,7 +55,8 @@ export function useMyNotes() {
   const { notes } = useData();
   const { me } = useSession();
   const query = useQuery('myNotes', () => source.getMyNotes().then((r) => ({ data: ids(r.notes), records: { notes: r.notes, clients: r.clients, prune: { notes: (n) => n.author === me } } })));
-  const list = useMemo(() => ordered(notes, query.data, (n) => n.author === me).sort(byDateDesc), [notes, query.data, me]);
+  const shown = useShownTag();
+  const list = useMemo(() => ordered(notes, query.data, (n) => n.author === me).filter(shown).sort(byDateDesc), [notes, query.data, me, shown]);
   return { query, notes: list };
 }
 
@@ -57,7 +65,8 @@ export function useMyActions() {
   const { actions } = useData();
   const { me } = useSession();
   const query = useQuery('myActions', () => source.getMyActions().then((r) => ({ data: ids(r.actionItems), records: { actions: r.actionItems, clients: r.clients, prune: { actions: (a) => a.assignee === me } } })));
-  const list = useMemo(() => ordered(actions, query.data, (a) => a.assignee === me), [actions, query.data, me]);
+  const shown = useShownTag();
+  const list = useMemo(() => ordered(actions, query.data, (a) => a.assignee === me).filter(shown), [actions, query.data, me, shown]);
   return { query, actions: list };
 }
 

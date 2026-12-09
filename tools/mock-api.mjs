@@ -69,6 +69,10 @@ const routes = [
   ['POST', /^\/asc\/attempts$/, (m, q, body) => [201, api.addAttempt(db, body)]],
   ['POST', /^\/asc\/contacts\/([^/]+)\/needs\/resolve$/, (m, q, body) => api.resolveNeed(db, m[1], body)],
   ['GET', /^\/asc\/next-up$/, (m, q) => api.nextUp(db, Object.fromEntries(q))],
+  ['PUT', /^\/clients\/([^/]+)\/asc\/status$/, (m, q, body) => api.setAscStatus(db, m[1], body)],
+  ['GET', /^\/asc\/people$/, (m, q) => api.findPeople(db, Object.fromEntries(q))],
+  ['GET', /^\/asc\/providers\/([^/]+)\/history$/, (m) => api.providerHistory(db, m[1])],
+  ['PUT', /^\/asc\/providers\/([^/]+)$/, (m, q, body) => api.saveProvider(db, m[1], body)],
   ['GET', /^\/asc\/reports\/(\d{4}-\d{2})$/, (m) => api.stateReport(db, m[1])],
   ['POST', /^\/asc\/reports\/(\d{4}-\d{2})\/submit$/, (m) => api.submitReport(db, m[1])],
   // Test helpers, not part of the API contract.
@@ -94,6 +98,7 @@ async function handleApi(req, res, path, query) {
     let dir;
     try { dir = JSON.parse(readFileSync(join(ROOT, 'data', 'bh-providers.json'), 'utf8')); } catch (e) { return send(res, 500, { error: 'Provider directory unavailable.' }); }
     try { dir.zips = JSON.parse(readFileSync(join(ROOT, 'data', 'zip-centroids.json'), 'utf8')).zips; } catch (e) { dir.zips = {}; }
+    dir = api.applyProviderEdits(db, dir); // supervisors' edits, laid over the published file
     return send(res, 200, dir);
   }
   for (const [method, re, fn] of routes) {

@@ -154,13 +154,17 @@ export function UrgentModal({ contactId, need, onClose }) {
   const [how, setHow] = useState(URGENT_HOWS[0]);
   const [which, setWhich] = useState(need || (k && k.needs.length ? k.needs[0].name : ''));
   const [note, setNote] = useState('');
+  const [logId, setLogId] = useState('');
+  const [logErr, setLogErr] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!k) return null;
   const d = URGENT_DESTINATIONS.find((x) => x.id === dest) || URGENT_DESTINATIONS[2];
+  const needsLog = k.channel === 'phone' && !k.logId;
   const submit = (e) => {
     e.preventDefault();
+    if (needsLog && !logId.trim()) { setLogErr(true); document.getElementById('u-logid').focus(); return; }
     setBusy(true);
-    closeContact(k, { urgent: { dest: d.label, how, need: which || 'Safety', note } }).then(() => { onClose(); navigate({ page: 'contact', id: k.id, step: 'wrap-up' }); }, () => setBusy(false));
+    closeContact(k, { urgent: { dest: d.label, how, need: which || 'Safety', note }, ...(needsLog ? { logId: logId.trim() } : {}) }).then(() => { onClose(); navigate({ page: 'contact', id: k.id, step: 'wrap-up' }); }, () => setBusy(false));
   };
   const others = k.needs.filter((n) => n.name !== which).map((n) => n.name);
   return (
@@ -180,7 +184,9 @@ export function UrgentModal({ contactId, need, onClose }) {
           <div className="field"><label htmlFor="u-how">How</label><select className="select" id="u-how" value={how} onChange={(e) => setHow(e.target.value)}>{URGENT_HOWS.map((h) => <option key={h}>{h}</option>)}</select></div>
           <div className="field"><label htmlFor="u-need">Which need</label><select className="select" id="u-need" value={which} onChange={(e) => setWhich(e.target.value)}>{k.needs.length ? k.needs.map((n) => <option key={n.id}>{n.name}</option>) : <option value="">Safety (no need recorded yet)</option>}</select></div>
           <Field id="u-note" label="What happened (optional)" value={note} onChange={setNote} textarea wide />
+          {needsLog && <Field id="u-logid" label="Call Log ID" required value={logId} onChange={(v) => { setLogId(v); setLogErr(false); }} autoComplete="off" placeholder="From the phone system" aria-invalid={logErr} aria-describedby={logErr ? 'u-logid-err' : undefined} />}
         </div>
+        {logErr && <p className="field-error" id="u-logid-err" role="alert">Add the Call Log ID from the phone system.</p>}
         <dl className="pairs is-small asc-urgent-record">
           <dt>This need</dt><dd>Closes as <strong>{CRISIS}</strong>: {d.label}, {clockTime(new Date().toISOString())}</dd>
           <dt>Other needs</dt><dd>{others.length ? others.join(', ') + ': ' + OPEN.toLowerCase() : 'None'}</dd>

@@ -1,7 +1,7 @@
 // Small pieces the ASC screens share: option buttons, sections, the screening summary and contact labels.
 import React, { useEffect, useRef } from 'react';
 import { Icon } from '../../ui/icons.jsx';
-import { SCREENING, isConcern, CHANNELS, clockTime, usDate, shown } from '../../data/asc.js';
+import { SCREENING, isConcern, CHANNELS, clockTime, usDate, shown, ASC_STATUS, ASC_STATUS_TONE, EVENT_STATUS, EVENT_STATUS_TONE } from '../../data/asc.js';
 
 // One answer out of several, as toggle buttons. Pressing the chosen answer again clears it, unless `required`.
 export function Options({ label, labelId, value, options, onChange, concern, required, small }) {
@@ -67,9 +67,25 @@ export function personLabel(k) {
   return 'Anonymous' + (k.anonName ? ': ' + k.anonName : '');
 }
 
-export function StatusPill({ status, kind }) {
-  if (status === 'open') return <span className="status is-active">In progress</span>;
-  return <span className="status is-inactive">{kind === 'urgent' ? 'Closed: crisis' : 'Closed'}</span>;
+// An event's status: In progress, Open tasks, Complete or Abandoned.
+export function StatusPill({ k }) {
+  const s = k.eventStatus || (k.status === 'open' ? 'progress' : 'complete');
+  return <span className={'status ' + EVENT_STATUS_TONE[s]}>{EVENT_STATUS[s]}{k.closedKind === 'urgent' && s !== 'progress' ? ' · crisis' : ''}</span>;
+}
+// A client's ASC status. Nothing for someone who's never been in ASC.
+export function AscStatus({ asc, plain }) {
+  if (!asc) return plain ? <span className="asc-muted">Not in ASC</span> : null;
+  return <span className={'status ' + ASC_STATUS_TONE[asc.status]}>{ASC_STATUS[asc.status]}</span>;
+}
+export function FlagChips({ flags, max = 4, label }) {
+  if (!flags || !flags.length) return <span className="asc-muted">None</span>;
+  const shownFlags = flags.slice(0, max);
+  return (
+    <ul className="asc-flag-chips" aria-label={label || 'Flags'}>
+      {shownFlags.map((f) => <li key={f.key} className={'is-' + f.tone}>{f.tone === 'danger' && <Icon name="alert" size={12} />}{f.label}</li>)}
+      {flags.length > max && <li className="is-more">+{flags.length - max} more</li>}
+    </ul>
+  );
 }
 
 export function Badge({ urg }) {

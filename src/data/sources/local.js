@@ -3,9 +3,10 @@
 import * as api from '../backend.js';
 import { buildSeed, enrich, SEED_VERSION } from '../seed.js';
 import { seedAsc } from '../asc-seed.js';
-import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
+import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeProviderHistory, normalizePeople, normalizeClient as clientRecord, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
 
-const KEY = 'colab.db';
+// v5 keeps its own sample data, apart from the v4.7 demo on the same site.
+const KEY = 'asc.db';
 
 
 function read() {
@@ -103,7 +104,11 @@ export function createLocalSource() {
     getProviderDirectory: () => Promise.all([
       fetch('data/bh-providers.json').then((r) => { if (!r.ok) throw new Error('The provider directory couldn’t be loaded.'); return r.json(); }),
       fetch('data/zip-centroids.json').then((r) => (r.ok ? r.json() : { zips: {} }), () => ({ zips: {} }))
-    ]).then(([dir, z]) => normalizeDirectory({ ...dir, zips: z.zips })),
+    ]).then(([dir, z]) => run((d) => api.applyProviderEdits(d, dir)).then((merged) => normalizeDirectory({ ...merged, zips: z.zips }))),
+    getProviderHistory: (id) => run((d) => api.providerHistory(d, id)).then(normalizeProviderHistory),
+    saveProvider: (id, body) => run((d) => api.saveProvider(d, id, body), true).then((r) => ({ provider: r.provider, history: normalizeProviderHistory(r.history) })),
+    setAscStatus: (clientId, body) => run((d) => api.setAscStatus(d, clientId, body), true).then((r) => ({ client: clientRecord(r.client), notes: r.notes.map(normalizeNote) })),
+    findPeople: (q) => run((d) => api.findPeople(d, q)).then(normalizePeople),
     listReferrals: () => run((d) => api.listReferrals(d), true).then((l) => l.map(normalizeReferral)),
     getReferral: (id) => run((d) => api.getReferral(d, id)).then(normalizeReferral),
     setReferralStatus: (id, status) => run((d) => api.setReferralStatus(d, id, { status }), true).then(normalizeReferral),

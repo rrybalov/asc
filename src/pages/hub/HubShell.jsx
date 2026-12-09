@@ -1,4 +1,5 @@
-// The hub's frame: sidebar navigation, CoLab picker, signed-in user, Report an Issue and Reset sample data.
+// The frame: sidebar navigation, the start-a-contact buttons, signed-in user, Report an Issue and Reset sample data.
+// v5 is ASC on its own: one sidebar, no CoLab picker. The IPV navigation below is kept for when other CoLabs return.
 import React, { useState } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { useModalControls } from '../../state/modal.js';
@@ -6,7 +7,8 @@ import { useApi, usePref } from '../../state/store.jsx';
 import { useCloseouts, useAscReferrals } from '../../state/asc.js';
 import { SUPERVISOR } from '../../data/asc.js';
 import { useMutations, useSession } from '../../state/data.js';
-import { Link, navigate, colabHome, ASC_VIEWS, IPV_VIEWS } from '../../router.jsx';
+import { Link, navigate, colabHome, ASC_VIEWS, IPV_VIEWS, OTHER_COLABS, REFERRALS } from '../../router.jsx';
+import { StartButtons } from '../asc/Start.jsx';
 
 // Narrowing a list to one CoLab. Pages offer this as their own filter; the sidebar menu only navigates.
 export const ALL = { item: () => true, client: () => true };
@@ -45,7 +47,7 @@ export function SwitchUser({ compact }) {
   );
 }
 
-const LINKS = [['home', 'home', 'CoLab Home'], ['my-action-items', 'inbox', 'Action Items'], ['my-case-notes', 'notes', 'Case Notes'], ['starred-clients', 'star', 'Starred Clients']];
+const LINKS = [['home', 'home', 'Home'], ['my-action-items', 'inbox', 'Action Items'], ['my-case-notes', 'notes', 'Case Notes'], ['starred-clients', 'star', 'Starred Clients']];
 
 // Which CoLab a page belongs to. Choosing a CoLab in the menu switches the sidebar to that CoLab's own pages
 // (IPV and ASC have their own tools); All CoLabs shows the hub pages.
@@ -91,14 +93,19 @@ function AscSideNav({ route }) {
   const [saved] = usePref('asc.view', 'in-progress');
   const onContacts = route.page === 'asc' && !route.sub;
   const view = route.view || saved;
-  const { referrals } = useAscReferrals();
+  const { referrals } = useAscReferrals(REFERRALS);
   const fresh = referrals.filter((r) => r.status === 'new' && (!r.assignee || r.assignee === me)).length;
-  const items = [['referrals', 'inbox', 'Referrals', fresh, 'new'], ['closeouts', 'door', 'Close-Outs', waiting, 'waiting']].concat(sup ? [['team', 'users', 'Team'], ['reporting', 'chart', 'State Reporting']] : []);
+  const items = (REFERRALS ? [['referrals', 'inbox', 'Referrals', fresh, 'new']] : []).concat([['closeouts', 'door', 'Close-Outs', waiting, 'waiting']])
+    .concat(sup ? [['team', 'users', 'Team'], ['reporting', 'chart', 'State Reporting'], ['directory', 'landmark', 'Provider Directory']] : []);
+  const page = (id) => (route.page === id ? 'page' : undefined);
   return (
     <>
+      <Link className="side-link" to="#home" aria-current={page('home')}><Icon name="home" size={18} />Home</Link>
       <Link className="side-link" to="#asc/next" aria-current={route.page === 'asc' && route.sub === 'next' ? 'page' : undefined}><Icon name="list" size={18} />Next Up</Link>
-      <Link className={'side-link' + (onContacts ? ' is-open' : '')} to="#asc"><Icon name="headset" size={18} />Contacts</Link>
+      <Link className={'side-link' + (onContacts ? ' is-open' : '')} to="#asc" aria-current={onContacts && !route.view ? 'page' : undefined}><Icon name="headset" size={18} />Contacts</Link>
       {onContacts && <SubLinks label="Contact views" items={Object.keys(ASC_VIEWS).map((v) => ['#asc/' + v, ASC_VIEWS[v], view === v])} />}
+      {LINKS.slice(1).map(([id, ic, label]) => <Link key={id} className="side-link" to={'#' + id} aria-current={page(id)}><Icon name={ic} size={18} />{label}</Link>)}
+      <div className="side-divider" role="separator" />
       {items.map(([id, ic, label, n, what]) => (
         <Link key={id} className="side-link" to={'#asc/' + id} aria-current={route.page === 'asc' && route.sub === id ? 'page' : undefined}>
           <Icon name={ic} size={18} />{label}{n > 0 && <span className="side-count" aria-label={n + ' ' + what}>{n}</span>}
@@ -114,24 +121,29 @@ export function HubShell({ route, children }) {
   const tool = toolOf(route);
   return (
     <div className="hub">
-      <nav className="sidebar" aria-label="CoLab">
-        <Link className="brand" to="#home"><BrandMark />CoLab</Link>
-        <label className="sr-only" htmlFor="choose-colab">Go to a CoLab</label>
-        <select className="side-select is-top" id="choose-colab" value={tool} onChange={(e) => navigate(colabHome(e.target.value))}>
-          <option value="">All CoLabs</option>
-          {colabs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+      <nav className="sidebar" aria-label="ASC">
+        <Link className="brand" to="#home"><BrandMark />ASC</Link>
+        {OTHER_COLABS && (
+          <>
+            <label className="sr-only" htmlFor="choose-colab">Go to a CoLab</label>
+            <select className="side-select is-top" id="choose-colab" value={tool} onChange={(e) => navigate(colabHome(e.target.value))}>
+              <option value="">All CoLabs</option>
+              {colabs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </>
+        )}
         <div className="side-nav">
-          {tool === 'IPV' ? <IpvNav route={route} /> : tool === 'ASC' ? <AscSideNav route={route} /> : LINKS.map(([id, ic, label]) => (
-            <Link key={id} className="side-link" to={'#' + id} aria-current={route.page === id ? 'page' : undefined}><Icon name={ic} size={18} />{label}</Link>
-          ))}
+          {OTHER_COLABS && tool === 'IPV' ? <IpvNav route={route} /> : <AscSideNav route={route} />}
         </div>
         <div className="side-user"><span className="avatar-sm">{user.initials}</span><div><strong>{user.first} {user.last}</strong><span>{user.role || user.org}</span></div></div>
         <SwitchUser />
         <button type="button" className="side-link side-report" onClick={() => openModal('issue')}><Icon name="wrench" size={16} />Report an Issue</button>
         {canReset && <ResetData />}
       </nav>
-      <main className="hub-main" id="main" tabIndex={-1}>{children}</main>
+      <main className="hub-main" id="main" tabIndex={-1}>
+        <div className="hub-actions"><StartButtons /></div>
+        {children}
+      </main>
     </div>
   );
 }

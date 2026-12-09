@@ -1,19 +1,20 @@
-// Step 1, Intake. Asked on every contact, by phone or in person, whether or not the person is known.
+// Intake (v5): the conversation itself. The Call Log ID, safety, who's calling, who the client is (one search, then
+// their summary), what's going on, screening, needs with the help given for each, coverage, how they found us,
+// contact info and demographics, and consent and enrollment. The state's logging for that help is on Wrap Up.
 import React, { useRef, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Segmented, Field } from '../../ui/controls.jsx';
-import { useClient, useSearch } from '../../state/data.js';
-import { useAscMutations } from '../../state/asc.js';
+import { useClient } from '../../state/data.js';
 import { navigate } from '../../router.jsx';
 import {
   SAFETY, CALLERS, CALLER_DETAIL, AGES, COVERAGE, FOUND, FOUND_DETAIL, PRIVACY, URGENCY, NEED_OPTIONS, SCREENING, SITES,
-  REACH_FIELDS, DEMO_FIELDS, DEMO_OPTIONS, needForScreen, isConcern, usDate, clockTime, ageGroupFor, effective, reachChanged, blankReach, stepsFor, CALLER_RELATION, callerName
+  REACH_FIELDS, DEMO_FIELDS, DEMO_OPTIONS, needForScreen, isConcern, usDate, clockTime, ageGroupFor, effective, reachChanged, blankReach, CALLER_RELATION, callerName
 } from '../../data/asc.js';
-import { Options, Section, StepHeading, initials, focusLater, removeWithUndo, useMountFocus } from './parts.jsx';
-import { PossibleLinks } from './Identify.jsx';
-import { AtAGlance } from './Outreach.jsx';
+import { Options, Section, StepHeading, focusLater, removeWithUndo } from './parts.jsx';
+import { ClientSection } from './Identify.jsx';
+import { PrivacyBanner } from './Summary.jsx';
+import { HelpGiven, PresetList, GENERAL } from './Interactions.jsx';
 import { useApi, usePref } from '../../state/store.jsx';
-import { dobText } from '../../lib.js';
 
 // Dates of birth on file are MM/DD/YYYY; date fields use YYYY-MM-DD.
 export const isoDob = (v) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v || ''); return m ? m[3] + '-' + m[1] + '-' + m[2] : v || ''; };
@@ -57,93 +58,6 @@ function Safety({ k, edit, openModal }) {
   );
 }
 
-// A returning caller's reference number, from an earlier contact. Attaching it ties the contacts together.
-function LookUp({ k, edit, openModal, close }) {
-  const { lookupContact } = useAscMutations();
-  const [ref, setRef] = useState('');
-  const [byRef, setByRef] = useState({ busy: false, found: null });
-  const [error, setError] = useState('');
-  const submit = (e) => {
-    e.preventDefault();
-    if (!ref.trim()) { setError('Enter the reference number they were given.'); return; }
-    setError(''); setByRef({ busy: true, found: null });
-    lookupContact(ref.trim()).then((found) => setByRef({ busy: false, found }), () => { setByRef({ busy: false, found: null }); setError('No contact has that reference number. Check it with them.'); });
-  };
-  const attach = () => edit({ priorRef: byRef.found.ref }, { now: true }).then(() => { close(true); openModal('ascHistory', { contactId: k.id }); });
-  return (
-    <form className="asc-inline" onSubmit={submit} noValidate aria-labelledby="h-lookup-caller">
-      <h3 id="h-lookup-caller">Returning caller</h3>
-      <div className="form-grid asc-lookup-grid">
-        <Field id="asc-ref" label="Reference number" autoFocus value={ref} onChange={(v) => { setRef(v); if (error) setError(''); }} placeholder="EV-26-000142" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? 'asc-look-err' : undefined} />
-      </div>
-      {error && <p className="field-error" id="asc-look-err" role="alert">{error}</p>}
-      <div className="asc-inline-row is-end">
-        <button type="button" className="btn-text" onClick={() => close()}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={byRef.busy}>Look Up</button>
-      </div>
-      {byRef.found && (
-        <div className="asc-found" role="status">
-          <span><strong>{byRef.found.ref}</strong> · {usDate(byRef.found.startedAt)} · {byRef.found.clientName || 'Anonymous' + (byRef.found.anonName ? ': ' + byRef.found.anonName : '')} · {byRef.found.needs.map((n) => n.name).join(', ')}</span>
-          <button type="button" className="btn-outline" onClick={attach}><Icon name="history" />Attach and View</button>
-        </div>
-      )}
-    </form>
-  );
-}
-
-// Who the client is, as the caller gives it. Searching MCI from here and picking them puts the contact on their
-// record straight away, so there's no Identify step.
-function ClientFinder({ k, edit }) {
-  const { linkContact } = useAscMutations();
-  const { toast } = useApi();
-  const i = k.intake;
-  const [run, setRun] = useState(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(null);
-  const { query, results } = useSearch(run);
-  const dob = k.demo.dob || '';
-  const setName = (key) => (v) => { edit({ intake: { [key]: v } }); if (error) setError(''); };
-  const setDob = (v) => edit(i.age || !ageGroupFor(v) ? { demo: { dob: v } } : { demo: { dob: v }, intake: { age: ageGroupFor(v) } });
-  const search = () => {
-    if (!i.clientFirst.trim() && !i.clientLast.trim()) { setError('Enter a first or last name to search MCI.'); focusLater('asc-client-first'); return; }
-    setError(''); setRun({ first: i.clientFirst, last: i.clientLast, dob });
-  };
-  const pick = (c) => {
-    setBusy(c.id);
-    linkContact(k, { clientId: c.id, from: 'intake' }).then((r) => { toast(r.client.first + ' ' + r.client.last + ' is on this contact and enrolled in ASC'); focusLater('h-match'); }, () => setBusy(null));
-  };
-  const caller = i.caller && i.caller !== 'The client';
-  return (
-    <div className="asc-client-find">
-      <div className="form-grid is-3">
-        <Field id="asc-client-first" label="First name" value={i.clientFirst} onChange={setName('clientFirst')} autoComplete="off" />
-        <Field id="asc-client-last" label="Last name" value={i.clientLast} onChange={setName('clientLast')} autoComplete="off" />
-        <Field id="asc-client-dob" label="Date of birth" type="date" value={dob} onChange={setDob} />
-      </div>
-      <div className="asc-inline-row">
-        <button type="button" className="btn-outline" id="asc-client-search" onClick={search}><Icon name="search" />Search MCI</button>
-        <span className="asc-hint">{caller ? 'Who the caller says the client is. ' : ''}Optional. They can stay anonymous.</span>
-      </div>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      {run && (
-        <div className="asc-results" aria-live="polite">
-          {!query.ready ? <p className="asc-hint">Searching…</p>
-            : results.length ? (
-              <ul className="asc-result-list">
-                {results.slice(0, 6).map((c) => (
-                  <li key={c.id}>
-                    <span><strong>{c.first} {c.last}</strong><small>{dobText(c)} · MCI {c.mci} · {c.address.city} {c.address.zip}</small></span>
-                    <button type="button" className="btn-outline" disabled={!!busy} onClick={() => pick(c)}>{busy === c.id ? 'Adding…' : 'Select ' + c.first + ' ' + c.last}</button>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="asc-hint">No match in MCI. Keep going: on Identify they can stay anonymous, or you can register them.</p>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // How to reach the person. For a known client it starts as what's on file; changing it saves the new info on their
 // record, reported to ASC. Demographics are behind a toggle: reaching them matters more.
 function Reach({ k, edit }) {
@@ -157,13 +71,22 @@ function Reach({ k, edit }) {
   const hint = kn ? onFile + ' Update anything that’s changed.' : 'Optional. Kept with this contact' + (k.clientId ? '.' : ', and moves to their record if they’re identified.');
   const wide = { street: true };
   return (
-    <Section id="h-reach" title="How to reach them" icon="phone" hint={hint}
+    <Section id="h-reach" title="Contact info and demographics" icon="phone" hint={hint}
       aside={changed && <button type="button" className="btn-text" onClick={() => edit({ reach: blankReach() }, { now: true })}>Use What’s on File</button>}>
       <div className="form-grid asc-reach-grid">
         {REACH_FIELDS.map(([key, label]) => (
           <Field key={key} id={'asc-reach-' + key} label={label} value={val(key)} wide={wide[key]} onChange={(v) => edit({ reach: { [key]: v } })}
             autoComplete="off" type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} inputMode={key === 'zip' ? 'numeric' : undefined} maxLength={key === 'zip' ? 5 : key === 'state' ? 2 : undefined} />
         ))}
+      </div>
+      <div className="form-grid asc-lang-grid">
+        <div className="field"><label htmlFor="asc-demo-language">Preferred language</label>
+          <select className="select" id="asc-demo-language" value={dval('language')} onChange={(e) => edit({ demo: { language: e.target.value } }, { now: true })}>
+            <option value="">Not asked</option>
+            {DEMO_OPTIONS.language.concat(dval('language') && DEMO_OPTIONS.language.indexOf(dval('language')) < 0 ? [dval('language')] : []).map((o) => <option key={o}>{o}</option>)}
+          </select></div>
+        <div className="field"><span className="field-label-text" id="asc-interp-l">Needs an interpreter</span>
+          <Options small labelId="asc-interp-l" value={k.demo.interpreter} options={DEMO_OPTIONS.interpreter} onChange={(v) => edit({ demo: { interpreter: v } }, { now: true })} /></div>
       </div>
       {changed && who && <p className="notice is-good" role="status"><Icon name="check" size={18} /><span>{k.clientId ? 'Saved to ' + who.first + '’s record as an address reported to ASC. What was on file stays in their address history.' : 'Saved to ' + who.first + '’s record, reported to ASC, once they’re enrolled.'}</span></p>}
       <button type="button" className="btn-text is-icon asc-demo-toggle" aria-expanded={demoOpen} aria-controls={demoOpen ? 'asc-demo' : undefined} onClick={() => setDemoOpen(!demoOpen)}>
@@ -213,9 +136,13 @@ function Consent({ k, edit }) {
   const caller = i.caller && i.caller !== 'The client';
   const on = i.consent === 'Yes';
   const by = i.consentBy || (caller ? 'Caller' : 'Client');
+  const asc = k.client && k.client.asc;
+  // Opted in on an earlier contact (or on their record): nothing to ask. Opting in on this one can be undone here.
+  const optedBefore = !!(asc && asc.optInAt && asc.optInContactId !== k.id);
   return (
-    <Section id="h-consent" title="Consent to share information" icon="shield"
-      hint="They agree that ASC can share the client’s information with the providers and programs we refer them to.">
+    <Section id="h-consent" title="Consent and enrollment" icon="shield">
+      <p className="field-label">Consent to share information</p>
+      <p className="asc-hint">They agree that ASC can share the client’s information with the providers and programs we refer them to.</p>
       <label className="check-row asc-consent">
         <input type="checkbox" id="asc-consent" checked={on} onChange={(e) => edit({ intake: e.target.checked ? { consent: 'Yes', consentBy: by } : { consent: null, consentBy: '' } }, { now: true })} />
         Consent captured
@@ -228,6 +155,20 @@ function Consent({ k, edit }) {
       )}
       {on && i.consentAt && <p className="asc-hint">Captured {usDate(i.consentAt)} at {clockTime(i.consentAt)}.</p>}
       {!on && <p className="asc-hint is-icon"><Icon name="info" size={14} />Without it, give them a provider’s number but don’t share their details.</p>}
+      <div className="asc-optin">
+        <p className="field-label">Enrollment in ASC</p>
+        {!k.clientId ? <p className="asc-hint">Find or register the client first. Until they opt in, they’re Unconfirmed.</p>
+          : optedBefore ? <p className="asc-hint is-icon"><Icon name="checkSmall" size={14} />{k.client.first} opted in on {usDate(asc.optInAt)}.</p>
+            : (
+              <>
+                <label className="check-row asc-consent">
+                  <input type="checkbox" id="asc-optin" checked={i.optIn === 'Yes'} onChange={(e) => edit({ intake: { optIn: e.target.checked ? 'Yes' : null } }, { now: true })} />
+                  {k.client.first} opted in to ASC
+                </label>
+                <p className="asc-hint">{i.optIn === 'Yes' ? 'Enrolled. Their status follows their activity from here.' : 'Ask if they want ASC to keep working with them. Until they say yes, they’re Unconfirmed.'}</p>
+              </>
+            )}
+      </div>
     </Section>
   );
 }
@@ -238,24 +179,7 @@ function Detail({ id, spec, value, onChange }) {
   return <div className="form-grid is-2 asc-detail"><Field id={id} label={spec.label} value={value} onChange={onChange} placeholder={spec.placeholder} autoComplete="off" wide /></div>;
 }
 
-// The person this contact is about, once picked: one line. For a candidate, details and "Not the right person"
-// are on Identify.
-export function MatchCard({ k }) {
-  const s = k.candidate || k.client;
-  // Focus moves here only when a match is chosen, not when the page opens with one already chosen.
-  const shownAtOpen = useRef(!!s).current;
-  const head = useMountFocus(!!s && !shownAtOpen);
-  if (!s) return null;
-  return (
-    <section className="asc-match is-line" aria-labelledby="h-match">
-      <span className="asc-avatar" aria-hidden="true">{initials(s)}</span>
-      <h3 id="h-match" tabIndex={-1} ref={head}>{s.first} {s.last}</h3>
-      <span>{dobText(s)} · MCI {s.mci}{k.clientId ? ' · Enrolled in ASC' : ''}</span>
-    </section>
-  );
-}
-
-function Needs({ k, edit, openModal }) {
+function Needs({ k, edit, openModal, open }) {
   const { toast } = useApi();
   const [custom, setCustom] = useState('');
   const names = k.needs.map((n) => n.name);
@@ -265,18 +189,25 @@ function Needs({ k, edit, openModal }) {
   };
   const add = (name) => { if (!name.trim() || names.indexOf(name.trim()) >= 0) return; edit({ needs: k.needs.concat([newNeed(name.trim())]) }, { now: true }); };
   return (
-    <Section id="h-needs" title="What they need help with" icon="layers">
+    <Section id="h-needs" title="Needs and the help given" icon="layers" hint="Add each need, then what you did for it: a resource, a referral, a reminder. Time and codes for the state go on Wrap Up.">
       {k.needs.length ? (
-        <ul className="asc-needs">
+        <ul className="asc-needs is-cards">
           {k.needs.map((n) => (
-            <li key={n.id}>
-              <strong>{n.name}</strong>
-              <Segmented small label={'Urgency for ' + n.name} value={n.urg} onChange={(u) => setUrg(n, u)} options={URGENCY.map((u) => ({ id: u, label: u }))} />
-              <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove ' + n.name} onClick={() => { removeWithUndo(toast, edit, k, 'needs', n, n.name); focusLater('h-needs'); }}><Icon name="trash" size={16} /></button>
+            <li key={n.id} className="asc-need-card">
+              <div className="asc-need-top">
+                <strong>{n.name}</strong>
+                <Segmented small label={'Urgency for ' + n.name} value={n.urg} onChange={(u) => setUrg(n, u)} options={URGENCY.map((u) => ({ id: u, label: u }))} />
+                <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove ' + n.name} onClick={() => { removeWithUndo(toast, edit, k, 'needs', n, n.name); focusLater('h-needs'); }}><Icon name="trash" size={16} /></button>
+              </div>
+              <HelpGiven k={k} edit={edit} need={n.name} open={open} />
             </li>
           ))}
         </ul>
       ) : <p className="asc-empty">No needs yet.</p>}
+      {k.interactions.some((x) => !k.needs.some((n) => n.name === x.need)) && (
+        <div className="asc-need-card is-general"><div className="asc-need-top"><strong>{GENERAL}</strong><span className="asc-hint">Help not tied to a need</span></div><HelpGiven k={k} edit={edit} need={GENERAL} open={open} /></div>
+      )}
+      <PresetList />
       <div className="asc-add-row" role="group" aria-label="Add a need">
         {NEED_OPTIONS.filter((x) => names.indexOf(x) < 0).map((x) => <button key={x} type="button" className="opt is-add" onClick={() => add(x)}><Icon name="plus" size={14} />{x}</button>)}
       </div>
@@ -313,33 +244,52 @@ function Screening({ k, edit }) {
   );
 }
 
+// The Call Log ID comes from the phone system (Cisco) for every call, in or out, however it ends. It's typed in here
+// and needed to close. A visit gets its own ID automatically.
+function CallDetails({ k, edit }) {
+  if (k.channel === 'person') return <Where k={k} edit={edit} />;
+  const closedMissing = k.status === 'closed' && !k.logId;
+  return (
+    <Section id="h-call" title="Call" icon="phone" className="is-compact">
+      <div className="form-grid is-2">
+        <Field id="asc-logid" label="Call Log ID" value={k.logId} onChange={(v) => edit({ logId: v })} autoComplete="off" required
+          placeholder="From the phone system" aria-describedby="asc-logid-hint" />
+      </div>
+      <p className="asc-hint" id="asc-logid-hint">{closedMissing ? 'This call closed without one. Add it now.' : 'Every call has one, in or out, even if it drops. Needed to close.'}</p>
+    </Section>
+  );
+}
+
+const JUMPS = [['h-call', 'Call'], ['h-safety', 'Safety'], ['h-who', 'Caller'], ['h-client', 'Client'], ['h-needs', 'Needs'], ['h-reach', 'Contact info'], ['h-consent', 'Consent']];
+function Jumps({ k }) {
+  const jumps = JUMPS.map(([id, label]) => (id === 'h-call' && k.channel === 'person' ? ['h-where', 'Site'] : [id, label]));
+  const go = (e, id) => { e.preventDefault(); const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } };
+  return (
+    <nav className="asc-jumps" aria-label="Intake sections">
+      {jumps.map(([id, label]) => <a key={id} href={'#' + id} className="asc-jump" onClick={(e) => go(e, id)}>{label}</a>)}
+    </nav>
+  );
+}
+
 export function IntakeStep({ k, edit, openModal, next }) {
-  const [look, setLookState] = useState(false);
-  // Closing the lookup puts focus back on the button that opened it.
-  const setLook = (v, quiet) => { if (!v && look && !quiet) focusLater('asc-btn-look'); setLookState(v); };
-  const { client: c } = useClient(k.candidateId || null);
+  const { client: c } = useClient(k.clientId || k.candidateId || null);
   const i = k.intake;
   const set = (key, now) => (v) => edit({ intake: { [key]: v } }, now ? { now: true } : undefined);
-  const closed = k.status === 'closed';
-  const known = !!(k.clientId || k.candidateId);
+  const open = k.status === 'open' || !!k.correction;
+  const guardianConfirmed = !!(i.callerConfirmed && i.callerConfirmed !== 'Someone else');
   return (
     <div className="view asc-view">
       <StepHeading>Intake</StepHeading>
-      {!known && !closed && (
-        <div className="asc-step-actions">
-          <button type="button" className="btn-outline" id="asc-btn-look" aria-expanded={look} onClick={() => setLook(!look)}><Icon name="history" />Returning Caller</button>
-        </div>
-      )}
-      {look && <LookUp k={k} edit={edit} openModal={openModal} close={(quiet) => setLook(false, quiet)} />}
+      <Jumps k={k} />
       {k.priorRefs.length > 0 && (
         <div className="notice is-info">
           <Icon name="history" size={18} />
-          <p><strong>Returning caller.</strong> Earlier contacts {k.priorRefs.join(' and ')} are tied to this one.</p>
+          <p><strong>Tied to earlier contacts:</strong> {k.priorRefs.join(' and ')}.</p>
           <button type="button" className="btn-outline" onClick={() => openModal('ascHistory', { contactId: k.id })}>View History</button>
         </div>
       )}
 
-      <Where k={k} edit={edit} />
+      <CallDetails k={k} edit={edit} />
       <Safety k={k} edit={edit} openModal={openModal} />
 
       {k.direction === 'out' && (
@@ -360,23 +310,16 @@ export function IntakeStep({ k, edit, openModal, next }) {
         <p className="field-label" id="h-caller">{k.direction === 'out' ? 'Talking with' : 'Caller'}</p>
         <Options labelId="h-caller" value={i.caller} options={CALLERS} onChange={set('caller', true)} />
         {i.caller && <CallerFields i={i} set={set} />}
+        {/* Once the client is on the contact, the reminder moves beside their summary. */}
+        {!k.clientId && <PrivacyBanner k={k} guardianConfirmed={guardianConfirmed} />}
         <p className="field-label" id="h-age">Age of the person who needs help</p>
         <Options labelId="h-age" value={i.age} options={AGES} onChange={set('age', true)} />
       </Section>
 
       <Section id="h-client" title="Who the client is" icon="user">
-        {known ? (
-          <>
-            <MatchCard k={k} />
-            {k.clientId && <AtAGlance clientId={k.clientId} contactId={k.id} />}
-            {k.clientId && !stepsFor(k).some((s) => s[0] === 'identify') && <PossibleLinks k={k} edit={edit} />}
-          </>
-        ) : <ClientFinder k={k} edit={edit} />}
+        {k.clientId && <PrivacyBanner k={k} guardianConfirmed={guardianConfirmed} />}
+        <ClientSection k={k} edit={edit} openModal={openModal} open={open} />
       </Section>
-
-      <Consent k={k} edit={edit} />
-
-      <Reach k={k} edit={edit} />
 
       <Section id="h-story" title="What's going on" icon="notes">
         <label className="sr-only" htmlFor="asc-story">What's going on, in their words</label>
@@ -384,7 +327,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
       </Section>
 
       <Screening k={k} edit={edit} />
-      <Needs k={k} edit={edit} openModal={openModal} />
+      <Needs k={k} edit={edit} openModal={openModal} open={open} />
 
       <Section id="h-cov" title="Healthcare coverage" icon="landmark">
         {c && c.coverage && (
@@ -404,6 +347,9 @@ export function IntakeStep({ k, edit, openModal, next }) {
           {i.found && <Detail id="asc-found-detail" spec={FOUND_DETAIL[i.found]} value={i.foundDetail} onChange={set('foundDetail')} />}
         </Section>
       )}
+
+      <Reach k={k} edit={edit} />
+      <Consent k={k} edit={edit} />
 
       {next && <div className="asc-foot"><span /><button type="button" className="btn-primary is-icon" onClick={() => navigate({ page: 'contact', id: k.id, step: next[0] })}>Next: {next[1]}<Icon name="arrowRight" /></button></div>}
     </div>

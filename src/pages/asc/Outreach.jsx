@@ -10,7 +10,7 @@ import { useMutations, useSession, useClient } from '../../state/data.js';
 import { useData, usePref } from '../../state/store.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { useAscMutations, useAscReferrals, useContactHistory, useNextUp, useOutreachMutations } from '../../state/asc.js';
-import { Link, navigate, REFERRAL_VIEWS } from '../../router.jsx';
+import { Link, navigate, REFERRAL_VIEWS, REFERRALS } from '../../router.jsx';
 
 import { ACTION_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, OUTCOMES, OPEN, SUPERVISOR, usDate, plural } from '../../data/asc.js';
 import { SearchLaunch } from '../hub/HubShell.jsx';
@@ -205,7 +205,7 @@ export function AtAGlance({ clientId, contactId, openOnly }) {
 
 // ------------------------------------------------------------------ Next Up
 function Head({ title, icon, children }) {
-  return <div className="page-head asc-launch"><h1 className="page-title"><Icon name={icon} size={28} />{title}</h1>{children || <SearchLaunch />}</div>;
+  return <div className="page-head"><h1 className="page-title"><Icon name={icon} size={28} />{title}</h1>{children || <SearchLaunch />}</div>;
 }
 const RANK_LABEL = { 1: 'Urgent needs', 2: 'Overdue', 3: 'Due today', 4: 'New referrals', 5: 'Coming up' };
 const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox' };
@@ -215,7 +215,8 @@ export function NextUpPage() {
   const sup = user.role === SUPERVISOR;
   const [who, setWho] = usePref('asc.nextFor', '');
   const forId = sup && who ? who : me;
-  const { query, items } = useNextUp(forId === me ? '' : forId);
+  const { query, items: all } = useNextUp(forId === me ? '' : forId);
+  const items = REFERRALS ? all : all.filter((x) => x.kind !== 'referral'); // referrals are hidden for the MVP
   const { actions } = useData();
   const coordinators = staff.filter((s) => s.role === 'ASC Coordinator' || s.role === SUPERVISOR).map((s) => [s.id, s.first + ' ' + s.last + (s.id === me ? ' (me)' : '')]);
   const groups = [1, 2, 3, 4, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
@@ -227,7 +228,7 @@ export function NextUpPage() {
           <h2 className="card-title" id="asc-next-h"><Icon name="list" size={22} />{forId === me ? 'Your next calls and tasks' : 'Next up for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
           {sup && <SelectBox id="asc-next-for" label="Coordinator" placeholder="Me" value={who} onChange={setWho} options={coordinators.filter((c) => c[0] !== me)} />}
         </div>
-        <p className="asc-hint asc-next-how">Urgent needs first, then overdue, due today, new referrals and the rest by due date. People with more missed calls move down within each group.</p>
+        <p className="asc-hint asc-next-how">Urgent needs first, then overdue, due today{REFERRALS ? ', new referrals' : ''} and the rest by due date. People with more missed calls move down within each group.</p>
         <Loaded query={query} what="next up">{() => (groups.length ? groups.map(([r, list]) => (
           <div key={r} className="asc-next-group">
             <h3 className="asc-next-label">{RANK_LABEL[r]} <span>({list.length})</span></h3>
@@ -246,7 +247,9 @@ export function NextUpPage() {
                       </span>
                     </div>
                     <div className="asc-next-acts">
-                      {a && <ActionStatus a={a} id={'nx-' + x.actionId} small />}
+                      {/* An anonymous contact's items live on the contact, so their status changes there. */}
+                      {a && (x.clientId || !x.contactId) && <ActionStatus a={a} id={'nx-' + x.actionId} small />}
+                      {a && !x.clientId && x.contactId && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open Contact</Link>}
                       {x.kind === 'referral' && <Link className="btn-text is-small" to="#asc/referrals">Referral</Link>}
                       {x.kind === 'need' && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'wrap-up' }}>Contact</Link>}
                       <CallButton small item={{ kind: x.kind, text: x.text, why: x.why, name: x.clientName, phone: x.phone, clientId: x.clientId, actionId: x.actionId, referralId: x.referralId, contactId: x.contactId, attempts: a ? a.attempts : [] }} />
@@ -256,7 +259,7 @@ export function NextUpPage() {
               })}
             </ul>
           </div>
-        )) : <div className="empty-box"><Icon name="check" size={24} /><p>Nothing waiting. New referrals and due follow-ups will show here.</p></div>)}</Loaded>
+        )) : <div className="empty-box"><Icon name="check" size={24} /><p>Nothing waiting. Due follow-ups and open needs will show here.</p></div>)}</Loaded>
       </section>
     </>
   );

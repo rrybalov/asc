@@ -52,7 +52,7 @@ export function combinePatches(older, newer) {
 
 export function useAscMutations() {
   const { source, dispatch, toast } = useApi();
-  const refreshLists = useCallback(() => ['contacts:', 'history:', 'asc-next:', 'asc-referrals'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })), [dispatch]);
+  const refreshLists = useCallback(() => ['contacts:', 'history:', 'asc-next:', 'asc-referrals', 'asc-people:'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })), [dispatch]);
   const apply = useCallback((r) => {
     dispatch({ type: 'records', records: { contacts: [r.contact], clients: r.client ? [r.client] : undefined, notes: r.notes, actions: r.actions, removeActions: r.removeActions } });
     refreshLists();
@@ -73,12 +73,44 @@ export function useAscMutations() {
   }, [source, dispatch, apply, fail]);
   const linkContact = useCallback((k, body) => source.linkContact(k.id, body).then(apply, fail), [source, apply, fail]);
   // Closing also saves the automatic summary as a case note, which comes back with the closed contact.
-  const closeContact = useCallback((k, body) => source.closeContact(k.id, body).then((r) => apply(r).contact, fail), [source, apply, fail]);
+  // Closing can change the client's status (open items, a dropped call's callback), so their record and lists reload.
+  const closeContact = useCallback((k, body) => source.closeContact(k.id, body).then((r) => { apply(r); ['starred', 'myActions', 'actions:'].concat(k.clientId ? ['client:' + k.clientId] : []).forEach((prefix) => dispatch({ type: 'invalidate', prefix })); return r.contact; }, fail), [source, apply, fail, dispatch]);
   const lookupContact = useCallback((ref) => source.lookupContact(ref), [source]);
   // Supervisors only: correct a closed contact, with a reason, then save it (which writes a correction note).
   const startCorrection = useCallback((k, reason) => source.startCorrection(k.id, { reason }).then((r) => apply(r).contact, fail), [source, apply, fail]);
   const finishCorrection = useCallback((k) => source.finishCorrection(k.id).then((r) => apply(r).contact, fail), [source, apply, fail]);
-  return { createContact, updateContact, linkContact, closeContact, lookupContact, startCorrection, finishCorrection };
+  // A client's ASC status: opting in or out, or Inactive by hand (and back). Leaves a case note.
+  const setAscStatus = useCallback((clientId, body, done) => source.setAscStatus(clientId, body).then((r) => {
+    dispatch({ type: 'records', records: { clients: [r.client], notes: r.notes } });
+    ['starred', 'contacts:', 'history:', 'notes:', 'myNotes'].forEach((prefix) => dispatch({ type: 'invalidate', prefix }));
+    if (done) toast(done);
+    return r;
+  }, fail), [source, dispatch, fail, toast]);
+  return { createContact, updateContact, linkContact, closeContact, lookupContact, startCorrection, finishCorrection, setAscStatus };
+}
+
+// Earlier contacts with no client record that may be this person (by name, phone or event ID).
+export function useFindPeople(q) {
+  const { source } = useApi();
+  const query = useQuery(q ? 'asc-people:' + JSON.stringify(q) : null, () => source.findPeople(q).then((data) => ({ data })));
+  return { query, people: query.data || { contacts: [], byRef: null } };
+}
+
+// ------------------------------------------------------------------ provider directory edits (supervisors)
+export function useProviderHistory(id) {
+  const { source } = useApi();
+  const query = useQuery(id && id !== 'new' ? 'provider-history:' + id : null, () => source.getProviderHistory(id).then((data) => ({ data })));
+  return { query, history: query.data || { id, added: false, versions: [] } };
+}
+export function useDirectoryMutations() {
+  const { source, dispatch, toast } = useApi();
+  const fail = useCallback((e) => { toast((e && e.message ? e.message + ' ' : '') + 'Nothing was saved.', { error: true }); throw e; }, [toast]);
+  const saveProvider = useCallback((id, body, done) => source.saveProvider(id, body).then((r) => {
+    ['provider-directory', 'provider-history:' + r.provider.id].forEach((prefix) => dispatch({ type: 'invalidate', prefix }));
+    toast(done || 'Saved ' + r.provider.name);
+    return r;
+  }, fail), [source, dispatch, toast, fail]);
+  return { saveProvider };
 }
 
 // Editing a contact. Text fields save after a short pause; choices save at once. `view` is the contact with any
@@ -191,9 +223,9 @@ export function useNextUp(staff) {
   const query = useQuery('asc-next:' + JSON.stringify(q), () => source.getNextUp(q).then((data) => ({ data })));
   return { query, items: query.data || [] };
 }
-export function useAscReferrals() {
+export function useAscReferrals(enabled = true) {
   const { source } = useApi();
-  const query = useQuery('asc-referrals', () => source.listAscReferrals().then((data) => ({ data })));
+  const query = useQuery(enabled ? 'asc-referrals' : null, () => source.listAscReferrals().then((data) => ({ data })));
   return { query, referrals: query.data || [] };
 }
 export function useOutreachMutations() {

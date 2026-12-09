@@ -72,6 +72,11 @@ export function seedAsc(db, t) {
     const start = addDays(t, e.days);
     c.enrollments = (c.enrollments || []).filter((x) => x.name !== ASC_ENROLLMENT).concat([{ name: ASC_ENROLLMENT, kind: 'active', status: 'Active', pct: 10, start: toUS(start), end: 'Ongoing', asOf: 'As of ' + toUS(start), stale: false }]);
     const x = blankContact('k' + n, n, t);
+    // v5 sample: everyone but Kevin Coleman (c47) gave consent and opted in; he stays Unconfirmed. Starred so
+    // Home's starred table shows the statuses side by side.
+    if (e.id !== 'c47') Object.assign(x.intake, { consent: 'Yes', consentBy: 'Client', consentAt: addDays(t, e.days).toISOString() });
+    else c.ascOptIn = null;
+    if (['c3', 'c14', 'c21', 'c47'].indexOf(e.id) >= 0 && !c.starred) { c.starred = 'ASC'; c.favorited = toUS(addDays(t, e.days)); }
     x.channel = e.channel; if (e.channel === 'person') { x.logId = 'VS-0912-' + String(4400 + n); x.site = 'Mercy Behavioral Health'; }
     x.startedAt = at(t, e.days, 10 + (k % 5), 5 * k); x.endedAt = later(x.startedAt, e.min + 4);
     x.staff = e.staff; x.clientId = c.id; x.identity = 'matched'; x.path = 'client'; x.closedKind = 'client';
@@ -112,6 +117,7 @@ export function seedAsc(db, t) {
     x.startedAt = at(t, days, h, 5); x.endedAt = later(x.startedAt, list.reduce((s, i) => s + Number(i.min), 0) + 2);
     x.staff = staff; x.path = 'anon'; x.closedKind = 'anon'; x.group = 'g-ruiz'; x.possibleClientId = 'c65';
     x.anon = { name: 'Maria', zip: '15210', county: 'Allegheny', language: 'English' };
+    x.reach = { street: null, city: null, state: null, zip: '15210', phone: '(412) 555-0142', email: null }; // her callback number
     Object.assign(x.intake, { caller: 'Parent or guardian', callerDetail: 'Maria, his mother', age: 'Child, 0–17', story: note, coverage: 'Medical Assistance or HealthChoices', found: 'School' });
     x.screening = { mh: 'Yes', ph: 'Yes, OK', house: 'Yes, stable', food: null, su: null };
     x.needs = [{ id: 'n1', name: need, urg, outcome, outcomeNote: '' }];

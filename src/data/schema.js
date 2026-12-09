@@ -102,7 +102,7 @@ export function normalizeColab(c) {
 }
 /** @returns {Session} */
 export function normalizeSession(s) {
-  return { user: normalizeStaff(s && s.user), staff: arr(s && s.staff).map(normalizeStaff), colabs: arr(s && s.colabs).map(normalizeColab), canReset: bool(s && s.canReset), switchUsers: arr(s && s.switchUsers).map(str) };
+  return { user: normalizeStaff(s && s.user), staff: arr(s && s.staff).map(normalizeStaff), colabs: arr(s && s.colabs).map(normalizeColab), hiddenTags: arr(s && s.hiddenTags).map(str), canReset: bool(s && s.canReset), switchUsers: arr(s && s.switchUsers).map(str) };
 }
 
 function normalizeAddress(a) {
@@ -116,7 +116,25 @@ export function normalizeClientSummary(c) {
   return {
     id: str(c.id), first: str(c.first), last: str(c.last), household: bool(c.household), dob: str(c.dob),
     mci: str(c.mci), ssn4: str(c.ssn4), phone: str(c.phone), email: str(c.email), address: normalizeAddress(c.address),
-    colabs: arr(c.colabs).map(str), starred: c.starred ? str(c.starred) : null, favorited: str(c.favorited)
+    colabs: arr(c.colabs).map(str), starred: c.starred ? str(c.starred) : null, favorited: str(c.favorited),
+    // Only when the source sent it, so a partial record doesn't wipe a status already loaded.
+    ...(c.asc !== undefined ? { asc: normalizeAscStatus(c.asc) } : {})
+  };
+}
+
+const ASC_STATUSES = ['unconfirmed', 'active', 'inactive', 'discharged'];
+const EVENT_STATUSES = ['progress', 'tasks', 'complete', 'abandoned'];
+const eventStatusOf = (v) => (EVENT_STATUSES.indexOf(v) >= 0 ? v : 'complete');
+/** A client's ASC status, or null when they've never been in ASC. */
+export function normalizeAscStatus(a) {
+  if (!a || ASC_STATUSES.indexOf(a.status) < 0) return null;
+  const l = a.lastContact;
+  return {
+    status: a.status, why: str(a.why), optInAt: str(a.optInAt), optInContactId: str(a.optInContactId),
+    manual: a.manual ? { status: str(a.manual.status), by: str(a.manual.by), byName: str(a.manual.byName), at: str(a.manual.at), note: str(a.manual.note) } : null,
+    lastContact: l ? { id: str(l.id), ref: str(l.ref), at: str(l.at), staff: str(l.staff), eventStatus: eventStatusOf(l.eventStatus) } : null,
+    openCount: num(a.openCount), overdue: num(a.overdue), contacts: num(a.contacts),
+    flags: arr(a.flags).map((f) => ({ key: str(f.key), label: str(f.label), tone: ['danger', 'warn', 'info'].indexOf(f.tone) >= 0 ? f.tone : 'info' }))
   };
 }
 
@@ -189,10 +207,10 @@ export function normalizeProvider(p) {
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const strOrNull = (v) => (v == null || v === '' ? null : String(v));
 const strMap = (o, keys) => { const out = {}; keys.forEach((k) => { out[k] = k in o ? (o[k] == null ? null : String(o[k])) : null; }); return out; };
-const INTAKE_KEYS = ['safety', 'caller', 'callerFirst', 'callerLast', 'callerRelation', 'callerPhone', 'callerDetail', 'consent', 'consentBy', 'consentAt', 'clientFirst', 'clientLast', 'age', 'story', 'reason', 'reasonText', 'coverage', 'coverageDetail', 'found', 'foundDetail', 'privacy', 'callerConfirmed', 'coverageConfirmed'];
+const INTAKE_KEYS = ['optIn', 'safety', 'caller', 'callerFirst', 'callerLast', 'callerRelation', 'callerPhone', 'callerDetail', 'consent', 'consentBy', 'consentAt', 'clientFirst', 'clientLast', 'age', 'story', 'reason', 'reasonText', 'coverage', 'coverageDetail', 'found', 'foundDetail', 'privacy', 'callerConfirmed', 'coverageConfirmed'];
 const TEXT_KEYS = ['callerFirst', 'callerLast', 'callerRelation', 'callerPhone', 'consentBy', 'consentAt', 'callerDetail', 'clientFirst', 'clientLast', 'story', 'reasonText', 'coverageDetail', 'foundDetail'];
 const REACH_KEYS = ['street', 'city', 'state', 'zip', 'phone', 'email'];
-const DEMO_KEYS = ['dob', 'gender', 'legalSex', 'race', 'ethnicity', 'language', 'marital', 'living'];
+const DEMO_KEYS = ['dob', 'gender', 'legalSex', 'race', 'ethnicity', 'language', 'interpreter', 'marital', 'living'];
 // What's on file for the client, before this contact: shown in intake, where the coordinator can update it.
 const normalizeKnown = (kn) => (kn ? { reach: strMap(obj(kn.reach), REACH_KEYS), demo: strMap(obj(kn.demo), DEMO_KEYS), source: str(kn.source), asOf: str(kn.asOf) } : null);
 
@@ -203,7 +221,8 @@ export function normalizeContactSummary(k) {
     status: k.status === 'closed' ? 'closed' : 'open', closedKind: strOrNull(k.closedKind), staff: str(k.staff), clientId: strOrNull(k.clientId),
     identity: strOrNull(k.identity), path: strOrNull(k.path), clientName: str(k.clientName), anonName: str(k.anonName),
     needs: arr(k.needs).map((n) => ({ name: str(n.name), urg: str(n.urg) || 'Routine', outcome: str(n.outcome), resolvedAt: str(n.resolvedAt) })),
-    ixCount: num(k.ixCount), ixMin: num(k.ixMin), ixUnits: num(k.ixUnits), direction: k.direction === 'out' ? 'out' : 'in', purpose: str(k.purpose)
+    ixCount: num(k.ixCount), ixMin: num(k.ixMin), ixUnits: num(k.ixUnits), direction: k.direction === 'out' ? 'out' : 'in', purpose: str(k.purpose),
+    logId: str(k.logId), eventStatus: eventStatusOf(k.eventStatus), phone: str(k.phone), callerName: str(k.callerName)
   };
 }
 
@@ -232,6 +251,8 @@ export function normalizeContact(k) {
     actions: arr(k.actions).map((x) => { const n = normalizeAction(x); delete n.clientId; delete n.tag; return n; }),
     links: arr(k.links).map((l) => ({ actionId: str(l.actionId), ixId: strOrNull(l.ixId), auto: strOrNull(l.auto) })),
     urgent: k.urgent ? { dest: str(k.urgent.dest), how: str(k.urgent.how), need: str(k.urgent.need), note: str(k.urgent.note), at: str(k.urgent.at) } : null,
+    abandoned: k.abandoned ? { reason: str(k.abandoned.reason), note: str(k.abandoned.note), callback: bool(k.abandoned.callback), at: str(k.abandoned.at) } : null,
+    eventStatus: eventStatusOf(k.eventStatus),
     summarized: bool(k.summarized),
     log: arr(k.log).map((l) => ({ at: str(l.at), by: str(l.by), key: str(l.key), text: str(l.text), correction: bool(l.correction) })),
     reminderId: k.reminderId ? str(k.reminderId) : null,
@@ -325,6 +346,16 @@ export function normalizeIxReferral(r) {
 }
 
 // The behavioral health provider directory is used as published (data/bh-providers.json); this only checks its shape.
+/** One provider's saved versions, newest first. */
+export function normalizeProviderHistory(h) {
+  const o = obj(h);
+  return { id: str(o.id), added: bool(o.added), versions: arr(o.versions).map((v) => ({ v: num(v.v), at: str(v.at), by: str(v.by), byName: str(v.byName), note: str(v.note), data: obj(v.data), restoredFrom: v.restoredFrom == null ? null : num(v.restoredFrom) })) };
+}
+export function normalizePeople(r) {
+  const o = obj(r);
+  return { contacts: arr(o.contacts).map(normalizeContactSummary), byRef: o.byRef ? normalizeContactSummary(o.byRef) : null };
+}
+
 export function normalizeDirectory(d) {
   const o = obj(d);
   o.zips = obj(o.zips); // ZIP centroids for distance, when the source sent them

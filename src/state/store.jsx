@@ -1,11 +1,11 @@
 // App state.
 // - Records from the data source live in tables (clients, notes, actions, ASC contacts) keyed by id. Pages read the
 //   rows they need through the hooks in ./data.js, which also load them; each load is a "query" with a status.
-// - UI preferences (filters, sorts, open panels, drafts) persist in localStorage under colab.prefs.
+// - UI preferences (filters, sorts, open panels, drafts) persist in localStorage under asc.prefs.
 // - Each slice has its own context, so changing a filter doesn't re-render components that only read records.
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useCallback } from 'react';
 
-const PREFS_KEY = 'colab.prefs';
+const PREFS_KEY = 'asc.prefs'; // v5: apart from the v4.7 demo's colab.prefs on the same site
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
 const savePrefs = (p) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ } };
 

@@ -1,5 +1,6 @@
-// Step 4, Wrap Up: an outcome for each need, anything that would stop the contact being reported, then close.
-// Closing saves an automatic summary as a case note. A supervisor can later correct a closed contact.
+// Wrap Up (v5): the state's logging for each piece of help from Intake, an outcome for each need, follow-up and the
+// on-site steps, anything that would stop the contact being reported, then close. Closing saves an automatic summary
+// as a case note. A supervisor can later correct a closed contact. A call that ends early closes from the top bar.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Table } from '../../ui/controls.jsx';
@@ -7,22 +8,32 @@ import { useApi, useData } from '../../state/store.jsx';
 import { useSession } from '../../state/data.js';
 import { useAscMutations } from '../../state/asc.js';
 import { Link, navigate } from '../../router.jsx';
-import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, overtime, unitsFor, serviceCode, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
+import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
 import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
 import { EditClosed } from './Correction.jsx';
+import { StateLog, FollowUp, OnSite } from './Interactions.jsx';
+import { StartButtons } from './Start.jsx';
+
+// Goes to a step and puts focus on the section that needs attention.
+export function goFix(k, step, anchor) {
+  navigate({ page: 'contact', id: k.id, step }, { focus: false });
+  if (anchor) setTimeout(() => { const el = document.getElementById(anchor); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } }, 60);
+}
 
 const STATE_SPEC = { grid: 'minmax(120px,1.2fr) minmax(90px,1fr) 100px 90px 70px minmax(120px,1fr)', min: 640 };
 
 // Everything that needs a look before closing, in one list. Errors stop state reporting; warnings don't.
+// `block` stops closing; `error` stops state reporting; `warn` is a reminder.
 export function wrapIssues(k) {
-  const out = k.clientId ? reportingIssues(k).map((i) => ({ ...i, kind: 'error' })) : [];
-  if (k.clientId && !k.followUp.ok) out.push({ id: 'follow', step: 'interactions', kind: 'warn', title: 'Follow-up not asked.', text: 'Nothing is scheduled until they say it’s OK.' });
+  const out = [];
+  if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'intake', anchor: 'asc-logid', kind: 'block', title: 'No Call Log ID.', text: 'Every call needs the ID from the phone system before it closes.' });
+  if (k.clientId) reportingIssues(k).forEach((i) => out.push({ ...i, kind: 'error' }));
+  if (k.clientId && !k.followUp.ok) out.push({ id: 'follow', step: 'wrap-up', anchor: 'h-follow', kind: 'warn', title: 'Follow-up not asked.', text: 'Nothing is scheduled until they say it’s OK.' });
   if (k.intake.consent !== 'Yes') {
     const referred = k.interactions.some((x) => x.referral && x.referral.name);
-    out.push({ id: 'consent', step: 'intake', kind: 'warn', title: 'Consent to share information not captured.', text: referred ? 'They were referred to a provider. Capture consent, or don’t share their details.' : 'Capture it on Intake if they agree.' });
+    out.push({ id: 'consent', step: 'intake', anchor: 'h-consent', kind: 'warn', title: 'Consent to share information not captured.', text: referred ? 'They were referred to a provider. Capture consent, or don’t share their details.' : 'Capture it on Intake if they agree.' });
   }
-  const over = overtime(k);
-  if (over) out.push({ id: 'over', step: 'interactions', kind: 'warn', title: over.documented + ' minutes documented in a ' + over.length + '-minute contact.', text: 'Check the minutes; they go to the state.' });
+  if (k.clientId && k.intake.optIn !== 'Yes' && !(k.client && k.client.asc && k.client.asc.optInAt)) out.push({ id: 'optin', step: 'intake', anchor: 'h-consent', kind: 'warn', title: 'Not opted in to ASC.', text: (k.client ? k.client.first : 'They') + ' stays Unconfirmed until they opt in.' });
   return out;
 }
 
@@ -58,20 +69,22 @@ function StateTable({ k }) {
 function Closed({ k }) {
   const head = useMountFocus();
   const { staffName } = useSession();
-  const { createContact } = useAscMutations();
   const issues = k.clientId ? reportingIssues(k) : [];
   const report = !k.clientId ? (k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports.')
     : issues.length ? 'Not ready for state reporting: ' + issues.map((i) => i.title.replace(/\.$/, '').toLowerCase()).join(', ') + '.' : 'Ready for state reporting.';
-  const next = () => createContact({ channel: k.channel }).then((c) => navigate({ page: 'contact', id: c.id, step: 'intake' }), () => {});
+
   return (
     <div className="view asc-view">
       <StepHeading>Wrap Up</StepHeading>
-      <div className="success asc-closed" role="status">
-        <Icon name="check" size={44} />
-        <strong tabIndex={-1} ref={head}>{k.closedKind === 'urgent' ? 'Closed: sent to crisis' : 'Contact closed'}</strong>
+      <div className={'success asc-closed' + (k.abandoned ? ' is-abandoned' : '')} role="status">
+        <Icon name={k.abandoned ? 'phone' : 'check'} size={44} />
+        <strong tabIndex={-1} ref={head}>{k.closedKind === 'urgent' ? 'Closed: sent to crisis' : k.abandoned ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Contact closed'}</strong>
         <span>{usDate(k.startedAt)}, {clockTime(k.startedAt)}–{clockTime(k.endedAt)} · {minutesBetween(k.startedAt, k.endedAt)} min</span>
       </div>
       <ul className="asc-summary">
+        {k.abandoned && k.abandoned.note && <li><Icon name="notes" size={14} />{k.abandoned.note}</li>}
+        {k.abandoned && k.abandoned.callback && <li><Icon name="bell" size={14} />Callback reminder in action items for today.</li>}
+        {k.channel === 'phone' && !k.logId && <li className="is-warn"><Icon name="alert" size={14} />No Call Log ID. Add it on Intake.</li>}
         {k.summarized && <li><Icon name="notes" size={14} />Summary saved as a case note{k.clientId ? ' on ' + k.client.first + '’s record' : ''}.</li>}
         <li className={issues.length ? 'is-warn' : ''}><Icon name={issues.length ? 'alert' : 'checkSmall'} size={14} />{report}</li>
       </ul>
@@ -82,9 +95,11 @@ function Closed({ k }) {
         </section>
       )}
       <div className="asc-inline-row is-center">
-        <button type="button" className="btn-primary is-icon" onClick={next}><Icon name={k.channel === 'person' ? 'door' : 'phone'} />Start Next Contact</button>
+        <StartButtons exclude={k.id} label="Start the next contact" />
+      </div>
+      <div className="asc-inline-row is-center">
         <EditClosed k={k} compact />
-        <Link className="btn-text" to="#asc">Back to ASC Contacts</Link>
+        <Link className="btn-text" to="#asc">Back to Contacts</Link>
       </div>
     </div>
   );
@@ -112,20 +127,23 @@ export function WrapUpStep({ k, edit, flush }) {
 
   const unset = k.needs.filter((n) => !n.outcome);
   const setOutcome = (n, v) => edit({ needs: k.needs.map((x) => (x.id === n.id ? { ...x, outcome: v, outcomeAuto: false } : x)) }, { now: true });
+  const blocked = k.channel === 'phone' && !k.logId;
   const close = () => {
     setTried(true);
+    if (blocked) { const el = document.getElementById('h-check'); if (el) el.focus(); return; }
     if (!k.needs.length || unset.length) { const el = document.getElementById(unset.length ? 'out-' + unset[0].id : 'h-wneeds'); if (el) el.focus(); return; }
     setBusy(true);
     flush().then(() => closeContact(k, {})).then(() => { toast('Contact ' + k.ref + ' closed'); setBusy(false); }, () => setBusy(false));
   };
   const plan = k.clientId && k.followUp.ok === 'Yes' ? followUpPlan(k, '') : null;
   const issues = wrapIssues(k);
-  const fix = (step) => navigate({ page: 'contact', id: k.id, step });
+  const fix = (i) => goFix(k, i.step, i.anchor);
 
   return (
     <div className="view asc-view">
       <StepHeading>Wrap Up</StepHeading>
-      <Section id="h-wneeds" title="Finish documenting today's conversation" icon="layers" hint="Each outcome is filled in from the interactions. Check it, and change it if that's not how it ended.">
+      <StateLog k={k} edit={edit} />
+      <Section id="h-wneeds" title="Outcomes" icon="layers" hint="Each outcome is filled in from the help given. Check it, and change it if that's not how it ended.">
         {k.needs.length ? (
           <ul className="asc-outcomes">
             {k.needs.map((n) => {
@@ -139,8 +157,8 @@ export function WrapUpStep({ k, edit, flush }) {
                       <option value="">Choose an outcome</option>{OUTCOMES.map((o) => <option key={o}>{o}</option>)}
                     </select>
                     {bad && <span className="field-error" id={'out-err-' + n.id}>Choose an outcome.</span>}
-                    {n.outcomeAuto && suggested[n.id] && <span className="asc-hint is-icon asc-suggested" id={'out-why-' + n.id}><Icon name="link" size={14} />Filled in from the interactions: {suggested[n.id].why}</span>}
-                    {!n.outcome && !suggested[n.id] && !bad && <span className="asc-hint">No interactions for this need, so choose one.</span>}
+                    {n.outcomeAuto && suggested[n.id] && <span className="asc-hint is-icon asc-suggested" id={'out-why-' + n.id}><Icon name="link" size={14} />Filled in from the help given: {suggested[n.id].why}</span>}
+                    {!n.outcome && !suggested[n.id] && !bad && <span className="asc-hint">No help logged for this need, so choose one.</span>}
                     {n.outcome === OPEN && <span className="asc-hint">{plan ? '7-day follow-up on ' + weekday(plan[0].due) + ' ' + usDate(plan[0].due) + '.' : k.clientId ? 'No follow-up scheduled yet.' : 'Stays open for their next contact.'}</span>}
                   </div>
                 </li>
@@ -150,17 +168,23 @@ export function WrapUpStep({ k, edit, flush }) {
         ) : <p className={'asc-empty' + (tried ? ' is-error' : '')} tabIndex={-1}>No needs yet. <Link className="link-btn" to={{ page: 'contact', id: k.id, step: 'intake' }}>Add One on Intake</Link></p>}
       </Section>
 
+      {k.clientId ? <FollowUp k={k} edit={edit} /> : (
+        <p className="notice"><Icon name="calendar" size={18} /><span>Follow-ups can be scheduled once the person is on a client record.</span></p>
+      )}
+      {k.channel === 'person' && <OnSite k={k} edit={edit} />}
+
       <Section id="h-check" title="Before you close" icon="database">
         <ul className="asc-checks">
-          {issues.map((i) => <li key={i.id} className={i.kind === 'error' ? 'is-error' : 'is-warn'}><Icon name="alert" size={16} /><span><strong>{i.title}</strong> {i.text}</span><button type="button" className="btn-outline is-small" onClick={() => fix(i.step)}>Go to Step</button></li>)}
-          {!issues.some((i) => i.kind === 'error') && <li className="is-good"><Icon name="check" size={16} /><span>{k.clientId ? 'Ready for state reporting.' : k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports. Reference number ' + k.ref + '.'}</span></li>}
+          {issues.map((i) => <li key={i.id} className={i.kind === 'warn' ? 'is-warn' : 'is-error'}><Icon name="alert" size={16} /><span><strong>{i.title}</strong> {i.text}</span><button type="button" className="btn-outline is-small" onClick={() => fix(i)}>{i.step === 'wrap-up' ? 'Show Me' : 'Go to Intake'}</button></li>)}
+          {!issues.some((i) => i.kind !== 'warn') && <li className="is-good"><Icon name="check" size={16} /><span>{k.clientId ? 'Ready for state reporting.' : k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports. Reference number ' + k.ref + '.'}</span></li>}
         </ul>
         {k.clientId && k.interactions.length > 0 && <StateTable k={k} />}
       </Section>
 
       {!k.correction && (
         <div className="asc-foot">
-          {tried && (unset.length || !k.needs.length) ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />{k.needs.length ? 'Choose an outcome for ' + plural(unset.length, 'need', 'needs') + ' before closing.' : 'Add a need before closing.'}</p> : <span />}
+          {tried && blocked ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />Add the Call Log ID on Intake before closing.</p>
+            : tried && (unset.length || !k.needs.length) ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />{k.needs.length ? 'Choose an outcome for ' + plural(unset.length, 'need', 'needs') + ' before closing.' : 'Add a need before closing.'}</p> : <span />}
           <button type="button" className="btn-primary" onClick={close} disabled={busy}>Close Contact</button>
         </div>
       )}

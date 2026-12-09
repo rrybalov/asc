@@ -2,7 +2,7 @@
 // follow-ups, and contact history. Like backend.js, these run in the browser's sample-data source and in
 // tools/mock-api.mjs. docs/API.md describes the endpoints.
 import { NotFound, BadRequest, Forbidden, summary, fullRecord, newId, createNote } from './backend.js';
-import { followUpPlan, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
+import { followUpPlan, clientFlags, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
 const DISCHARGE_REASONS_SET = new Set(DISCHARGE_REASONS);
 import { describePatch, appendLog, backfillLog } from './asc-log.js';
 import { ASC_ENROLLMENT } from './asc-seed.js';
@@ -12,7 +12,7 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); };
 
 // v4.1 renamed outcomes, merged screening's "Not sure" and "Prefers not to say" into "Skip", shortened the safety
 // answer and added roles. Stored data is upgraded once, in place.
@@ -71,6 +71,23 @@ function upgradeIntake(db, k) {
   if (!k.demo) k.demo = blankDemo();
   if (k.identifiedIn === undefined) k.identifiedIn = k.clientId && (k.log || []).some((l) => /^Started from /.test(l.text)) ? 'profile' : k.clientId ? 'identify' : null;
 }
+// v5: opting in to ASC (a client stays Unconfirmed until they do), a status a coordinator can set by hand,
+// Call Log IDs typed in from the phone system, calls that ended early, and edits to the provider directory.
+const usToIso = (us) => { const p = String(us || '').split('/'); return p.length === 3 ? new Date(+p[2], +p[0] - 1, +p[1], 9).toISOString() : ''; };
+function migrateV5(db) {
+  (db.clients || []).forEach((c) => {
+    const e = (c.enrollments || []).find((x) => x.name === ASC_ENROLLMENT);
+    if (c.ascOptIn === undefined) c.ascOptIn = e ? { at: usToIso(e.start), by: '', contactId: '' } : null;
+    if (c.ascManual === undefined) c.ascManual = null;
+  });
+  (db.contacts || []).forEach((k) => {
+    if (k.intake && k.intake.optIn === undefined) k.intake.optIn = k.clientId ? 'Yes' : null;
+    if (k.abandoned === undefined) k.abandoned = null;
+    if (k.demo && k.demo.interpreter === undefined) k.demo.interpreter = null;
+  });
+  if (!db.providerEdits) db.providerEdits = {};
+  db.ascV5 = 1;
+}
 function seedCloseout(db) {
   db.closeouts = [];
   const done = (db.clients || []).find((c) => c.id !== 'c65' && (c.enrollments || []).some((e) => e.name === ASC_ENROLLMENT && e.kind === 'active')
@@ -92,8 +109,16 @@ function contactSummary(db, k) {
     id: k.id, ref: k.ref, channel: k.channel, site: k.site, startedAt: k.startedAt, endedAt: k.endedAt, status: k.status, closedKind: k.closedKind,
     staff: k.staff, clientId: k.clientId, identity: k.identity, path: k.path, clientName: clientName(c) || (k.identity === 'unverified' ? k.unverifiedName : ''),
     anonName: [k.anon.name, k.anon.last].filter(Boolean).join(' '), needs: k.needs.map((n) => ({ name: n.name, urg: n.urg, outcome: n.outcome, resolvedAt: n.resolvedAt || '' })), ixCount: t.count, ixMin: t.min, ixUnits: t.units,
-    direction: k.direction || 'in', purpose: k.purpose ? k.purpose.text : ''
+    direction: k.direction || 'in', purpose: k.purpose ? k.purpose.text : '', logId: k.logId || '', eventStatus: eventStatus(db, k)
   };
+}
+
+// Where an event stands: in progress while open; ended early; closed with something from it still open (an
+// action item from it, or a need left open); or complete. It moves from Open Tasks to Complete on its own.
+function eventStatus(db, k) {
+  if (k.status === 'open') return 'progress';
+  if (k.closedKind === 'abandoned') return 'abandoned';
+  return k.needs.some((n) => n.outcome === OPEN && !n.resolvedAt) || openItemsFrom(db, k).length ? 'tasks' : 'complete';
 }
 
 // Anonymous contacts that may belong to this contact's client: ones flagged as a likely match or tied by a
@@ -110,6 +135,8 @@ function full(db, k) {
   out.possibleLinks = possibleLinks(db, k).map((x) => contactSummary(db, x));
   const known = k.clientId || k.candidateId ? db.clients.find((x) => x.id === (k.clientId || k.candidateId)) : null;
   out.known = known ? knownInfo(known, k.id) : null;
+  out.eventStatus = eventStatus(db, k);
+  if (out.client) out.client.asc = ascStatusOf(db, findClient(db, k.clientId));
   return out;
 }
 
@@ -129,16 +156,17 @@ export function createContact(db, body = {}) {
   const channel = body.channel === 'person' ? 'person' : 'phone';
   const k = {
     id: newId('k'), ref: 'EV-26-' + String(n).padStart(6, '0'), channel,
-    logId: (channel === 'person' ? 'VS-0912-' : 'CL-4417-') + String(4000 + n), site: channel === 'person' ? (body.site || 'Mercy Behavioral Health') : '',
+    // A call's Call Log ID comes from the phone system and is typed in; a visit's ID is made here.
+    logId: channel === 'person' ? visitId(n) : '', site: channel === 'person' ? (body.site || 'Mercy Behavioral Health') : '',
     startedAt: new Date().toISOString(), endedAt: null, status: 'open', closedKind: null, staff: db.userId,
     clientId: null, identity: null, candidateId: null, possibleClientId: null, path: null, group: '', priorRefs: [], linkedPrior: null,
     anon: { name: '', last: '', zip: '', county: 'Allegheny', language: 'English' }, unverifiedName: '', unverifiedFirst: '', unverifiedLast: '',
-    intake: { safety: null, caller: null, callerFirst: '', callerLast: '', callerRelation: '', callerPhone: '', callerDetail: '', clientFirst: '', clientLast: '', age: null, story: '', reason: null, reasonText: '', coverage: null, coverageDetail: '', found: null, foundDetail: '', privacy: null, callerConfirmed: null, coverageConfirmed: null, consent: null, consentBy: '', consentAt: '' },
+    intake: { safety: null, caller: null, callerFirst: '', callerLast: '', callerRelation: '', callerPhone: '', callerDetail: '', clientFirst: '', clientLast: '', age: null, story: '', reason: null, reasonText: '', coverage: null, coverageDetail: '', found: null, foundDetail: '', privacy: null, callerConfirmed: null, coverageConfirmed: null, consent: null, consentBy: '', consentAt: '', optIn: null },
     direction: body.direction === 'out' ? 'out' : 'in', purpose: null,
     reach: blankReach(), demo: blankDemo(), identifiedIn: null,
     screening: { mh: null, ph: null, house: null, food: null, su: null },
     needs: [], interactions: [], followUp: { ok: null, how: 'Phone call', time: '' }, onsite: { idCheck: null, consentSigned: '', docs: [] },
-    notes: [], actions: [], links: [], urgent: null, correction: null, corrections: [], log: [], reminderId: null, createdAt: new Date().toISOString()
+    notes: [], actions: [], links: [], urgent: null, abandoned: null, correction: null, corrections: [], log: [], reminderId: null, createdAt: new Date().toISOString()
   };
   appendLog(k, [{ key: 'start', text: channel === 'person' ? 'Started an in-person visit at ' + k.site : k.direction === 'out' ? 'Started an outreach call' : 'Started a phone call' }], db.userId);
   // Outreach for an action item or a referral: the call is about that item, and the person is usually known.
@@ -164,12 +192,14 @@ export function createContact(db, body = {}) {
   if (k.purpose) appendLog(k, [{ key: 'purpose', text: 'Calling about: ' + k.purpose.text }], db.userId);
   if (clientId) {
     const c = findClient(db, clientId);
-    if (c.colabs.indexOf('ASC') < 0 && !c.ascDischarge) throw new BadRequest('This client is not enrolled in ASC.');
-    const back = !!c.ascDischarge;
+    // v5: a contact can start from anyone's record. Someone new to ASC is Unconfirmed until they opt in.
+    const back = !!c.ascDischarge, fresh = c.colabs.indexOf('ASC') < 0 && !back;
     enroll(c); // a discharged client who comes back is re-enrolled
+    c.ascManual = null; // a new contact puts their status back on its own rules
     Object.assign(k, { clientId: c.id, identity: 'matched', path: 'client', identifiedIn: 'profile', candidateId: null });
+    if (c.ascOptIn) k.intake.optIn = 'Yes';
     k.intake.age = ageGroupFor(c.dob);
-    appendLog(k, [{ key: 'identity', text: 'Started from ' + c.first + ' ' + c.last + '’s record' + (back ? ', re-enrolled in ASC' : '') }], db.userId);
+    appendLog(k, [{ key: 'identity', text: 'Started from ' + c.first + ' ' + c.last + '’s record' + (back ? ', back in ASC after a discharge' : fresh ? ', new to ASC' : '') }], db.userId);
     syncAscService(db, c);
   }
   db.contacts.unshift(k);
@@ -235,7 +265,8 @@ export function updateContact(db, id, patch = {}) {
   ensure(db);
   const k = findContact(db, id);
   if (k.status === 'closed') {
-    const allowed = k.correction ? AFTER_CLOSE.concat(CORRECTABLE) : AFTER_CLOSE;
+    // A Call Log ID can still be added to a closed call that has none.
+    const allowed = (k.correction ? AFTER_CLOSE.concat(CORRECTABLE) : AFTER_CLOSE).concat(k.channel === 'phone' && !k.logId ? ['logId'] : []);
     const blocked = Object.keys(patch).filter((key) => allowed.indexOf(key) < 0);
     if (blocked.length) throw new BadRequest(k.correction ? 'Who the contact is can’t change in a correction.' : 'This contact is closed. Only case notes and action items can be added.');
     if (k.correction) Object.keys(patch).filter((key) => CORRECTABLE.indexOf(key) >= 0 && k.correction.changed.indexOf(key) < 0).forEach((key) => k.correction.changed.push(key));
@@ -253,7 +284,16 @@ export function updateContact(db, id, patch = {}) {
   if (patch.dropIxLinks) k.links = k.links.filter((l) => l.ixId !== patch.dropIxLinks);
   // Contact info a coordinator updates for a known client is kept on their record, as an ASC-reported address.
   const recordChanged = patch.reach && k.clientId ? saveAscAddress(db, k) : null;
-  if ('channel' in patch) k.channel = patch.channel === 'person' ? 'person' : 'phone';
+  if ('channel' in patch) {
+    k.channel = patch.channel === 'person' ? 'person' : 'phone';
+    if (k.channel === 'person' && !/^VS-/.test(k.logId)) k.logId = visitId(Number(k.ref.slice(-6)));
+    if (k.channel === 'phone' && /^VS-/.test(k.logId)) k.logId = '';
+  }
+  if ('logId' in patch && k.channel === 'phone') {
+    const id = text(patch.logId, 40).trim();
+    if (id !== k.logId) lines.push({ key: 'logId', text: id ? 'Call Log ID: ' + id : 'Cleared the Call Log ID' });
+    k.logId = id;
+  }
   if ('site' in patch) k.site = String(patch.site || '');
   if ('path' in patch) k.path = patch.path === 'anon' || patch.path === 'client' ? patch.path : null;
   if ('candidateId' in patch) {
@@ -266,6 +306,9 @@ export function updateContact(db, id, patch = {}) {
   if ('unverifiedFirst' in patch || 'unverifiedLast' in patch) k.unverifiedName = [k.unverifiedFirst, k.unverifiedLast].filter(Boolean).join(' ');
   // When consent is captured, and who gave it.
   if (patch.intake && 'consent' in patch.intake) k.intake.consentAt = k.intake.consent === 'Yes' ? new Date().toISOString() : '';
+  // Opting in to ASC is the client's, so it goes on their record (and comes off if it was this contact's and is unchecked).
+  let optChanged = null;
+  if (patch.intake && 'optIn' in patch.intake && k.clientId) optChanged = syncOptIn(db, k);
   if ('identity' in patch) {
     if (patch.identity !== 'unverified' && patch.identity !== null) throw new BadRequest('Link a client to set a matched identity.');
     if (k.clientId) throw new BadRequest('This contact is already on a client record.');
@@ -291,8 +334,16 @@ export function updateContact(db, id, patch = {}) {
   const sync = syncFollowUps(db, k);
   appendLog(k, lines, db.userId, { correction: !!k.correction });
   const out = { contact: full(db, k), notes: moved.notes, actions: moved.actions.concat(sync.changed).map(clone), removeActions: sync.removed };
-  if (recordChanged) out.client = fullRecord(recordChanged);
+  if (recordChanged || optChanged) out.client = clientOut(db, recordChanged || optChanged);
   return out;
+}
+
+// The contact's opt-in answer, on the client's record. Returns the client when it changed.
+function syncOptIn(db, k) {
+  const c = findClient(db, k.clientId);
+  if (k.intake.optIn === 'Yes' && !c.ascOptIn) { c.ascOptIn = { at: new Date().toISOString(), by: db.userId, contactId: k.id }; return c; }
+  if (k.intake.optIn !== 'Yes' && c.ascOptIn && c.ascOptIn.contactId === k.id && k.status === 'open') { c.ascOptIn = null; return c; }
+  return null;
 }
 
 function findByRef(db, text) {
@@ -369,6 +420,7 @@ function saveAscAddress(db, k) {
   return c;
 }
 
+const visitId = (n) => 'VS-0912-' + String(4000 + n);
 const MCI = (db) => 'R' + String(1100000000 + db.clients.length * 7919 + db.contactSeq).slice(-10);
 
 // Puts the contact on a client's record: an existing client (`clientId`) or one registered now (`newClient`).
@@ -409,7 +461,9 @@ export function linkContact(db, id, body = {}) {
   } else throw new BadRequest('Choose a client or register a new one.');
 
   enroll(c);
+  c.ascManual = null;
   Object.assign(k, { clientId: c.id, identity, path: 'client', candidateId: null, unverifiedName: '', identifiedIn: body.from === 'intake' ? 'intake' : 'identify' });
+  if (c.ascOptIn) k.intake.optIn = 'Yes'; else syncOptIn(db, k);
   // A referral's person who is now on a record and enrolled.
   if (k.purpose && k.purpose.referralId) {
     const r = (db.ascReferrals || []).find((x) => x.id === k.purpose.referralId);
@@ -429,8 +483,8 @@ export function linkContact(db, id, body = {}) {
   const moved = moveToClient(db, k);
   const sync = syncFollowUps(db, k);
   syncAscService(db, c);
-  appendLog(k, [{ key: 'identity', text: (identity === 'new' ? 'Registered ' + c.first + ' ' + c.last + ' in MCI' : 'Matched ' + c.first + ' ' + c.last + ' in MCI') + ' and enrolled in ASC' }].concat(earlier.notes.length || earlier.actions.length || k.group ? [{ key: 'linkedPrior', text: 'Earlier contacts moved to their record' }] : []), db.userId);
-  return { contact: full(db, k), client: fullRecord(c), notes: moved.notes.concat(earlier.notes), actions: moved.actions.concat(earlier.actions, sync.changed).map(clone), removeActions: sync.removed };
+  appendLog(k, [{ key: 'identity', text: (identity === 'new' ? 'Registered ' + c.first + ' ' + c.last + ' in MCI' : 'Matched ' + c.first + ' ' + c.last + ' in MCI') + ' and put the contact on their record' }].concat(earlier.notes.length || earlier.actions.length || k.group ? [{ key: 'linkedPrior', text: 'Earlier contacts moved to their record' }] : []), db.userId);
+  return { contact: full(db, k), client: clientOut(db, c), notes: moved.notes.concat(earlier.notes), actions: moved.actions.concat(earlier.actions, sync.changed).map(clone), removeActions: sync.removed };
 }
 
 // ASC shows on the client's Services tab: one service row, with one instance per contact (its units and site).
@@ -456,7 +510,16 @@ export function closeContact(db, id, body = {}) {
   ensure(db);
   const k = findContact(db, id);
   if (k.status === 'closed') throw new BadRequest('This contact is already closed.');
-  if (body.urgent) {
+  if (body.logId != null && k.channel === 'phone') k.logId = text(body.logId, 40).trim();
+  // Every call carries a Call Log ID from the phone system, however it ended.
+  if (k.channel === 'phone' && !k.logId) throw new BadRequest('Add the Call Log ID from the phone system before closing.');
+  if (body.abandoned) {
+    const a = body.abandoned;
+    if (!ABANDON_REASONS.includes(a.reason)) throw new BadRequest('Choose how it ended.');
+    k.abandoned = { reason: a.reason, note: text(a.note, 2000), callback: !!a.callback, at: new Date().toISOString() };
+    k.needs = k.needs.map((n) => ({ ...n, outcome: n.outcome || OPEN }));
+    k.closedKind = 'abandoned';
+  } else if (body.urgent) {
     const u = body.urgent;
     k.urgent = { dest: String(u.dest || ''), how: String(u.how || ''), need: String(u.need || ''), note: String(u.note || ''), at: new Date().toISOString() };
     k.needs = k.needs.map((n) => ({ ...n, outcome: n.name === u.need ? CRISIS : (n.outcome || OPEN) }));
@@ -469,20 +532,31 @@ export function closeContact(db, id, body = {}) {
   }
   k.status = 'closed';
   k.endedAt = new Date().toISOString();
-  appendLog(k, [{ key: 'close', text: k.closedKind === 'urgent' ? 'Closed as a transfer to ' + shown(k.urgent.dest) + ' (' + k.urgent.how.split(':')[0].toLowerCase() + ')' : 'Closed the contact' }], db.userId);
+  appendLog(k, [{ key: 'close', text: k.closedKind === 'urgent' ? 'Closed as a transfer to ' + shown(k.urgent.dest) + ' (' + k.urgent.how.split(':')[0].toLowerCase() + ')' : k.closedKind === 'abandoned' ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Closed the contact' }], db.userId);
   // The automatic summary: a case note on the client's record, or on the contact while the person is anonymous.
   const notes = [addNote(db, k, summaryNote(k, staffLabel(db, k.staff)), k.staff)].filter(Boolean);
   k.summarized = true; // contacts closed before v4.0.2 have no summary note
   const reminder = remindOpenItems(db, k);
   if (k.clientId) syncAscService(db, findClient(db, k.clientId));
-  // The call an action item asked for happened, so the item is done.
   const changed = reminder ? [clone(reminder)] : [];
+  // A call that ended early can leave a reminder to call them back, due today.
+  if (k.abandoned && k.abandoned.callback) {
+    const c = k.clientId ? findClient(db, k.clientId) : null;
+    const who = c ? c.first + ' ' + c.last : callbackName(k);
+    const a = { id: newId('a'), tag: 'ASC', text: 'Call back ' + who + ': ' + k.abandoned.reason.toLowerCase() + ' on ' + k.ref, assignee: k.staff, due: isoToday(), done: false, edited: false, status: 'open', attempts: [], createdAt: new Date().toISOString() };
+    if (c) { a.clientId = c.id; db.actions.unshift(a); changed.push(clone(a)); } else k.actions.unshift(a);
+    k.links.push({ actionId: a.id, ixId: null, auto: null });
+    appendLog(k, [{ key: 'callback', text: 'Callback reminder for today: ' + a.text }], k.staff);
+  }
+  // The call an action item asked for happened, so the item is done. A call that ended early didn't finish it.
+  if (k.closedKind === 'abandoned') return { contact: full(db, k), notes, actions: changed, client: k.clientId ? clientOut(db, findClient(db, k.clientId)) : undefined };
   if (k.purpose && k.purpose.actionId) {
     const a = db.actions.find((x) => x.id === k.purpose.actionId);
     if (a && !CLOSED_STATUS.includes(a.status)) { a.status = 'done'; a.done = true; changed.push(clone(a)); appendLog(k, [{ key: 'purpose.done', text: 'Marked “' + a.text + '” done' }], db.userId); }
   }
-  return { contact: full(db, k), notes, actions: changed };
+  return { contact: full(db, k), notes, actions: changed, client: k.clientId ? clientOut(db, findClient(db, k.clientId)) : undefined };
 }
+const callbackName = (k) => [k.anon.name, k.anon.last].filter(Boolean).join(' ') || k.unverifiedName || [k.intake.callerFirst, k.intake.callerLast].filter(Boolean).join(' ') || 'the caller';
 
 // Action items still open from this conversation: ones added during it (or tied to its interactions), not the
 // automatic 7-day and 90-day follow-ups. Anonymous contacts keep theirs on the contact.
@@ -701,7 +775,7 @@ export function decideCloseout(db, id, body = {}) {
     const note = text(body.note, 2000).trim();
     if (!note) throw new BadRequest('Say why, so the coordinator knows what to do next.');
     Object.assign(r, { status: 'declined', decidedBy: db.userId, decidedAt: new Date().toISOString(), decisionNote: note });
-    return { closeout: closeoutView(db, r), client: fullRecord(findClient(db, r.clientId)), removeActions: [] };
+    return { closeout: closeoutView(db, r), client: clientOut(db, findClient(db, r.clientId)), removeActions: [] };
   }
   if (body.decision !== 'discharge') throw new BadRequest('Choose discharge or decline.');
   const out = dischargeClient(db, r.clientId, { reason: r.reason, note: body.note || r.note });
@@ -734,7 +808,7 @@ export function dischargeClient(db, clientId, body = {}) {
   (db.closeouts || []).filter((r) => r.clientId === c.id && r.status === 'pending').forEach((r) => Object.assign(r, { status: 'discharged', decidedBy: db.userId, decidedAt: now.toISOString(), decisionNote: text(body.note, 2000) }));
   createNote(db, c.id, { tag: 'ASC', author: db.userId, text: 'Discharged from ASC, ' + today + ', ' + staffLabel(db, db.userId) + '.\nReason: ' + reason + (body.note ? '\n' + text(body.note, 2000) : '') + (removed.length ? '\nRemoved ' + plural(removed.length, 'scheduled follow-up', 'scheduled follow-ups') + '.' : '') });
   syncAscService(db, c);
-  return { client: fullRecord(c), removeActions: removed, notes: db.notes.filter((n) => n.clientId === c.id).slice(0, 1) };
+  return { client: clientOut(db, c), removeActions: removed, notes: db.notes.filter((n) => n.clientId === c.id).slice(0, 1) };
 }
 
 // ------------------------------------------------------------------ state reporting
@@ -946,4 +1020,160 @@ export function nextUp(db, q = {}) {
   });
   const order = (x) => x.due || '9999';
   return items.sort((a, b) => a.rank - b.rank || a.attempts - b.attempts || (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0) || a.key.localeCompare(b.key));
+}
+
+// ================================================================== v5: client status, people search, provider edits
+// Where a client stands with ASC. Unconfirmed until they opt in; Discharged by DHS; otherwise Active while they've
+// had a contact in the last 90 days or anything is still open for them, unless a coordinator set them Inactive.
+// `flags` are what a list shows beside their name.
+export function ascStatusOf(db, c) {
+  ensure(db);
+  if (c.colabs.indexOf('ASC') < 0 && !c.ascDischarge) return null;
+  const mine = db.contacts.filter((k) => k.clientId === c.id).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  const last = mine[0] || null;
+  const today = isoToday();
+  const items = db.actions.filter((a) => a.clientId === c.id && a.tag === 'ASC' && !a.done);
+  const overdue = items.filter((a) => a.due && a.due < today).length;
+  // Needs left open, the newest answer for each need counting.
+  const seen = new Set(), needs = [];
+  mine.forEach((k) => k.needs.forEach((n) => {
+    if (seen.has(n.name)) return;
+    seen.add(n.name);
+    if (k.status === 'closed' && n.outcome === OPEN && !n.resolvedAt) needs.push(n);
+  }));
+  const openCount = items.length + needs.length + mine.filter((k) => k.status === 'open').length;
+  const recent = !!last && Date.now() - new Date(last.startedAt).getTime() < 90 * DAY;
+  const m = c.ascManual;
+  let status, why;
+  if (c.ascDischarge && c.colabs.indexOf('ASC') < 0) { status = 'discharged'; why = 'Discharged ' + isoDay(c.ascDischarge.at) + ': ' + c.ascDischarge.reason + '.'; }
+  else if (!c.ascOptIn) { status = 'unconfirmed'; why = 'Hasn’t opted in to ASC yet.'; }
+  else if (m && m.status === 'inactive') { status = 'inactive'; why = 'Set to Inactive by ' + staffLabel(db, m.by) + ' on ' + isoDay(m.at) + (m.note ? ': ' + m.note : '.'); }
+  else if (recent || openCount) {
+    status = 'active';
+    why = recent && openCount ? 'A contact in the last 90 days, and ' + plural(openCount, 'item', 'items') + ' still open.' : recent ? 'A contact in the last 90 days.' : plural(openCount, 'item is', 'items are') + ' still open.';
+  } else { status = 'inactive'; why = 'No contact in 90 days, and nothing open.'; }
+  const flags = [];
+  if (needs.some((n) => n.urg === 'Crisis' || n.urg === 'Urgent')) flags.push({ key: 'urgent', label: 'Urgent need open', tone: 'danger' });
+  const screened = clientFlags(mine).current;
+  screened.filter((f) => f.key === 'safety').forEach((f) => flags.push({ key: 'safety', label: 'Safety: ' + f.answer.toLowerCase(), tone: 'danger' }));
+  if (overdue) flags.push({ key: 'overdue', label: plural(overdue, 'overdue task', 'overdue tasks'), tone: 'warn' });
+  if (needs.length) flags.push({ key: 'needs', label: plural(needs.length, 'open need', 'open needs'), tone: 'info' });
+  if (mine.length && !mine.some((k) => k.intake && k.intake.consent === 'Yes')) flags.push({ key: 'consent', label: 'No consent on file', tone: 'warn' });
+  ((c.justice && c.justice.highRisk) || []).forEach((r, i) => flags.push({ key: 'risk' + i, label: String(r), tone: 'danger' }));
+  screened.filter((f) => f.key !== 'safety').forEach((f) => flags.push({ key: 'screen-' + f.key, label: f.label, tone: 'info' }));
+  return {
+    status, why, optInAt: c.ascOptIn ? c.ascOptIn.at : '', optInContactId: c.ascOptIn ? c.ascOptIn.contactId || '' : '', manual: m ? { status: m.status, by: m.by, byName: staffLabel(db, m.by), at: m.at, note: m.note || '' } : null,
+    lastContact: last ? { id: last.id, ref: last.ref, at: last.startedAt, staff: last.staff, eventStatus: eventStatus(db, last) } : null,
+    openCount, overdue, contacts: mine.length, flags
+  };
+}
+export const clientOut = (db, c) => ({ ...fullRecord(c), asc: ascStatusOf(db, c) });
+export const clientSummaryOut = (db, c) => ({ ...summary(c), asc: ascStatusOf(db, c) });
+
+// Opting in or out, and setting a client Inactive by hand (or back to automatic). Leaves a case note.
+export function setAscStatus(db, clientId, body = {}) {
+  ensure(db);
+  const c = findClient(db, clientId);
+  if (c.colabs.indexOf('ASC') < 0) throw new BadRequest(c.first + ' isn’t in ASC' + (c.ascDischarge ? ' since their discharge. A new contact brings them back.' : '.'));
+  const note = text(body.note, 1000).trim();
+  const lines = [];
+  if ('optIn' in body) {
+    if (body.optIn && !c.ascOptIn) { c.ascOptIn = { at: new Date().toISOString(), by: db.userId, contactId: '' }; lines.push('Opted in to ASC enrollment.'); }
+    else if (!body.optIn && c.ascOptIn) { c.ascOptIn = null; lines.push('Opted out of ASC enrollment. Status is Unconfirmed.'); }
+  }
+  if ('manual' in body) {
+    if (body.manual === 'inactive') {
+      if (!c.ascOptIn) throw new BadRequest(c.first + ' hasn’t opted in, so they’re Unconfirmed, not Inactive.');
+      if (!note) throw new BadRequest('Say why they’re inactive.');
+      c.ascManual = { status: 'inactive', by: db.userId, at: new Date().toISOString(), note };
+      lines.push('Set to Enrolled (Inactive): ' + note);
+    } else if (c.ascManual) { c.ascManual = null; lines.push('Status set back to automatic.' + (note ? ' ' + note : '')); }
+  }
+  if (!lines.length) return { client: clientOut(db, c), notes: [] };
+  const n = createNote(db, c.id, { tag: 'ASC', author: db.userId, text: 'ASC status, ' + usOf(new Date()) + ', ' + staffLabel(db, db.userId) + '.\n' + lines.join('\n') + (note && !('manual' in body) ? '\n' + note : '') });
+  return { client: clientOut(db, c), notes: [n] };
+}
+
+// Earlier contacts with no client record (anonymous or name only) that may be this person: by name, a phone
+// number they gave, or an event ID. An event ID finds any contact, so a client's own event leads to their record.
+const lcText = (s) => String(s || '').trim().toLowerCase();
+const digitsOf = (s) => String(s || '').replace(/\D/g, '');
+export function findPeople(db, q = {}) {
+  ensure(db);
+  const first = lcText(q.first), last = lcText(q.last), phone = digitsOf(q.phone);
+  const byRef = q.ref ? findByRef(db, q.ref) : null;
+  const named = (k) => {
+    const firsts = [k.anon.name, k.unverifiedFirst, k.intake.clientFirst].map(lcText).filter(Boolean);
+    const lasts = [k.anon.last, k.unverifiedLast, k.intake.clientLast].map(lcText).filter(Boolean);
+    if (!first && !last) return false;
+    return (!first || firsts.some((f) => f.startsWith(first))) && (!last || lasts.some((l) => l.startsWith(last)));
+  };
+  const phoned = (k) => phone.length >= 7 && [k.reach && k.reach.phone, k.intake.callerPhone].map(digitsOf).some((p) => p.length >= 7 && p.slice(-7) === phone.slice(-7));
+  const contacts = db.contacts.filter((k) => !k.clientId && k.id !== q.exclude && (named(k) || phoned(k)))
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).slice(0, 8)
+    .map((k) => ({ ...contactSummary(db, k), phone: (k.reach && k.reach.phone) || k.intake.callerPhone || '', callerName: [k.intake.callerFirst, k.intake.callerLast].filter(Boolean).join(' ') }));
+  return { contacts, byRef: byRef && byRef.id !== q.exclude ? contactSummary(db, byRef) : null };
+}
+
+// ------------------------------------------------------------------ provider directory edits
+// The directory is published as a file (data/bh-providers.json). Supervisors' edits are kept here, every save as a
+// version with who, when and why, so any provider can go back to an earlier version. The directory screens see the
+// file with the latest version of each edited provider laid over it, and providers added in ASC after it.
+const findEdits = (db, id) => (db.providerEdits || {})[id] || null;
+export function applyProviderEdits(db, dir) {
+  ensure(db);
+  const edits = db.providerEdits || {};
+  const withMeta = (id) => {
+    const rec = edits[id]; const v = rec.versions[rec.versions.length - 1];
+    return { ...clone(v.data), edited: { version: v.v, at: v.at, by: v.by, byName: staffLabel(db, v.by), note: v.note, added: !!rec.added } };
+  };
+  const providers = dir.providers.map((p) => (edits[p.id] ? withMeta(p.id) : p));
+  Object.keys(edits).filter((id) => edits[id].added).forEach((id) => providers.push(withMeta(id)));
+  return { ...dir, providers };
+}
+const cleanProvider = (p, id) => {
+  if (!p || typeof p !== 'object') throw new BadRequest('Send the provider.');
+  const out = clone(p);
+  delete out.edited;
+  out.id = id;
+  out.name = text(out.name, 200).trim();
+  if (!out.name) throw new BadRequest('Give the provider a name.');
+  out.facilities = Array.isArray(out.facilities) ? out.facilities : [];
+  out.services = Array.isArray(out.services) ? out.services : [];
+  if (out.facilities.some((f) => !f || !text(f.name, 200).trim())) throw new BadRequest('Give every site a name.');
+  if (JSON.stringify(out).length > 60000) throw new BadRequest('That provider is too large to save.');
+  return out;
+};
+export function providerHistory(db, id) {
+  ensure(db);
+  const rec = findEdits(db, id);
+  if (!rec) return { id, added: false, versions: [] };
+  return { id, added: !!rec.added, versions: rec.versions.map((v) => ({ ...clone(v), byName: v.by ? staffLabel(db, v.by) : 'Published directory' })).reverse() };
+}
+export function saveProvider(db, id, body = {}) {
+  ensure(db); requireSupervisor(db);
+  if (!db.providerEdits) db.providerEdits = {};
+  let pid = String(id || '');
+  const isNew = pid === 'new';
+  if (isNew) {
+    const slug = text(body.provider && body.provider.name, 60).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'provider';
+    pid = 'asc-' + slug; let n = 2; while (db.providerEdits[pid]) pid = 'asc-' + slug + '-' + n++;
+  }
+  const data = cleanProvider(body.provider, pid);
+  let rec = db.providerEdits[pid];
+  if (!rec) {
+    rec = db.providerEdits[pid] = { added: isNew, versions: [] };
+    // The first edit to a published provider keeps the published version as version 0, to go back to.
+    if (!isNew) {
+      if (!body.base) throw new BadRequest('Send the published version with the first edit.');
+      rec.versions.push({ v: 0, at: text(body.baseAt, 40), by: '', note: 'As published in the directory', data: cleanProvider(body.base, pid), restoredFrom: null });
+    }
+  }
+  const prev = rec.versions[rec.versions.length - 1];
+  if (prev && JSON.stringify(prev.data) === JSON.stringify(data)) throw new BadRequest('Nothing changed.');
+  const restoredFrom = Number.isInteger(body.restoredFrom) && rec.versions.some((v) => v.v === body.restoredFrom) ? body.restoredFrom : null;
+  const note = text(body.note, 500).trim() || (restoredFrom != null ? 'Restored version ' + restoredFrom : isNew ? 'Added in ASC' : '');
+  rec.versions.push({ v: rec.versions.length, at: new Date().toISOString(), by: db.userId, note, data, restoredFrom });
+  const v = rec.versions[rec.versions.length - 1];
+  return { provider: { ...clone(data), edited: { version: v.v, at: v.at, by: v.by, byName: staffLabel(db, v.by), note: v.note, added: !!rec.added } }, history: providerHistory(db, pid) };
 }

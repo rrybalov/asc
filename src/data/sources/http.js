@@ -1,6 +1,6 @@
 // Data source for a real CoLab API. Endpoints and payloads are documented in docs/API.md.
 // Every response passes through the normalizers in ../schema.js.
-import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
+import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeProviderHistory, normalizePeople, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -72,6 +72,10 @@ export function createHttpSource({ baseUrl, headers = {}, credentials = 'same-or
     dischargeClient: (clientId, body) => request('POST', '/clients/' + enc(clientId) + '/asc/discharge', body).then(normalizeDischarge),
     getStateReport: (period) => request('GET', '/asc/reports/' + enc(period)).then(normalizeReport),
     getProviderDirectory: () => request('GET', '/asc/provider-directory').then(normalizeDirectory),
+    getProviderHistory: (id) => request('GET', '/asc/providers/' + enc(id) + '/history').then(normalizeProviderHistory),
+    saveProvider: (id, body) => request('PUT', '/asc/providers/' + enc(id), body).then((r) => ({ provider: r.provider, history: normalizeProviderHistory(r.history) })),
+    setAscStatus: (clientId, body) => request('PUT', '/clients/' + enc(clientId) + '/asc/status', body).then((r) => ({ client: normalizeClient(r.client), notes: (r.notes || []).map(normalizeNote) })),
+    findPeople: (q = {}) => request('GET', '/asc/people?' + query(q)).then(normalizePeople),
     listReferrals: () => request('GET', '/ipv/referrals').then((l) => l.map(normalizeReferral)),
     getReferral: (id) => request('GET', '/ipv/referrals/' + enc(id)).then(normalizeReferral),
     setReferralStatus: (id, status) => request('PUT', '/ipv/referrals/' + enc(id) + '/status', { status }).then(normalizeReferral),

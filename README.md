@@ -1,10 +1,12 @@
-# CoLab
+# ASC
 
-A clickable prototype of **CoLab**, Allegheny County DHS's case-conferencing tool. It covers a staff member's home page, their own action items, case notes and starred clients, client search, the full client profile, and **ASC** (Administrative Service Coordination): intake, identification, service interactions and follow-up for calls and in-person visits.
+A clickable prototype of **ASC** (Administrative Service Coordination) for Allegheny County DHS: calls and in-person visits from intake to wrap-up, clients and their ASC status, action items, case notes, starred clients, Next Up, supervisor tools and the behavioral health provider directory.
+
+This is **v5**, in its own repository. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. The two keep their sample data apart in the browser (`asc.db` here, `colab.db` there).
 
 It is built with React and bundled with esbuild into a single `app.js`, which is committed so GitHub Pages can serve the site with no build on its side.
 
-**Live site:** https://rrybalov.github.io/colab-client-profile/ (once GitHub Pages is on)
+**Live site:** https://rrybalov.github.io/asc/ (once GitHub Pages is on: Settings → Pages → Deploy from a branch → `main`, `/ (root)`)
 
 > **All data is fictional.** Every name, ID, SSN, case and record comes from the sample-data generator in `src/data/seed.js`. Never put real client data in this repo.
 
@@ -35,7 +37,7 @@ npx playwright install chromium   # once
 npm test
 ```
 
-`npm test` builds the app and runs `tests/e2e.mjs` in a real browser twice: once on the sample data in the browser and once against the mock API. It covers every page, filter, sort, save, undo, reload, dialog, loading and error state, plus accessibility, phone width and a check of every data point for all 64 clients, including each one's address badge, dialog and timeline. `node tests/e2e.mjs local` or `node tests/e2e.mjs api` runs one mode.
+`npm test` builds the app and runs `tests/e2e.mjs` in a real browser twice: once on the sample data in the browser and once against the mock API. It covers every page, filter, sort, save, undo, reload, dialog, loading and error state, plus accessibility, phone width and a check of every data point for all 64 clients. IPV's checks are skipped while it's hidden (set `OTHER_COLABS=1` to run them once it's back), including each one's address badge, dialog and timeline. `node tests/e2e.mjs local` or `node tests/e2e.mjs api` runs one mode.
 
 ## Connect a real API
 
@@ -85,6 +87,9 @@ Every release is kept on its own branch, so nothing is lost:
 | `archive/v4.5` | Find a Provider in the ASC Interactions step; "Referred to" on each interaction |
 | `archive/v4.6` | Intake asks who the client is, with contact info and demographics; 18–25 age group; no Identify step for known clients; blank interaction to start; providers sorted by distance; outcomes filled in |
 | `archive/v4.7` | Outreach calls and attempts, Next Up, referrals from other programs, action item statuses, resolving open needs, caller name fields, consent to share information, interaction time as ranges |
+| `main` (this repository) | v5.0: ASC on its own; client and event statuses; two-tab contact with one search and a client summary; Call Log ID; dropped calls; starred clients table; provider directory editing with version history |
+
+v1.0 to v4.7 are archived in `rrybalov/dhs-asc`; this repository starts at v4.7 and carries its history.
 
 `CHANGELOG.md` lists what changed in each.
 

@@ -1,4 +1,4 @@
-# CoLab API contract
+# ASC API contract
 
 What the app needs from a backend. Build these endpoints, set `dataSource: 'api'` in `config.js`, and the app runs on real data with no code changes.
 
@@ -133,7 +133,46 @@ A **Contact** is one phone call or in-person visit. It starts anonymous. `client
 
 | Method and path | Returns | Notes |
 |---|---|---|
-| `GET /asc/provider-directory` | The behavioral health provider directory | The published `data/bh-providers.json` (schema in `data/bh-providers.schema.json`), plus `zips`: ZIP centroids from `data/zip-centroids.json` (`{ "15213": [lat, lon, city] }`) used to sort by distance. The app searches it in the browser. |
+| `GET /asc/provider-directory` | The behavioral health provider directory | v5: with supervisors' edits laid over it (see `PUT /asc/providers/:id`). The published `data/bh-providers.json` (schema in `data/bh-providers.schema.json`), plus `zips`: ZIP centroids from `data/zip-centroids.json` (`{ "15213": [lat, lon, city] }`) used to sort by distance. The app searches it in the browser. |
+
+### ASC v5: statuses, Call Log ID, ended-early contacts, provider edits
+
+**Session** gains `hiddenTags: string[]`: the tags of CoLabs that are hidden (v5 shows only ASC). `colabs` lists only the shown ones. Items with a hidden tag stay in the data but aren't listed.
+
+**Client** and **ClientSummary** gain `asc`, the client's ASC status, or `null` if they've never been in ASC. It's sent by `GET /clients/:id`, `GET /clients?starred=true`, `PUT /clients/:id/star`, search, and every ASC response that returns a client. A response without `asc` leaves what the app has.
+
+`asc` is `{ status, why, optInAt, optInContactId, manual, lastContact, openCount, overdue, contacts, flags }`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | One of the four below. `why` says which rule applied, in a sentence. |
+| | `unconfirmed`: they haven't opted in to ASC enrollment. |
+| | `active`: opted in, and a contact in the last 90 days or anything still open (open ASC action items, needs left open, a contact in progress). |
+| | `inactive`: opted in, with no contact in 90 days and nothing open, or set Inactive by hand. |
+| | `discharged`: discharged by a supervisor. |
+| `optInAt`, `optInContactId` | When they opted in, and the contact it happened on (`''` if recorded on their record). |
+| `manual` | `{ status: "inactive", by, byName, at, note } \| null`. A coordinator set them Inactive. Open items then don't keep them Active. A new contact clears it. |
+| `lastContact` | `{ id, ref, at, staff, eventStatus } \| null`. |
+| `flags` | `[{ key, label, tone: danger/warn/info }]`: an urgent need open, a safety concern, overdue tasks, open needs, no consent on file, risk flags on their record, screening concerns. |
+
+**Contact** changes:
+
+| Field | Meaning |
+| --- | --- |
+| `logId` | For a phone call, the **Call Log ID** from the phone system. It starts `''` and is typed in (`PATCH { logId }`). Every call needs one to close, however it ends; a closed call with none can still get one. A visit's ID (`VS-…`) is made by the server. Changing `channel` switches between the two. |
+| `eventStatus` | Read-only. `progress` (open), `tasks` (closed with an action item from it or a need left `Still open`), `complete`, or `abandoned`. Also on **ContactSummary**, with `logId`. |
+| `abandoned` | `{ reason, note, callback, at } \| null`. Set when the contact ended early; `closedKind` is then `abandoned`. |
+| `intake.optIn` | `Yes` or `null`: the client opted in to ASC on this contact. Saved on their record as `ascOptIn` once they're on the contact; unchecking it during the same contact takes it back. |
+| `demo.interpreter` | `Yes`, `No` or `null`. `demo.language` is their preferred language. |
+| `identifiedIn` | `identify` no longer happens: clients are found on Intake. Older contacts keep it. |
+
+The contact has two steps now, `intake` and `wrap-up`. The help given (`interactions`) is entered on Intake: `what`, `need`, `referral` and `notes`. Its state fields (`type`, `how`, `place`, `range`/`min`) are filled in on Wrap Up. The record is the same.
+
+**ProviderHistory** `{ id, added, versions: [{ v, at, by, byName, note, data, restoredFrom }] }`, newest first. `v` 0 is the published version, kept on the first edit (`by` is `''`). `data` is the whole provider as saved.
+
+**Provider** (in the directory) may carry:
+- `status: "inactive"`: hidden from Find a Provider, never deleted.
+- `edited: { version, at, by, byName, note, added }`: the latest saved version.
 
 ### IPV (High Risk Team Review)
 
@@ -166,16 +205,20 @@ A **Contact** is one phone call or in-person visit. It starts anonymous. `client
 | `POST /reports` | `{ id }` (201) | Report Missing Client (`kind: "missing"`) and Report an Issue (`kind: "issue"`). Stores the form fields and the page they came from (`page`). |
 | `GET /clients/search?…&dob=&zip=` | as above | ASC adds `dob` (`yyyy-mm-dd` or `mm/dd/yyyy`, exact) and `zip` (prefix). |
 | `GET /asc/contacts?status=&clientId=` | `ContactSummary[]` | Newest first. Both filters optional. |
-| `POST /asc/contacts` | `Contact` (201) | Body `{ channel, clientId?, direction?, actionId?, referralId?, purpose? }`. `actionId` or `referralId` starts an outreach call about that item (`direction: out`), on the item's client when they're enrolled (a referral's person who isn't enrolled becomes the candidate, so Identify confirms them). Closing a call about an action item marks it `done`. Starts the clock and assigns `ref` and `logId`. With `clientId` (started from a client's ASC tab) the client must be in ASC or discharged from it; a discharged client is re-enrolled. |
+| `POST /asc/contacts` | `Contact` (201) | Body `{ channel, clientId?, direction?, actionId?, referralId?, purpose? }`. v5: `clientId` can be any client; one new to ASC is added as Unconfirmed. `actionId` or `referralId` starts an outreach call about that item (`direction: out`), on the item's client when they're enrolled (a referral's person who isn't enrolled becomes the candidate, so Identify confirms them). Closing a call about an action item marks it `done`. Starts the clock and assigns `ref` and `logId`. With `clientId` (started from a client's ASC tab) the client must be in ASC or discharged from it; a discharged client is re-enrolled. |
 | `GET /asc/contacts/lookup?ref=` | `ContactSummary` | A returning caller's reference number; the digits are enough. `404` if none. |
 | `GET /asc/contacts/:id` | `Contact` | |
 | `PATCH /asc/contacts/:id` | `{ contact, notes, actions, removeActions }` | Body: any of `intake`, `screening`, `followUp`, `onsite`, `anon`, `reach`, `demo` (merged one level deep; a `reach` change on a client's contact also returns the updated `client`); `needs`, `interactions`, `notes`, `actions` (replaced whole); `channel`, `site`, `path`, `candidateId`, `unverifiedName`, `identity: "unverified"|null`, `linkedPrior: "linked"|"no"`, `priorRef` (attach a returning caller's earlier contacts), and the link operations `addLinks: [{ actionId, ixId }]`, `removeLinks: [actionId]`, `dropIxLinks: ixId`. The server keeps the two automatic follow-ups in step with `followUp` and returns the client action items it created or removed. |
 | `POST /asc/contacts/:id/link` | `{ contact, client, notes, actions, removeActions }` | Body `{ clientId, from? }` for a client found in MCI (`from: "intake"` when found during intake, which sets `identifiedIn`), or `{ newClient: { first, last, dob, gender, ssn?, phone?, email?, street?, city?, zip?, county?, living?, language?, race?, ethnicity?, marital? } }` to register one. Contact info already given on the contact (`reach`) is saved to an existing client's record; the age group is set from their date of birth if intake didn't have one. Enrolls them in ASC (adds the `ASC` CoLab and an enrollment), moves the contact's notes and action items (and those of every contact in its group) to the client tagged `ASC`, and schedules follow-ups if allowed. Returns everything that changed. |
-| `POST /asc/contacts/:id/close` | `{ contact, notes }` | Body `{}` to close normally: every need needs an `outcome`, else `400`. Or `{ urgent: { dest, how, need, note } }` for urgent routing: that need closes as Transferred to crisis and the others stay open. Either way the server writes an automatic summary (`ASC phone call summary, …`): a client `Note` tagged `ASC` (returned in `notes`), or, for an anonymous contact, the first entry in `contact.notes`. A closed contact's answers can't change after this (`400`); notes and action items still can. If the contact ends with open action items (added during it, or tied to its interactions, not the automatic 7-day and 90-day follow-ups), the server adds a reminder for the coordinator due in 3 business days, returned in `actions` for a client. Closing also refreshes the client's Administrative Service Coordination service on the Services tab. |
+| `POST /asc/contacts/:id/close` | `{ contact, notes }` | Body `{}` to close normally: every need needs an `outcome`, else `400`. Or `{ urgent: { dest, how, need, note } }` for urgent routing: that need closes as Transferred to crisis and the others stay open. Either way the server writes an automatic summary (`ASC phone call summary, …`): a client `Note` tagged `ASC` (returned in `notes`), or, for an anonymous contact, the first entry in `contact.notes`. A closed contact's answers can't change after this (`400`); notes and action items still can. If the contact ends with open action items (added during it, or tied to its interactions, not the automatic 7-day and 90-day follow-ups), the server adds a reminder for the coordinator due in 3 business days, returned in `actions` for a client. Closing also refreshes the client's Administrative Service Coordination service on the Services tab. v5: a phone call needs `logId` (`400` otherwise), which the body may carry as `{ logId }`. Or `{ abandoned: { reason, note, callback } }` for a contact that ended early: `reason` is one of `The call dropped`, `They hung up`, `They left before we finished`, `Ended early for another reason`. Needs without an outcome become `Still open`. `callback: true` adds an action item to call them back today. A client's response includes `client` with their new status. |
 | `POST /asc/contacts/:id/correction` | `{ contact, notes }` | Supervisors only (`403` otherwise). Body `{ reason }` (required). Unlocks a closed contact's answers: intake, screening, needs, interactions, follow-up, on-site steps, anonymous details, site and channel. Who the contact is (client, identity, links) can't change. |
 | `POST /asc/contacts/:id/correction/finish` | `{ contact, notes }` | Supervisors only. Every need still needs an outcome. Logs `{ by, at, reason, changed }` in `corrections` and writes a case note: `ASC correction to EV-…`, the reason, what changed and the updated summary. |
 | `GET /asc/history?contactId=` or `?clientId=` | `{ openItems, contacts }` | What a coordinator sees when someone comes back: open needs and open ASC action items first, then each earlier contact with who handled it, its needs and outcomes, interactions, screening and notes. Each open item carries what it came from (`need`, `contactId`, `ref`, `actionId`, `clientId`) so a screen can act on it; each contact carries `record`, the full contact with its `log`. |
 
+| `PUT /clients/:id/asc/status` | `{ client, notes }` | v5. Body any of `{ optIn: true\|false }`, `{ manual: "inactive", note }` (a note is required) or `{ manual: "auto" }`. The client must be in ASC (`400` after a discharge: a new contact brings them back). Writes a case note. |
+| `GET /asc/people?first=&last=&phone=&ref=&exclude=` | `{ contacts: ContactSummary[], byRef: ContactSummary \| null }` | v5. Earlier contacts with no client record that match a name (prefix), or a phone number given on them (last 7 digits). `byRef` is the contact with that event ID, on a record or not. `exclude` leaves out the contact being worked on. Each contact adds `phone` and `callerName`. |
+| `GET /asc/providers/:id/history` | `ProviderHistory` | v5. Empty `versions` for a provider never edited. |
+| `PUT /asc/providers/:id` | `{ provider, history }` | v5, supervisors only. Body `{ provider, note?, base?, baseAt?, restoredFrom? }`. `:id` is `new` to add one. The first edit to a published provider sends `base` (the published version), kept as version 0. `400` if nothing changed, or if the provider or a site has no name. |
 | `GET /asc/next-up?staff=` | `NextUpItem[]` | One coordinator's list (the signed-in user unless `staff`), most pressing first; within a rank, fewer call attempts first, then by due date. |
 | `GET /asc/referrals` | `AscReferral[]` | Newest first. |
 | `PATCH /asc/referrals/:id` | `AscReferral` | Body: any of `{ status, statusNote, assignee }`. Each change is logged on the referral. |

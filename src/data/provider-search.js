@@ -98,8 +98,9 @@ export function searchProviders(dir, filters) {
   dir.vocabularies.services.forEach((s) => { labels[s.id] = s.label; cats[s.id] = s.category; });
   const out = [];
   dir.providers.forEach((p) => {
+    if (p.status === 'inactive') return; // marked inactive in the directory editor
     if (q) {
-      const text = [p.name, p.aka.join(' '), p.operator, p.notes].concat(p.services.map((s) => labels[s.service] + ' ' + (s.notes || ''))).join(' ').toLowerCase();
+      const text = [p.name, (p.aka || []).join(' '), p.operator, p.notes].concat(p.services.map((s) => labels[s.service] + ' ' + (s.notes || ''))).join(' ').toLowerCase();
       if (text.indexOf(q) < 0) return;
     }
     const matched = p.services.filter((s) => serviceMatches(s, f, labels, cats)

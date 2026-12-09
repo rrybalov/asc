@@ -24,6 +24,15 @@ export const minutesText = (x) => (MIN_RANGES[x.range] ? MIN_RANGES[x.range].sho
 // The role that can correct a closed contact.
 export const SUPERVISOR = 'ASC Supervisor';
 
+// v5 statuses. A client's comes from their activity (Discharged and a manual Inactive aside); an event's from
+// how it ended and whether anything from it is still open.
+export const ASC_STATUS = { unconfirmed: 'Unconfirmed', active: 'Enrolled (Active)', inactive: 'Enrolled (Inactive)', discharged: 'Discharged' };
+export const ASC_STATUS_TONE = { unconfirmed: 'is-pending', active: 'is-active', inactive: 'is-inactive', discharged: 'is-ended' };
+export const EVENT_STATUS = { progress: 'In progress', tasks: 'Open tasks', complete: 'Complete', abandoned: 'Abandoned' };
+export const EVENT_STATUS_TONE = { progress: 'is-active', tasks: 'is-pending', complete: 'is-done', abandoned: 'is-ended' };
+// How a contact that ended early ended.
+export const ABANDON_REASONS = ['The call dropped', 'They hung up', 'They left before we finished', 'Ended early for another reason'];
+
 // Safety: No, or Yes (which opens urgent routing). Nothing chosen means it hasn't been asked yet.
 export const SAFETY = ['No'];
 export const CALLERS = ['The client', 'Parent or guardian', 'Other family', 'Provider for their client', 'School, CYF, hospital or jail', 'Other'];
@@ -69,18 +78,19 @@ export const FOUND_DETAIL = {
 };
 // How to reach the person, and demographics: shown in intake. For a known client both start from what's on file.
 export const REACH_FIELDS = [['street', 'Street address'], ['city', 'City'], ['state', 'State'], ['zip', 'ZIP'], ['phone', 'Phone'], ['email', 'Email']];
-export const DEMO_FIELDS = [['dob', 'Date of birth'], ['gender', 'Gender'], ['legalSex', 'Legal sex'], ['race', 'Race'], ['ethnicity', 'Ethnicity'], ['language', 'Primary language'], ['marital', 'Marital status'], ['living', 'Living arrangement']];
+export const DEMO_FIELDS = [['dob', 'Date of birth'], ['gender', 'Gender'], ['legalSex', 'Legal sex'], ['race', 'Race'], ['ethnicity', 'Ethnicity'], ['marital', 'Marital status'], ['living', 'Living arrangement']];
 export const DEMO_OPTIONS = {
   gender: ['Female', 'Male', 'Nonbinary', 'Another identity', 'Prefers not to say'],
   legalSex: ['Female', 'Male', 'X', 'Unknown'],
   race: ['American Indian or Alaska Native', 'Asian', 'Black or African American', 'Native Hawaiian or Pacific Islander', 'White', 'Two or more races', 'Unknown', 'Prefers not to say'],
   ethnicity: ['Hispanic/Latinx', 'Not Hispanic/Latinx', 'Unknown', 'Prefers not to say'],
-  language: ['English', 'Spanish', 'Nepali', 'Arabic', 'Swahili', 'Other'],
+  language: ['English', 'Spanish', 'Nepali', 'Arabic', 'Swahili', 'Mandarin', 'Russian', 'French', 'Ukrainian', 'Haitian Creole', 'American Sign Language', 'Other'],
+  interpreter: ['No', 'Yes'],
   marital: ['Never Married/Single', 'Married', 'Divorced', 'Separated', 'Widowed', 'Unknown'],
   living: ['Independent', 'With family', 'Shelter', 'Supported housing', 'Unhoused', 'In jail', 'Unknown']
 };
 export const blankReach = () => ({ street: null, city: null, state: null, zip: null, phone: null, email: null });
-export const blankDemo = () => ({ dob: null, gender: null, legalSex: null, race: null, ethnicity: null, language: null, marital: null, living: null });
+export const blankDemo = () => ({ dob: null, gender: null, legalSex: null, race: null, ethnicity: null, language: null, interpreter: null, marital: null, living: null });
 // What shows in a field: what the coordinator typed on this contact, or else what's on file. null means "not changed".
 export const effective = (mine, known, key) => (mine && mine[key] != null ? mine[key] : (known && known[key]) || '');
 export const reachChanged = (k) => Object.keys(k.reach || {}).some((key) => k.reach[key] != null && k.reach[key] !== ((k.known && k.known.reach[key]) || ''));
@@ -238,25 +248,22 @@ export function overtime(contact, now) {
 export function reportingIssues(contact) {
   const out = [];
   const t = totals(contact.interactions);
-  if (!t.count) out.push({ id: 'none', step: 'interactions', title: 'No interactions documented.', text: 'Add at least one before the contact can be reported.' });
-  else if (t.incomplete) out.push({ id: 'ix', step: 'interactions', title: 'Minutes or place of service missing', text: 'on ' + plural(t.incomplete, 'interaction', 'interactions') + '.' });
-  if (contact.identity === 'unverified') out.push({ id: 'verify', step: 'identify', title: 'Identity not verified.', text: 'Unverified contacts are counted in ASC reports but not sent to the state.' });
+  if (!t.count) out.push({ id: 'none', step: 'intake', anchor: 'h-needs', title: 'No help documented.', text: 'Add what you did for them under a need on Intake.' });
+  else if (t.incomplete) out.push({ id: 'ix', step: 'wrap-up', anchor: 'h-state', title: 'Time or place of service missing', text: 'for ' + plural(t.incomplete, 'piece of help', 'pieces of help') + '.' });
+  if (contact.identity === 'unverified') out.push({ id: 'verify', step: 'intake', anchor: 'h-client', title: 'Identity not verified.', text: 'Name-only contacts are counted in ASC reports but not sent to the state.' });
   return out;
 }
 
 // Steps of a contact, in order, with whether each is done.
-export const STEPS = [['intake', 'Intake'], ['identify', 'Identify'], ['interactions', 'Interactions'], ['wrap-up', 'Wrap Up']];
-// Identify is left out when the person was known before it: the contact started from their record, or they were
-// found during intake. There's nothing left to do there.
-export const skipsIdentify = (k) => !!k.clientId && (k.identifiedIn === 'profile' || k.identifiedIn === 'intake');
-export const stepsFor = (k) => (skipsIdentify(k) ? STEPS.filter((s) => s[0] !== 'identify') : STEPS);
+// v5: two tabs. Intake is the conversation (who, safety, needs and the help given); Wrap Up is the state's
+// logging for that help, outcomes, follow-up and closing. Old links to Identify or Interactions open Intake.
+export const STEPS = [['intake', 'Intake'], ['wrap-up', 'Wrap Up']];
+export const stepsFor = () => STEPS;
 export function stepState(contact) {
   const i = contact.intake;
   const screened = SCREENING.filter((q) => contact.screening[q.key]).length;
   return {
-    intake: !!i.safety && contact.needs.length > 0 && screened === SCREENING.length && !!i.coverage && (!!i.found || contact.direction === 'out'),
-    identify: contact.path === 'anon' || !!contact.clientId || contact.identity === 'unverified',
-    interactions: contact.interactions.length > 0 && !totals(contact.interactions).incomplete,
+    intake: !!i.safety && contact.needs.length > 0 && screened === SCREENING.length && !!i.coverage && (!!i.found || contact.direction === 'out') && (contact.channel !== 'phone' || !!contact.logId),
     'wrap-up': contact.status === 'closed'
   };
 }
@@ -311,6 +318,7 @@ export function summaryNote(k, staffName) {
   const end = k.endedAt || new Date().toISOString();
   const lines = [];
   lines.push('ASC ' + lower(CHANNELS[k.channel] || CHANNELS.phone) + ' summary, ' + usDate(k.startedAt) + ', ' + clockTime(k.startedAt) + '–' + clockTime(end) + ' (' + minutesBetween(k.startedAt, end) + ' min), ' + staffName + '.');
+  if (k.abandoned) lines.push('Ended early: ' + lower(k.abandoned.reason) + '.' + (k.abandoned.note ? ' ' + k.abandoned.note.trim() : '') + (k.abandoned.callback ? ' Callback reminder set for today.' : ''));
   const i = k.intake;
   if (k.direction === 'out') lines.push('Outreach call' + (k.purpose && k.purpose.text ? ': ' + k.purpose.text.trim() : '') + '.');
   const who = [callerName(i), i.callerRelation, i.callerPhone].filter(Boolean).join(', ');

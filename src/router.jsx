@@ -3,12 +3,19 @@ import React, { useEffect, useState } from 'react';
 
 // The ASC tab only shows for clients enrolled in ASC (see ClientPage).
 export const CLIENT_TABS = [['overview', 'Client Overview'], ['services', 'Services'], ['program-info', 'Program Info'], ['providers', 'Providers'], ['benefits', 'Benefits'], ['asc', 'ASC']];
-export const HUB_PAGES = { home: 'CoLab Home', 'my-action-items': 'Action Items', 'my-case-notes': 'Case Notes', 'starred-clients': 'Starred Clients', asc: 'ASC Contacts' };
+export const HUB_PAGES = { home: 'Home', 'my-action-items': 'Action Items', 'my-case-notes': 'Case Notes', 'starred-clients': 'Starred Clients', asc: 'Contacts' };
+// v5 is ASC on its own. The other CoLabs' pages (IPV, the generic CoLab home) are kept in the code but not routed;
+// set this to true to bring them back.
+export const OTHER_COLABS = false;
 // Each CoLab's own home. ASC has a dedicated one (#asc); the others share a generic one (#colab/<id>).
 export const colabHome = (id) => (!id ? '#home' : id === 'ASC' ? '#asc' : id === 'IPV' ? '#ipv' : '#colab/' + encodeURIComponent(id));
-export const CONTACT_STEPS = ['intake', 'identify', 'interactions', 'wrap-up'];
+export const CONTACT_STEPS = ['intake', 'wrap-up'];
+// Steps from before v5. Their links open Intake, where that work now happens.
+const OLD_STEPS = ['identify', 'interactions'];
 // The ASC home's own pages, after Contacts (#asc). Team and State Reporting are for supervisors.
-export const ASC_PAGES = { next: 'Next Up', referrals: 'Referrals', closeouts: 'Close-Outs', team: 'Team', reporting: 'State Reporting' };
+// Referrals from other programs are kept but hidden for the MVP (REFERRALS); Provider Directory is for supervisors.
+export const REFERRALS = false;
+export const ASC_PAGES = { next: 'Next Up', closeouts: 'Close-Outs', team: 'Team', reporting: 'State Reporting', directory: 'Provider Directory', ...(REFERRALS ? { referrals: 'Referrals' } : {}) };
 export const REFERRAL_VIEWS = { new: 'New', contacted: 'Contacted', enrolled: 'Enrolled', closed: 'Declined or Unreachable', all: 'All' };
 // ASC Contacts views, and IPV's referral views. Each is its own address, so the sidebar and the page's status bar agree.
 export const ASC_VIEWS = { 'in-progress': 'In Progress', mine: 'Mine', closed: 'Closed', all: 'All Contacts' };
@@ -17,8 +24,11 @@ export const IPV_VIEWS = { all: 'All Referrals', intake: 'Intake', review: 'For 
 export function parse(hash) {
   const parts = decodeURIComponent((hash || '').replace(/^#\/?/, '')).split('/').filter(Boolean);
   if (!parts.length || parts[0] === 'home') return { page: 'home' };
-  if (parts[0] === 'asc' && parts[1] === 'contact' && parts[2]) return { page: 'contact', id: parts[2], step: CONTACT_STEPS.includes(parts[3]) ? parts[3] : 'intake' };
+  if (parts[0] === 'asc' && parts[1] === 'contact' && parts[2]) return { page: 'contact', id: parts[2], step: CONTACT_STEPS.includes(parts[3]) ? parts[3] : 'intake', old: OLD_STEPS.includes(parts[3]) };
+  if (parts[0] === 'asc' && parts[1] === 'referrals' && !REFERRALS) return { page: 'asc', sub: 'next' };
   if (parts[0] === 'asc' && parts[1] === 'referrals') return { page: 'asc', sub: 'referrals', view: REFERRAL_VIEWS[parts[2]] ? parts[2] : 'new' };
+  if (parts[0] === 'asc' && parts[1] === 'directory') return { page: 'asc', sub: 'directory', id: parts[2] || '' };
+  if (!OTHER_COLABS && (parts[0] === 'ipv' || parts[0] === 'colab')) return parts[0] === 'colab' && parts[1] === 'ASC' ? { page: 'asc' } : { page: 'home' };
   if (parts[0] === 'asc' && ASC_PAGES[parts[1]]) return { page: 'asc', sub: parts[1] };
   if (parts[0] === 'asc' && ASC_VIEWS[parts[1]]) return { page: 'asc', view: parts[1] };
   if (parts[0] === 'ipv' && parts[1] === 'referral' && parts[2]) return { page: 'referral', id: parts[2] };
@@ -44,7 +54,7 @@ export function parse(hash) {
 export function href(r) {
   if (r.page === 'contact') return '#asc/contact/' + r.id + '/' + (r.step || 'intake');
   if (r.page === 'colab') return colabHome(r.id);
-  if (r.page === 'asc' && r.sub) return '#asc/' + r.sub + (r.sub === 'referrals' && r.view && r.view !== 'new' ? '/' + r.view : '');
+  if (r.page === 'asc' && r.sub) return '#asc/' + r.sub + (r.sub === 'referrals' && r.view && r.view !== 'new' ? '/' + r.view : '') + (r.sub === 'directory' && r.id ? '/' + encodeURIComponent(r.id) : '');
   if (r.page === 'asc' && r.view) return '#asc/' + r.view;
   if (r.page === 'ipv') return '#ipv/' + (r.view || 'intake');
   if (r.page === 'referral') return '#ipv/referral/' + r.id;

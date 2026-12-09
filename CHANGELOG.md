@@ -1,6 +1,91 @@
 # Changelog
 
-Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README.
+Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
+
+## v5.0: ASC on its own
+
+The first version in its own repository (`rrybalov/asc`). v4.7 stays as it was at rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final`. v5 keeps its sample data in the browser under its own name (`asc.db`, `asc.prefs`), so the two demos never overwrite each other.
+
+**One app, ASC.**
+- The brand is ASC. Home is the default page. The other CoLabs (IPV and the rest) are hidden: no CoLab picker, their pages go Home, and items filed under them aren't listed. Their data is kept, and `OTHER_COLABS` in `src/router.jsx` brings them back.
+- One sidebar: Home, Next Up, Contacts, Action Items, Case Notes, Starred Clients, then Close-Outs. Supervisors also get Team, State Reporting and Provider Directory.
+- Referrals from other programs are hidden for the MVP (`REFERRALS` in `src/router.jsx`). Their link opens Next Up, and Next Up leaves them out.
+- **New In-Person** and **New Phone Call** are at the top of every page. On a client's profile they start with that client, whether or not they're in ASC yet. If you have a contact in progress, a link back to it sits beside them. The full-screen pages' left rail matches the sidebar.
+
+**Statuses.**
+- A client's ASC status:
+  - **Unconfirmed** until they opt in to ASC enrollment.
+  - **Enrolled (Active)** with a contact in the last 90 days or anything still open (open action items, needs left open, a contact in progress).
+  - **Enrolled (Inactive)** otherwise, or when a coordinator sets them Inactive by hand with a reason. Open items then don't keep them Active. A new contact puts the status back on its own rules.
+  - **Discharged**, set by a supervisor (Close-Outs).
+- Each status says why. It shows on their profile header, their ASC tab (with Record Opt-In, Set Inactive, Back to Automatic and Record Opt-Out), search results, the client summary and Home.
+- An event's status: **In progress**; **Open tasks** (closed with an action item from it or a need left open); **Complete**; **Abandoned** (ended early). It moves from Open tasks to Complete on its own. It shows on Contacts, the contact's header, the client summary and Home.
+
+**Home.** Starred clients are a table: client, ASC status, last contacted (date, how long ago, by whom), last event ID (opens it) with its status, and flags. Flags are:
+- an urgent need open
+- a safety concern
+- overdue tasks
+- open needs
+- no consent on file
+- risk flags on their record
+- screening concerns
+
+The sample data stars Zoe Tran, Rosa Graham, Amara Hayes and Kevin Coleman so the statuses show side by side. Kevin is Unconfirmed.
+
+**The contact: two tabs, Intake and Wrap Up** (were four). Old links to Identify or Interactions open Intake.
+- **Intake**, with links to each section at the top. In order:
+  - Call Log ID
+  - safety
+  - who's calling
+  - who the client is
+  - what's going on
+  - screening
+  - needs and the help given
+  - coverage
+  - how they found us
+  - contact info and demographics
+  - consent and enrollment
+- **Call Log ID.** Every phone call, in or out, carries the ID from the phone system. It starts blank, is typed in, and is needed to close, including a dropped call or an urgent transfer. A closed call that has none can still get one. A visit's ID is still made automatically; switching a contact between phone and in person switches the ID too.
+- **One search finds them.** First name, last name, date of birth, and a phone number or event ID. It searches MCI and earlier calls that never got a record (by the name or callback number they gave), so picking up where you left off is one search. Results show each person's ASC status.
+  - Someone already in ASC goes straight on the contact.
+  - Someone new to ASC gets a look at their details first (**Yes, It's Them**).
+  - An earlier call can be tied to this one (**Tie to This Call**), which opens their history.
+  - Stay anonymous, save a name only and register a new client are all here.
+  - Returning Caller and the Identify step are gone.
+- **Client summary**, once they're on the contact:
+  - their name opens their profile in a new tab
+  - their status and why
+  - flags
+  - their last three events, each ID opening in a new tab, with its status, outcomes and referrals
+  - what's still open, with statuses
+  - **Continue Where We Left Off** brings needs still open from earlier events into this call in one click
+- **"Don't share client information with this caller."** A standing reminder when someone other than the client is calling. It sits with Who's calling, then beside the client summary once the client is found. Confirming the guardian on file lifts it.
+- **Needs and the help given.** Each need is a card. Under it go what you gave or did, who they were referred to (Find a Provider), notes and reminders. No state fields here.
+- **Preferred language and interpreter** are always shown with contact info. The rest of the demographics stay behind the toggle. More languages are listed.
+- **Consent and enrollment**: consent to share information, as before, and whether the client opted in to ASC. Opting in on this call can be unchecked during it.
+- **Wrap Up**:
+  - **Log it for the state**: type, how, place and time for each piece of help, with type and how filled in from what was given
+  - outcomes
+  - follow-up
+  - on-site steps, in person
+  - before you close, each check with a way to it
+- **No timer.** The top bar shows when the contact started; the closed screen shows start, end and length. The check of documented time against call length is gone.
+- **Call Dropped** (Ended Early, in person) is in the top bar the whole time.
+  - It asks how it ended, takes a note, and needs the Call Log ID.
+  - When there's a number, it offers a callback reminder for today, checked by default.
+  - It closes the contact as Abandoned. Needs without an outcome stay open.
+  - The summary note says how it ended.
+
+**Provider Directory** (supervisors). The directory coordinators search, now editable in ASC:
+- Search and filter providers.
+- Edit a provider's details, phones, how to refer, limitations, ages and funding.
+- Add, change and remove sites. Add and remove services, with the sites and ages for each.
+- Add new providers.
+- Mark a provider inactive, which hides it from Find a Provider; it's never deleted.
+- Every save is a version with who, when and why. The published version is kept as version 0. Any version can be compared with the one before it and restored; restoring saves a new version.
+- Edits show in Find a Provider right away. Past referrals keep the snapshot taken at the time.
+
+**Tests:** 520 checks on the sample data and 515 against the mock API, all passing (IPV's checks are skipped while it's hidden).
 
 ## v4.7: Outreach, statuses, referrals, minute ranges and consent
 

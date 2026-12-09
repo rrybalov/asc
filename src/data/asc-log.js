@@ -38,7 +38,7 @@ export function describePatch(k, patch) {
       const b = before[n.id];
       if (!b) add('need.' + n.id, 'Need added: ' + n.name + (n.urg ? ' (' + n.urg.toLowerCase() + ')' : ''));
       else {
-        if (n.outcome !== b.outcome) add('need.' + n.id + '.outcome', 'Outcome for ' + n.name + (n.outcomeAuto ? ', filled in from the interactions' : '') + ': ' + val(n.outcome));
+        if (n.outcome !== b.outcome) add('need.' + n.id + '.outcome', 'Outcome for ' + n.name + (n.outcomeAuto ? ', filled in from the help given' : '') + ': ' + val(n.outcome));
         if (n.urg !== b.urg) add('need.' + n.id + '.urg', 'Urgency for ' + n.name + ': ' + val(n.urg));
       }
       delete before[n.id];
