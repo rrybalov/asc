@@ -10,6 +10,7 @@ import { useProviderDirectory, useProviderHistory, useDirectoryMutations } from 
 import { Link, navigate } from '../../router.jsx';
 import { SUPERVISOR, usDate, clockTime, plural } from '../../data/asc.js';
 import { focusLater } from './parts.jsx';
+import { PageHead } from '../hub/HubShell.jsx';
 
 const AGES = [['children', 'Children'], ['adolescents', 'Adolescents'], ['transition-age-youth', 'Transition-age youth'], ['adults', 'Adults'], ['older-adults', 'Older adults']];
 const PHONES = [['main', 'Main phone'], ['intake', 'Intake phone'], ['crisis', 'Crisis line']];
@@ -66,7 +67,7 @@ export function DirectoryPage({ route }) {
   if (user.role !== SUPERVISOR) {
     return (
       <>
-        <div className="page-head"><h1 className="page-title"><Icon name="landmark" size={28} />Provider Directory</h1></div>
+        <PageHead icon="landmark" title="Provider Directory" />
         <div className="empty-box"><p>Only ASC supervisors can edit the provider directory. Coordinators search it with Find a Provider during a contact.</p></div>
       </>
     );
@@ -89,10 +90,10 @@ function DirectoryList() {
   const reset = (fn) => (v) => { fn(v); p.reset(); };
   return (
     <>
-      <div className="page-head"><h1 className="page-title"><Icon name="landmark" size={28} />Provider Directory</h1>
-        <Link className="btn-primary is-icon" to="#asc/directory/new"><Icon name="plus" />Add Provider</Link></div>
+      <PageHead icon="landmark" title="Provider Directory" />
       <section className="panel-card" aria-labelledby="dir-h">
-        <div className="card-head"><h2 className="card-title" id="dir-h"><Icon name="list" size={22} />Providers {query.ready && <span>({list.length} of {all.length})</span>}</h2></div>
+        <div className="card-head"><h2 className="card-title" id="dir-h"><Icon name="list" size={22} />Providers {query.ready && <span>({list.length} of {all.length})</span>}</h2>
+          <Link className="btn-outline is-small" to="#asc/directory/new"><Icon name="plus" size={16} />Add Provider</Link></div>
         <p className="asc-hint">What coordinators search with Find a Provider. Edits show there right away. Every save keeps the earlier version.{directory && directory.meta ? ' Published directory compiled ' + directory.meta.compiledOn + '.' : ''}</p>
         <Loaded query={query} what="the provider directory">{() => (
           <>
@@ -188,8 +189,7 @@ function Editor({ id, current, directory }) {
   return (
     <div className="dir-layout">
       <form className="dir-form" onSubmit={save} noValidate aria-labelledby="dp-title">
-        <div className="page-head"><h1 className="page-title" id="dp-title"><Icon name="landmark" size={26} />{isNew ? 'Add a provider' : d.name || 'Provider'}</h1>
-          {d.status === 'inactive' && <span className="status is-ended">Inactive</span>}</div>
+        <PageHead icon="landmark" iconSize={26} titleId="dp-title" title={isNew ? 'Add a provider' : d.name || 'Provider'} after={d.status === 'inactive' && <span className="status is-ended">Inactive</span>} />
 
         <section className="panel-card" aria-labelledby="dp-details">
           <h2 className="card-title" id="dp-details"><Icon name="info" size={20} />Details</h2>

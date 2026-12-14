@@ -140,7 +140,7 @@ function contactSummary(db, k) {
     id: k.id, ref: k.ref, channel: k.channel, site: k.site, startedAt: k.startedAt, endedAt: k.endedAt, status: k.status, closedKind: k.closedKind,
     staff: k.staff, clientId: k.clientId, identity: k.identity, path: k.path, clientName: clientName(c) || (k.identity === 'unverified' ? k.unverifiedName : ''),
     anonName: [k.anon.name, k.anon.last].filter(Boolean).join(' '), needs: k.needs.map((n) => ({ name: n.name, urg: n.urg, outcome: n.outcome, resolvedAt: n.resolvedAt || '' })), ixCount: t.count, ixMin: t.min, ixUnits: t.units,
-    direction: k.direction || 'in', purpose: k.purpose ? k.purpose.text : '', logId: k.logId || '', eventStatus: eventStatus(db, k)
+    direction: k.direction || 'in', purpose: k.purpose ? k.purpose.text : '', logId: k.logId || '', eventStatus: eventStatus(db, k), incomplete: incompleteOf(k)
   };
 }
 
@@ -167,6 +167,7 @@ function full(db, k) {
   const known = k.clientId || k.candidateId ? db.clients.find((x) => x.id === (k.clientId || k.candidateId)) : null;
   out.known = known ? knownInfo(known, k.id) : null;
   out.eventStatus = eventStatus(db, k);
+  out.incomplete = incompleteOf(k);
   if (out.client) out.client.asc = ascStatusOf(db, findClient(db, k.clientId));
   return out;
 }
@@ -556,8 +557,9 @@ export function closeContact(db, id, body = {}) {
   const k = findContact(db, id);
   if (k.status === 'closed') throw new BadRequest('This contact is already closed.');
   if (body.logId != null && k.channel === 'phone') k.logId = text(body.logId, 40).trim();
-  // Every call carries a Call Log ID from the phone system, however it ended.
-  if (k.channel === 'phone' && !k.logId) throw new BadRequest('Add the Call Log ID from the phone system before closing.');
+  // v5.2: nothing stops a contact closing. What's missing is recorded on it (`incomplete`) and shown wherever it's
+  // listed, so it can be finished later. Needs with no outcome are kept open.
+  const gaps = { logId: k.channel === 'phone' && !k.logId, needs: false, outcomes: [] };
   if (body.abandoned) {
     const a = body.abandoned;
     if (!ABANDON_REASONS.includes(a.reason)) throw new BadRequest('Choose how it ended.');
@@ -570,14 +572,16 @@ export function closeContact(db, id, body = {}) {
     k.needs = k.needs.map((n) => ({ ...n, outcome: n.name === u.need ? CRISIS : (n.outcome || OPEN) }));
     k.closedKind = 'urgent';
   } else {
-    if (!k.needs.length) throw new BadRequest('Add at least one need before closing.');
-    const open = k.needs.filter((n) => !n.outcome);
-    if (open.length) throw new BadRequest('Give each need an outcome before closing: ' + open.map((n) => n.name).join(', ') + '.');
+    gaps.needs = !k.needs.length;
+    gaps.outcomes = k.needs.filter((n) => !n.outcome).map((n) => n.id);
+    k.needs = k.needs.map((n) => ({ ...n, outcome: n.outcome || OPEN }));
     k.closedKind = k.clientId ? 'client' : 'anon';
   }
   k.status = 'closed';
   k.endedAt = new Date().toISOString();
-  appendLog(k, [{ key: 'close', text: k.closedKind === 'urgent' ? 'Closed as a transfer to ' + shown(k.urgent.dest) + ' (' + k.urgent.how.split(':')[0].toLowerCase() + ')' : k.closedKind === 'abandoned' ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Closed the contact' }], db.userId);
+  if (gaps.logId || gaps.needs || gaps.outcomes.length) k.incomplete = gaps; else delete k.incomplete;
+  const missing = incompleteOf(k);
+  appendLog(k, [{ key: 'close', text: (k.closedKind === 'urgent' ? 'Closed as a transfer to ' + shown(k.urgent.dest) + ' (' + k.urgent.how.split(':')[0].toLowerCase() + ')' : k.closedKind === 'abandoned' ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Closed the contact') + (missing.length ? '. Closed without: ' + missing.join('; ') : '') }], db.userId);
   // The automatic summary: a case note on the client's record, or on the contact while the person is anonymous.
   const notes = [addNote(db, k, summaryNote(k, staffLabel(db, k.staff)), k.staff)].filter(Boolean);
   k.summarized = true; // contacts closed before v4.0.2 have no summary note
@@ -600,6 +604,18 @@ export function closeContact(db, id, body = {}) {
     if (a && !CLOSED_STATUS.includes(a.status)) { a.status = 'done'; a.done = true; changed.push(clone(a)); appendLog(k, [{ key: 'purpose.done', text: 'Marked “' + a.text + '” done' }], db.userId); }
   }
   return { contact: full(db, k), notes, actions: changed, client: k.clientId ? clientOut(db, findClient(db, k.clientId)) : undefined };
+}
+// What a contact was closed without, as it stands now: adding the Call Log ID later, or a supervisor's correction,
+// takes it off the list.
+export function incompleteOf(k) {
+  const g = k.status === 'closed' && k.incomplete;
+  if (!g) return [];
+  const out = [];
+  if (g.logId && k.channel === 'phone' && !k.logId) out.push('Call Log ID');
+  if (g.needs && !k.needs.length) out.push('No needs recorded');
+  const kept = k.needs.filter((n) => (g.outcomes || []).includes(n.id) && n.outcome === OPEN && !n.resolvedAt);
+  if (kept.length) out.push('No outcome chosen for ' + kept.map((n) => n.name).join(', ') + ' (kept open)');
+  return out;
 }
 const callbackName = (k) => [k.anon.name, k.anon.last].filter(Boolean).join(' ') || k.unverifiedName || [k.intake.callerFirst, k.intake.callerLast].filter(Boolean).join(' ') || 'the caller';
 
@@ -1090,7 +1106,10 @@ export function ascStatusOf(db, c) {
   const recent = !!last && Date.now() - new Date(last.startedAt).getTime() < 90 * DAY;
   const m = c.ascManual;
   let status, why;
+  // v5.2: a close-out waiting for a supervisor is its own status, until it's decided or withdrawn.
+  const co = (db.closeouts || []).find((r) => r.clientId === c.id && r.status === 'pending');
   if (c.ascDischarge && c.colabs.indexOf('ASC') < 0) { status = 'discharged'; why = 'Discharged ' + isoDay(c.ascDischarge.at) + ': ' + c.ascDischarge.reason + '.'; }
+  else if (co) { status = 'closeout'; why = 'Close-out asked for by ' + staffLabel(db, co.by) + ' on ' + isoDay(co.at) + ' (' + co.reason.toLowerCase() + '). Waiting for a supervisor.'; }
   else if (!c.ascOptIn) { status = 'unconfirmed'; why = 'Hasn’t opted in to ASC yet.'; }
   else if (m && m.status === 'inactive') { status = 'inactive'; why = 'Set to Inactive by ' + staffLabel(db, m.by) + ' on ' + isoDay(m.at) + (m.note ? ': ' + m.note : '.'); }
   else if (recent || openCount) {
@@ -1110,6 +1129,7 @@ export function ascStatusOf(db, c) {
     status, why, optInAt: c.ascOptIn ? c.ascOptIn.at : '', optInContactId: c.ascOptIn ? c.ascOptIn.contactId || '' : '', manual: m ? { status: m.status, by: m.by, byName: staffLabel(db, m.by), at: m.at, note: m.note || '' } : null,
     lastContact: last ? { id: last.id, ref: last.ref, at: last.startedAt, staff: last.staff, eventStatus: eventStatus(db, last) } : null,
     openCount, overdue, contacts: mine.length, flags,
+    closeout: co ? { id: co.id, at: co.at, by: co.by, byName: staffLabel(db, co.by), reason: co.reason } : null,
     consentAt: c.ascConsent ? c.ascConsent.at : '', consentBy: c.ascConsent ? c.ascConsent.by : '',
     // The latest contact that asked all the screening questions, for "screened recently, ask again?".
     lastScreen: (() => { const s = mine.find((k) => k.status === 'closed' && SCREENING.every((q) => k.screening[q.key])); return s ? { at: s.startedAt, ref: s.ref, id: s.id, concerns: SCREENING.filter((q) => isConcern(q, s.screening[q.key])).map((q) => q.key) } : null; })()

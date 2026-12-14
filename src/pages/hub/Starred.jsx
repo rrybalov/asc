@@ -7,7 +7,7 @@ import { FilterCards, usePaged, Pager, SortHead, useSort, Table, Loaded } from '
 import { StarButton, clientRoute } from '../../ui/records.jsx';
 import { displayName, dobText, matches, sortRows } from '../../lib.js';
 import { TABLES } from '../../tables.js';
-import { SearchLaunch } from './HubShell.jsx';
+import { PageHead } from './HubShell.jsx';
 
 const T = TABLES.starred;
 
@@ -29,7 +29,7 @@ export function Starred() {
   const p = usePaged('starred', rows);
   return (
     <>
-      <div className="page-head"><h1 className="page-title"><Icon name="star" size={26} />My Starred Clients</h1><SearchLaunch /></div>
+      <PageHead icon="star" iconSize={26} title="My Starred Clients" />
       <section className="panel-card">
         <Loaded query={query} what="starred clients" block>{() => (
           <>

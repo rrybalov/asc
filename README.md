@@ -2,7 +2,7 @@
 
 A clickable prototype of **ASC** (Administrative Service Coordination) for Allegheny County DHS: calls and in-person visits from intake to wrap-up, clients and their ASC status, action items, case notes, starred clients, Next Up, supervisor tools and the behavioral health provider directory.
 
-This is **v5.1**, in its own repository. **v5.0** is kept on the branch `archive/v5.0` and can still be used at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc51.db` for v5.1, `asc.db` for v5.0, `colab.db` for v4.7).
+This is **v5.2**, in its own repository. Earlier versions are kept on `archive/` branches; **v5.0** can still be used at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc51.db` for the current version, `asc.db` for v5.0, `colab.db` for v4.7).
 
 It is built with React and bundled with esbuild into a single `app.js`, which is committed so GitHub Pages can serve the site with no build on its side.
 
@@ -37,7 +37,7 @@ npx playwright install chromium   # once
 npm test
 ```
 
-`npm test` builds the app and runs `tests/e2e.mjs` in a real browser twice: once on the sample data in the browser and once against the mock API. It covers every page, filter, sort, save, undo, reload, dialog, loading and error state, plus accessibility, phone width and a check of every data point for all 64 clients. IPV's checks are skipped while it's hidden (set `OTHER_COLABS=1` to run them once it's back), including each one's address badge, dialog and timeline. `node tests/e2e.mjs local` or `node tests/e2e.mjs api` runs one mode.
+`npm test` builds the app and runs `tests/e2e.mjs` in a real browser twice: once on the sample data in the browser and once against the mock API. It covers every page, filter, sort, save, undo, reload, dialog, loading and error state, plus accessibility, phone width and a check of every data point for all 64 clients. IPV's checks are skipped while it's hidden (set `OTHER_COLABS=1` to run them once it's back), including each one's address badge, dialog and timeline. State Reporting's screen checks are skipped the same way while it's hidden (`STATE_REPORTING=1`). `node tests/e2e.mjs local` or `node tests/e2e.mjs api` runs one mode.
 
 ## Connect a real API
 
@@ -88,7 +88,8 @@ Every release is kept on its own branch, so nothing is lost:
 | `archive/v4.6` | Intake asks who the client is, with contact info and demographics; 18–25 age group; no Identify step for known clients; blank interaction to start; providers sorted by distance; outcomes filled in |
 | `archive/v4.7` | Outreach calls and attempts, Next Up, referrals from other programs, action item statuses, resolving open needs, caller name fields, consent to share information, interaction time as ranges |
 | `archive/v5.0` (this repository) | v5.0: ASC on its own; client and event statuses; two-tab contact with one search and a client summary; Call Log ID; dropped calls; starred clients table; provider directory editing with version history. Viewable at `/v5.0/` |
-| `archive/v5.1`, `main` | v5.1: one smooth pass through a contact; each need finished on its card; pinned progress bar; asks only what's missing; Wrap Up as a review; compact starred clients on Home |
+| `archive/v5.1` | v5.1: one smooth pass through a contact; each need finished on its card; pinned progress bar; asks only what's missing; Wrap Up as a review; compact starred clients on Home |
+| `archive/v5.2`, `main` | v5.2: search and start buttons in the page header; Contacts views In Progress, My Clients, Pending Close-Out, All Contacts; Pending Close-Out client status; close-outs in a supervisor's Next Up; Close Contact never blocked (Closed incomplete); State Reporting hidden |
 
 v1.0 to v4.7 are archived in `rrybalov/dhs-asc`; this repository starts at v4.7 and carries its history.
 

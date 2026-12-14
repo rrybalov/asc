@@ -10,14 +10,14 @@ import { Link } from '../../router.jsx';
 import { Loaded, Table, FilterCards, Segmented, SelectBox, usePaged, Pager } from '../../ui/controls.jsx';
 import { SUPERVISOR, usDate, plural, reportPeriods, periodLabel } from '../../data/asc.js';
 import { isOverdue } from '../../lib.js';
-import { SearchLaunch } from '../hub/HubShell.jsx';
+import { PageHead } from '../hub/HubShell.jsx';
 import { whenText, personLabel } from './parts.jsx';
 import { CloseoutStatus } from './Closeout.jsx';
 
 function Head({ title, icon, sub }) {
   return (
     <>
-      <div className="page-head"><h1 className="page-title"><Icon name={icon} size={28} />{title}</h1><SearchLaunch /></div>
+      <PageHead icon={icon} title={title} />
     </>
   );
 }
@@ -34,7 +34,9 @@ function SupervisorsOnly({ title, icon, sub }) {
 const clientLink = (id, name) => <Link className="link-btn" to={{ page: 'client', id, sub: 'tab', tab: 'asc' }}>{name}</Link>;
 
 // ------------------------------------------------------------------ close-outs
-export function CloseoutsPage() {
+// v5.2: the Pending Close-Out view of Contacts. Supervisors discharge or decline here (and from Next Up);
+// coordinators see their own requests and can withdraw them.
+export function CloseoutList() {
   const { user, me } = useSession();
   const sup = user.role === SUPERVISOR;
   const { openModal } = useModalControls();
@@ -47,10 +49,9 @@ export function CloseoutsPage() {
   const list = tab === 'pending' ? pending : decided;
   return (
     <>
-      <Head title="Close-Outs" icon="door" sub="closeouts" />
       <section className="panel-card" aria-labelledby="co-h">
         <div className="card-head">
-          <h2 className="card-title" id="co-h">{sup ? 'Close-out requests' : 'Your close-out requests'}</h2>
+          <h2 className="card-title" id="co-h"><Icon name="door" size={22} />{sup ? 'Close-out requests' : 'Your close-out requests'}</h2>
         </div>
         <p className="asc-hint">{sup ? 'Coordinators ask to close out a client when their work is done. Discharge ends the client’s ASC enrollment; decline keeps them enrolled and tells the coordinator why.'
           : 'To ask for a close-out, open the client’s ASC tab and choose Request Close-Out. A supervisor reviews it.'}</p>

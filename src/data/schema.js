@@ -122,7 +122,7 @@ export function normalizeClientSummary(c) {
   };
 }
 
-const ASC_STATUSES = ['unconfirmed', 'active', 'inactive', 'discharged'];
+const ASC_STATUSES = ['unconfirmed', 'active', 'inactive', 'closeout', 'discharged'];
 const EVENT_STATUSES = ['progress', 'tasks', 'complete', 'abandoned'];
 const eventStatusOf = (v) => (EVENT_STATUSES.indexOf(v) >= 0 ? v : 'complete');
 /** A client's ASC status, or null when they've never been in ASC. */
@@ -134,6 +134,7 @@ export function normalizeAscStatus(a) {
     manual: a.manual ? { status: str(a.manual.status), by: str(a.manual.by), byName: str(a.manual.byName), at: str(a.manual.at), note: str(a.manual.note) } : null,
     lastContact: l ? { id: str(l.id), ref: str(l.ref), at: str(l.at), staff: str(l.staff), eventStatus: eventStatusOf(l.eventStatus) } : null,
     openCount: num(a.openCount), overdue: num(a.overdue), contacts: num(a.contacts), consentAt: str(a.consentAt), consentBy: str(a.consentBy),
+    closeout: a.closeout ? { id: str(a.closeout.id), at: str(a.closeout.at), by: str(a.closeout.by), byName: str(a.closeout.byName), reason: str(a.closeout.reason) } : null,
     lastScreen: a.lastScreen ? { at: str(a.lastScreen.at), ref: str(a.lastScreen.ref), id: str(a.lastScreen.id), concerns: arr(a.lastScreen.concerns).map(str) } : null,
     flags: arr(a.flags).map((f) => ({ key: str(f.key), label: str(f.label), tone: ['danger', 'warn', 'info'].indexOf(f.tone) >= 0 ? f.tone : 'info' }))
   };
@@ -223,7 +224,7 @@ export function normalizeContactSummary(k) {
     identity: strOrNull(k.identity), path: strOrNull(k.path), clientName: str(k.clientName), anonName: str(k.anonName),
     needs: arr(k.needs).map((n) => ({ name: str(n.name), urg: str(n.urg) || 'Routine', outcome: str(n.outcome), resolvedAt: str(n.resolvedAt) })),
     ixCount: num(k.ixCount), ixMin: num(k.ixMin), ixUnits: num(k.ixUnits), direction: k.direction === 'out' ? 'out' : 'in', purpose: str(k.purpose),
-    logId: str(k.logId), eventStatus: eventStatusOf(k.eventStatus), phone: str(k.phone), callerName: str(k.callerName)
+    logId: str(k.logId), eventStatus: eventStatusOf(k.eventStatus), phone: str(k.phone), callerName: str(k.callerName), incomplete: arr(k.incomplete).map(str)
   };
 }
 
@@ -255,6 +256,7 @@ export function normalizeContact(k) {
     fresh: bool(k.fresh),
     abandoned: k.abandoned ? { reason: str(k.abandoned.reason), note: str(k.abandoned.note), callback: bool(k.abandoned.callback), at: str(k.abandoned.at) } : null,
     eventStatus: eventStatusOf(k.eventStatus),
+    incomplete: arr(k.incomplete).map(str),
     summarized: bool(k.summarized),
     log: arr(k.log).map((l) => ({ at: str(l.at), by: str(l.by), key: str(l.key), text: str(l.text), correction: bool(l.correction) })),
     reminderId: k.reminderId ? str(k.reminderId) : null,

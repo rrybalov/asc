@@ -9,12 +9,13 @@ import { CopyButton } from '../../ui/records.jsx';
 import { useMutations, useSession, useClient } from '../../state/data.js';
 import { useData, usePref } from '../../state/store.jsx';
 import { useModalControls } from '../../state/modal.js';
-import { useAscMutations, useAscReferrals, useContactHistory, useNextUp, useOutreachMutations } from '../../state/asc.js';
+import { useAscMutations, useAscReferrals, useContactHistory, useNextUp, useOutreachMutations, useCloseouts } from '../../state/asc.js';
 import { Link, navigate, REFERRAL_VIEWS, REFERRALS } from '../../router.jsx';
 
 import { ACTION_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, OUTCOMES, OPEN, SUPERVISOR, usDate, plural } from '../../data/asc.js';
-import { SearchLaunch } from '../hub/HubShell.jsx';
+import { PageHead } from '../hub/HubShell.jsx';
 import { ascEnrollment } from './AscTab.jsx';
+import { whenText } from './parts.jsx';
 
 // ------------------------------------------------------------------ action item status
 // The status of an action item, changeable where it shows. A client's items live on their record; an anonymous
@@ -205,10 +206,11 @@ export function AtAGlance({ clientId, contactId, openOnly }) {
 
 // ------------------------------------------------------------------ Next Up
 function Head({ title, icon, children }) {
-  return <div className="page-head"><h1 className="page-title"><Icon name={icon} size={28} />{title}</h1>{children || <SearchLaunch />}</div>;
+  return <PageHead icon={icon} title={title}>{children}</PageHead>;
 }
-const RANK_LABEL = { 1: 'Urgent needs', 2: 'Overdue', 3: 'Due today', 4: 'New referrals', 5: 'Coming up' };
-const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox' };
+// v5.2: a supervisor's close-out requests to review sit after what's due today (3.5).
+const RANK_LABEL = { 1: 'Urgent needs', 2: 'Overdue', 3: 'Due today', 3.5: 'Close-outs to review', 4: 'New referrals', 5: 'Coming up' };
+const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox', closeout: 'door' };
 
 export function NextUpPage() {
   const { user, me, staff } = useSession();
@@ -216,10 +218,16 @@ export function NextUpPage() {
   const [who, setWho] = usePref('asc.nextFor', '');
   const forId = sup && who ? who : me;
   const { query, items: all } = useNextUp(forId === me ? '' : forId);
-  const items = REFERRALS ? all : all.filter((x) => x.kind !== 'referral'); // referrals are hidden for the MVP
+  const { closeouts } = useCloseouts();
+  const reviews = sup && forId === me ? closeouts.filter((r) => r.status === 'pending').map((r) => ({
+    key: 'co-' + r.id, kind: 'closeout', rank: 3.5, why: 'Asked by ' + r.byName + ', ' + whenText(r.at), text: 'Close out ' + r.client.first + ' ' + r.client.last + ': ' + r.reason.toLowerCase(),
+    clientId: r.clientId, clientName: r.client.first + ' ' + r.client.last, closeoutId: r.id, attempts: 0
+  })) : [];
+  const { openModal } = useModalControls();
+  const items = (REFERRALS ? all : all.filter((x) => x.kind !== 'referral')).concat(reviews); // referrals are hidden for the MVP
   const { actions } = useData();
   const coordinators = staff.filter((s) => s.role === 'ASC Coordinator' || s.role === SUPERVISOR).map((s) => [s.id, s.first + ' ' + s.last + (s.id === me ? ' (me)' : '')]);
-  const groups = [1, 2, 3, 4, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
+  const groups = [1, 2, 3, 3.5, 4, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
   return (
     <>
       <Head title="Next Up" icon="list" />
@@ -228,7 +236,7 @@ export function NextUpPage() {
           <h2 className="card-title" id="asc-next-h"><Icon name="list" size={22} />{forId === me ? 'Your next calls and tasks' : 'Next up for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
           {sup && <SelectBox id="asc-next-for" label="Coordinator" placeholder="Me" value={who} onChange={setWho} options={coordinators.filter((c) => c[0] !== me)} />}
         </div>
-        <p className="asc-hint asc-next-how">Urgent needs first, then overdue, due today{REFERRALS ? ', new referrals' : ''} and the rest by due date. People with more missed calls move down within each group.</p>
+        <p className="asc-hint asc-next-how">Urgent needs first, then overdue, due today{sup && forId === me ? ', close-outs to review' : ''}{REFERRALS ? ', new referrals' : ''} and the rest by due date. People with more missed calls move down within each group.</p>
         <Loaded query={query} what="next up">{() => (groups.length ? groups.map(([r, list]) => (
           <div key={r} className="asc-next-group">
             <h3 className="asc-next-label">{RANK_LABEL[r]} <span>({list.length})</span></h3>
@@ -252,7 +260,9 @@ export function NextUpPage() {
                       {a && !x.clientId && x.contactId && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open Contact</Link>}
                       {x.kind === 'referral' && <Link className="btn-text is-small" to="#asc/referrals">Referral</Link>}
                       {x.kind === 'need' && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'wrap-up' }}>Contact</Link>}
-                      <CallButton small item={{ kind: x.kind, text: x.text, why: x.why, name: x.clientName, phone: x.phone, clientId: x.clientId, actionId: x.actionId, referralId: x.referralId, contactId: x.contactId, attempts: a ? a.attempts : [] }} />
+                      {x.kind === 'closeout' && <button type="button" className="btn-text is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'decline' })}>Decline<span className="sr-only"> the close-out for {x.clientName}</span></button>}
+                      {x.kind === 'closeout' && <button type="button" className="btn-outline is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'discharge' })}>Review<span className="sr-only"> the close-out for {x.clientName}</span></button>}
+                      {x.kind !== 'closeout' && <CallButton small item={{ kind: x.kind, text: x.text, why: x.why, name: x.clientName, phone: x.phone, clientId: x.clientId, actionId: x.actionId, referralId: x.referralId, contactId: x.contactId, attempts: a ? a.attempts : [] }} />}
                     </div>
                   </li>
                 );
