@@ -133,7 +133,8 @@ export function normalizeAscStatus(a) {
     status: a.status, why: str(a.why), optInAt: str(a.optInAt), optInContactId: str(a.optInContactId),
     manual: a.manual ? { status: str(a.manual.status), by: str(a.manual.by), byName: str(a.manual.byName), at: str(a.manual.at), note: str(a.manual.note) } : null,
     lastContact: l ? { id: str(l.id), ref: str(l.ref), at: str(l.at), staff: str(l.staff), eventStatus: eventStatusOf(l.eventStatus) } : null,
-    openCount: num(a.openCount), overdue: num(a.overdue), contacts: num(a.contacts),
+    openCount: num(a.openCount), overdue: num(a.overdue), contacts: num(a.contacts), consentAt: str(a.consentAt), consentBy: str(a.consentBy),
+    lastScreen: a.lastScreen ? { at: str(a.lastScreen.at), ref: str(a.lastScreen.ref), id: str(a.lastScreen.id), concerns: arr(a.lastScreen.concerns).map(str) } : null,
     flags: arr(a.flags).map((f) => ({ key: str(f.key), label: str(f.label), tone: ['danger', 'warn', 'info'].indexOf(f.tone) >= 0 ? f.tone : 'info' }))
   };
 }
@@ -207,7 +208,7 @@ export function normalizeProvider(p) {
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const strOrNull = (v) => (v == null || v === '' ? null : String(v));
 const strMap = (o, keys) => { const out = {}; keys.forEach((k) => { out[k] = k in o ? (o[k] == null ? null : String(o[k])) : null; }); return out; };
-const INTAKE_KEYS = ['optIn', 'safety', 'caller', 'callerFirst', 'callerLast', 'callerRelation', 'callerPhone', 'callerDetail', 'consent', 'consentBy', 'consentAt', 'clientFirst', 'clientLast', 'age', 'story', 'reason', 'reasonText', 'coverage', 'coverageDetail', 'found', 'foundDetail', 'privacy', 'callerConfirmed', 'coverageConfirmed'];
+const INTAKE_KEYS = ['optIn', 'consentOnFile', 'safety', 'caller', 'callerFirst', 'callerLast', 'callerRelation', 'callerPhone', 'callerDetail', 'consent', 'consentBy', 'consentAt', 'clientFirst', 'clientLast', 'age', 'story', 'reason', 'reasonText', 'coverage', 'coverageDetail', 'found', 'foundDetail', 'privacy', 'callerConfirmed', 'coverageConfirmed'];
 const TEXT_KEYS = ['callerFirst', 'callerLast', 'callerRelation', 'callerPhone', 'consentBy', 'consentAt', 'callerDetail', 'clientFirst', 'clientLast', 'story', 'reasonText', 'coverageDetail', 'foundDetail'];
 const REACH_KEYS = ['street', 'city', 'state', 'zip', 'phone', 'email'];
 const DEMO_KEYS = ['dob', 'gender', 'legalSex', 'race', 'ethnicity', 'language', 'interpreter', 'marital', 'living'];
@@ -251,6 +252,7 @@ export function normalizeContact(k) {
     actions: arr(k.actions).map((x) => { const n = normalizeAction(x); delete n.clientId; delete n.tag; return n; }),
     links: arr(k.links).map((l) => ({ actionId: str(l.actionId), ixId: strOrNull(l.ixId), auto: strOrNull(l.auto) })),
     urgent: k.urgent ? { dest: str(k.urgent.dest), how: str(k.urgent.how), need: str(k.urgent.need), note: str(k.urgent.note), at: str(k.urgent.at) } : null,
+    fresh: bool(k.fresh),
     abandoned: k.abandoned ? { reason: str(k.abandoned.reason), note: str(k.abandoned.note), callback: bool(k.abandoned.callback), at: str(k.abandoned.at) } : null,
     eventStatus: eventStatusOf(k.eventStatus),
     summarized: bool(k.summarized),

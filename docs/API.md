@@ -174,6 +174,15 @@ The contact has two steps now, `intake` and `wrap-up`. The help given (`interact
 - `status: "inactive"`: hidden from Find a Provider, never deleted.
 - `edited: { version, at, by, byName, note, added }`: the latest saved version.
 
+**v5.1.**
+- **Client** `asc` gains:
+  - `consentAt`, `consentBy`: consent to share, kept on the client's record as `ascConsent`.
+  - `lastScreen: { at, ref, id, concerns[] } | null`: the latest closed contact that asked every screening question.
+- **Contact** gains:
+  - `fresh`: true until anything is saved.
+  - `intake.consentOnFile`: when consent came from the record rather than this contact.
+- A contact for a client with consent on file starts with `intake.consent: "Yes"`. Setting consent on a contact saves it to the record; clearing it withdraws it.
+
 ### IPV (High Risk Team Review)
 
 **Referral** `{ id, clientId, status: intake/review/reviewed, sid, doc, source: arrest/manual, arrest: { otn, date, agency, charge, filed, effective } | null, risk[], activity: [{ at, by, byName, text }] }`, plus read-only `client` (summary), `mci`, `agencyGroup` (`pittsburgh` or `other`, from the arresting agency) and `lastActivity` (the newest activity time). `activity` is newest first and can't be set by a client.
@@ -205,7 +214,7 @@ The contact has two steps now, `intake` and `wrap-up`. The help given (`interact
 | `POST /reports` | `{ id }` (201) | Report Missing Client (`kind: "missing"`) and Report an Issue (`kind: "issue"`). Stores the form fields and the page they came from (`page`). |
 | `GET /clients/search?…&dob=&zip=` | as above | ASC adds `dob` (`yyyy-mm-dd` or `mm/dd/yyyy`, exact) and `zip` (prefix). |
 | `GET /asc/contacts?status=&clientId=` | `ContactSummary[]` | Newest first. Both filters optional. |
-| `POST /asc/contacts` | `Contact` (201) | Body `{ channel, clientId?, direction?, actionId?, referralId?, purpose? }`. v5: `clientId` can be any client; one new to ASC is added as Unconfirmed. `actionId` or `referralId` starts an outreach call about that item (`direction: out`), on the item's client when they're enrolled (a referral's person who isn't enrolled becomes the candidate, so Identify confirms them). Closing a call about an action item marks it `done`. Starts the clock and assigns `ref` and `logId`. With `clientId` (started from a client's ASC tab) the client must be in ASC or discharged from it; a discharged client is re-enrolled. |
+| `POST /asc/contacts` | `Contact` (201) | Body `{ channel, clientId?, direction?, actionId?, referralId?, purpose? }`. v5.1: an `actionId` for a dropped call's callback ties the new contact to the dropped one. v5: `clientId` can be any client; one new to ASC is added as Unconfirmed. `actionId` or `referralId` starts an outreach call about that item (`direction: out`), on the item's client when they're enrolled (a referral's person who isn't enrolled becomes the candidate, so Identify confirms them). Closing a call about an action item marks it `done`. Starts the clock and assigns `ref` and `logId`. With `clientId` (started from a client's ASC tab) the client must be in ASC or discharged from it; a discharged client is re-enrolled. |
 | `GET /asc/contacts/lookup?ref=` | `ContactSummary` | A returning caller's reference number; the digits are enough. `404` if none. |
 | `GET /asc/contacts/:id` | `Contact` | |
 | `PATCH /asc/contacts/:id` | `{ contact, notes, actions, removeActions }` | Body: any of `intake`, `screening`, `followUp`, `onsite`, `anon`, `reach`, `demo` (merged one level deep; a `reach` change on a client's contact also returns the updated `client`); `needs`, `interactions`, `notes`, `actions` (replaced whole); `channel`, `site`, `path`, `candidateId`, `unverifiedName`, `identity: "unverified"|null`, `linkedPrior: "linked"|"no"`, `priorRef` (attach a returning caller's earlier contacts), and the link operations `addLinks: [{ actionId, ixId }]`, `removeLinks: [actionId]`, `dropIxLinks: ixId`. The server keeps the two automatic follow-ups in step with `followUp` and returns the client action items it created or removed. |
@@ -219,6 +228,7 @@ The contact has two steps now, `intake` and `wrap-up`. The help given (`interact
 | `GET /asc/people?first=&last=&phone=&ref=&exclude=` | `{ contacts: ContactSummary[], byRef: ContactSummary \| null }` | v5. Earlier contacts with no client record that match a name (prefix), or a phone number given on them (last 7 digits). `byRef` is the contact with that event ID, on a record or not. `exclude` leaves out the contact being worked on. Each contact adds `phone` and `callerName`. |
 | `GET /asc/providers/:id/history` | `ProviderHistory` | v5. Empty `versions` for a provider never edited. |
 | `PUT /asc/providers/:id` | `{ provider, history }` | v5, supervisors only. Body `{ provider, note?, base?, baseAt?, restoredFrom? }`. `:id` is `new` to add one. The first edit to a published provider sends `base` (the published version), kept as version 0. `400` if nothing changed, or if the provider or a site has no name. |
+| `POST /asc/contacts/:id/discard` | `{ discarded, id? }` | v5.1. Removes a contact that is still `fresh`, open, the caller's own, and has no notes or action items; otherwise `{ discarded: false }`. The app calls it when someone leaves a contact they never touched. |
 | `GET /asc/next-up?staff=` | `NextUpItem[]` | One coordinator's list (the signed-in user unless `staff`), most pressing first; within a rank, fewer call attempts first, then by due date. |
 | `GET /asc/referrals` | `AscReferral[]` | Newest first. |
 | `PATCH /asc/referrals/:id` | `AscReferral` | Body: any of `{ status, statusNote, assignee }`. Each change is logged on the referral. |

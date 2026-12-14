@@ -208,7 +208,7 @@ export function Loaded({ query, what, block, children }) {
   return <Loading label={'Loading ' + what} block={block} />;
 }
 
-export function Modal({ id, title, intro, icon, narrow, children, onClose, focusKey }) {
+export function Modal({ id, title, intro, icon, narrow, sheet, children, onClose, focusKey }) {
   const ref = useRef(null);
   const opener = useRef(document.activeElement);
   const closeRef = useRef(onClose);
@@ -242,8 +242,8 @@ export function Modal({ id, title, intro, icon, narrow, children, onClose, focus
     };
   }, []);
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'modal' + (narrow ? ' is-narrow' : '')} role="dialog" aria-modal="true" aria-labelledby={id + '-title'} ref={ref}>
+    <div className={'modal-backdrop' + (sheet ? ' is-sheet' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={'modal' + (narrow ? ' is-narrow' : '') + (sheet ? ' is-sheet' : '')} role="dialog" aria-modal="true" aria-labelledby={id + '-title'} ref={ref}>
         <div className="modal-head">
           <div><h2 id={id + '-title'}>{icon && <Icon name={icon} size={22} />}{title}</h2>{intro && <p>{intro}</p>}</div>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Close"><Icon name="x" size={22} /></button>

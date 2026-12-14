@@ -84,7 +84,7 @@ export function ProviderSearchModal({ need, intakeAge, coverage, needs, near, co
   const pick = (ref) => { onPick(ref, forNeed); onClose(); };
   const crisis = dir ? dir.hotlines.filter((h) => ['resolve-line', '988', 'pathway-line'].indexOf(h.id) >= 0) : [];
   return (
-    <Modal id="asc-providers" title="Find a Provider" icon="search" intro="Behavioral health providers in and around Allegheny County. Confirm openings and eligibility with the provider before you refer." onClose={onClose}>
+    <Modal id="asc-providers" sheet title="Find a Provider" icon="search" intro="Behavioral health providers in and around Allegheny County. Confirm openings and eligibility with the provider before you refer." onClose={onClose}>
       <Loaded query={query} what="the provider directory">{() => (
         <div className="asc-pr-wrap">
           {crisis.length > 0 && <p className="asc-pr-crisis"><Icon name="alert" size={15} /><span><strong>In crisis?</strong> {crisis.map((h) => (h.id === '988' ? 'Call or text 988' : h.name + ' ' + h.phone)).join(' · ')}</span></p>}

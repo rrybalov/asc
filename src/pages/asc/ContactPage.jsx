@@ -1,11 +1,14 @@
 // One ASC contact (a call or an in-person visit), in the same frame as the client profile: top bar, left rail,
 // the two tabs (Intake, Wrap Up), and the case notes and action items panel on the right. No running clock (v5):
 // the start time is shown, and a contact that ends early closes from the top bar.
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
 import { useSession } from '../../state/data.js';
 import { useContact, useContactEditor, useContactHistory } from '../../state/asc.js';
+import { useApi } from '../../state/store.jsx';
+import { useAutoOutcomes } from './Flow.jsx';
+import { ClientSummary } from './Summary.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { Link, navigate } from '../../router.jsx';
 import { Loading, LoadError } from '../../ui/controls.jsx';
@@ -22,22 +25,6 @@ import { EditClosed, CorrectionBar } from './Correction.jsx';
 const stepHref = (id, step) => ({ page: 'contact', id, step });
 export const contactStep = stepHref;
 
-function LiveChip({ k, edit }) {
-  const open = k.status === 'open';
-  const other = k.channel === 'person' ? 'phone' : 'person';
-  const what = k.channel === 'person' ? (open ? 'In person' : 'Visit ended') : (open ? (k.direction === 'out' ? 'Outreach call' : 'On call') : 'Call ended');
-  return (
-    <div className={'asc-live' + (open ? ' is-live' : '')}>
-      <Icon name={channelIcon(k.channel)} size={18} />
-      <div>
-        <strong>{what}{open && <span className="asc-dot" aria-hidden="true" />}</strong>
-        <span>{open ? 'Started ' + clockTime(k.startedAt) : clockTime(k.startedAt) + '–' + clockTime(k.endedAt) + ' · ' + minutesBetween(k.startedAt, k.endedAt) + ' min'}{k.site ? ' · ' + k.site : ''}</span>
-      </div>
-      {open && <button type="button" className="link-btn is-small asc-live-change" onClick={() => edit(channelPatch(k, other), { now: true })} aria-label={'Change to ' + (other === 'person' ? 'in person' : 'phone call')}>Change</button>}
-    </div>
-  );
-}
-
 // Saving is silent. Only a failure shows, and is announced.
 function SaveState({ status, retry }) {
   const bad = status === 'error' || status === 'refused';
@@ -50,7 +37,7 @@ function SaveState({ status, retry }) {
   );
 }
 
-function ContactHead({ k, status, retry }) {
+function ContactHead({ k, status, retry, edit }) {
   const c = k.client;
   const title = c ? c.first + ' ' + c.last : k.identity === 'unverified' ? k.unverifiedName || 'Unverified client' : k.path === 'anon' ? 'Anonymous contact' + (k.anon.name ? ': ' + k.anon.name : '') : 'New contact';
   const idTag = c ? (k.identity === 'new' ? 'NEW IN MCI' : 'MATCHED IN MCI') : k.identity === 'unverified' ? 'NAME ONLY' : 'ANONYMOUS';
@@ -65,8 +52,16 @@ function ContactHead({ k, status, retry }) {
         </div>
       </div>
       <dl className="ids">
+        {/* v5.1: no "On call · Started" chip in the top bar. The contact type sits with the IDs, with Change while open. */}
+        <div className="asc-channel"><dt>Type</dt><dd>{k.channel === 'person' ? 'In person' : k.direction === 'out' ? 'Outreach call' : 'Phone call'}
+          {k.status === 'open' && <button type="button" className="link-btn is-small asc-live-change" onClick={() => edit(channelPatch(k, k.channel === 'person' ? 'phone' : 'person'), { now: true })}>Change<span className="sr-only"> to {k.channel === 'person' ? 'a phone call' : 'in person'}</span></button>}</dd></div>
         <div><dt>Event ID</dt><dd>{k.ref}</dd></div>
-        <div><dt>{k.channel === 'person' ? 'Visit ID' : 'Call Log ID'}</dt><dd className={k.logId ? '' : 'is-missing'}>{k.logId || 'Not added yet'}</dd></div>
+        {/* A call's Call Log ID is copied from the phone system, so it's typed right here in the header. */}
+        {k.channel === 'phone' && (k.status === 'open' || !k.logId) ? (
+          <div className="asc-head-log"><dt><label htmlFor="asc-logid">Call Log ID</label></dt>
+            <dd><input className={'input' + (k.logId ? '' : ' is-empty')} id="asc-logid" value={k.logId} autoComplete="off" placeholder="From the phone system" aria-describedby="asc-logid-hint" onChange={(e) => edit({ logId: e.target.value })} />
+              <span className="sr-only" id="asc-logid-hint">Every call has one, even if it drops. Needed to close.</span></dd></div>
+        ) : <div><dt>{k.channel === 'person' ? 'Visit ID' : 'Call Log ID'}</dt><dd>{k.logId}</dd></div>}
         {c && <div><dt>MCI ID</dt><dd>{c.mci}</dd></div>}
         <SaveState status={status} retry={retry} />
       </dl>
@@ -90,6 +85,16 @@ export function ContactPage({ route }) {
   const { user } = useSession();
   const [panelOpen, setPanelOpen] = usePref('panel.asc', true);
   const k = editor.view;
+  const { source, dispatch } = useApi();
+  useAutoOutcomes(k, editor.edit);
+  // A contact left untouched (started by mistake, or the caller hung up before anything was said) is removed when
+  // you leave it, so half-started events don't pile up as "In progress".
+  const live = useRef(null);
+  live.current = k && contact ? { id: k.id, fresh: !!contact.fresh && editor.status === 'saved' } : null;
+  useEffect(() => () => {
+    const c = live.current;
+    if (c && c.fresh && c.id === route.id) source.discardContact(c.id).then((r) => { if (r && r.discarded) ['contacts:', 'asc-next:', 'history:'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })); }, () => {});
+  }, [route.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link to a step from before v5 (Identify, Interactions) opens Intake, under its own address.
   useEffect(() => { if (route.old) navigate(stepHref(route.id, 'intake'), { replace: true, focus: false, keepScroll: true }); }, [route.old, route.id]);
 
@@ -112,7 +117,7 @@ export function ContactPage({ route }) {
           <Link className="crumb-link crumb" to="#asc"><Icon name="headset" size={15} />Contacts</Link><Icon name="chevronRight" size={14} />
           <span className="crumb" aria-current="page">{k.ref}</span>
         </nav>
-        <ContactHead k={k} status={editor.status} retry={editor.flush} />
+        <ContactHead k={k} status={editor.status} retry={editor.flush} edit={editor.edit} />
         <section className="card">
           <div className="tabs-wrap">
             <nav className="tabs asc-tabs" aria-label="Contact steps">
@@ -143,7 +148,6 @@ export function ContactPage({ route }) {
     <div className="app"><div className="shell">
       <header className="topbar">
         <Link className="brand" to="#home"><BrandMark />ASC</Link>
-        {k && <LiveChip k={k} edit={editor.edit} />}
         <nav className="top-actions" aria-label="Contact actions">
           {k && !open && <StartButtons compact exclude={k.id} />}
           {k && <HistoryButton k={k} openModal={openModal} />}
@@ -158,7 +162,7 @@ export function ContactPage({ route }) {
         <div className={'work' + (k && !panelOpen ? ' is-panel-closed' : '')}>
           <main className="main" id="main" tabIndex={-1}>{body}</main>
           {k && (k.clientId
-            ? <Panel client={{ id: k.clientId }} open={panelOpen} setOpen={setPanelOpen} tag="ASC" />
+            ? <Panel client={{ id: k.clientId }} open={panelOpen} setOpen={setPanelOpen} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': summary, case notes and action items'} top={<ClientSummary k={k} />} />
             : <ContactPanel k={k} edit={editor.edit} open={panelOpen} setOpen={setPanelOpen} />)}
         </div>
       </div>

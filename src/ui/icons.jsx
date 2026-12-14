@@ -71,7 +71,8 @@ const P = {
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   shield: <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />,
-  checkSmall: <path d="M5 12.5l4.5 4.5L19 7.5" />
+  checkSmall: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  circle: <circle cx="12" cy="12" r="6.5" />
 };
 
 export function Icon({ name, size = 16, className = '', label }) {

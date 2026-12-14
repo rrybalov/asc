@@ -8,12 +8,14 @@ import { useClient } from '../../state/data.js';
 import { navigate } from '../../router.jsx';
 import {
   SAFETY, CALLERS, CALLER_DETAIL, AGES, COVERAGE, FOUND, FOUND_DETAIL, PRIVACY, URGENCY, NEED_OPTIONS, SCREENING, SITES,
-  REACH_FIELDS, DEMO_FIELDS, DEMO_OPTIONS, needForScreen, isConcern, usDate, clockTime, ageGroupFor, effective, reachChanged, blankReach, CALLER_RELATION, callerName
+  REACH_FIELDS, DEMO_FIELDS, DEMO_OPTIONS, needForScreen, isConcern, usDate, clockTime, ageGroupFor, effective, reachChanged, blankReach, CALLER_RELATION, callerName,
+  needsFound, needsScreening, screenedRecently, FLAG_LABELS
 } from '../../data/asc.js';
 import { Options, Section, StepHeading, focusLater, removeWithUndo } from './parts.jsx';
 import { ClientSection } from './Identify.jsx';
 import { PrivacyBanner } from './Summary.jsx';
-import { HelpGiven, PresetList, GENERAL } from './Interactions.jsx';
+import { HelpGiven, PresetList, GENERAL, OnSite } from './Interactions.jsx';
+import { ProgressBar, NeedOutcome, CarryOver, useSuggest, jumpTo } from './Flow.jsx';
 import { useApi, usePref } from '../../state/store.jsx';
 
 // Dates of birth on file are MM/DD/YYYY; date fields use YYYY-MM-DD.
@@ -70,15 +72,27 @@ function Reach({ k, edit }) {
   const onFile = kn && (kn.source || kn.asOf) ? 'On file' + (kn.source ? ' from ' + kn.source : '') + (kn.asOf ? ', as of ' + kn.asOf : '') + '.' : kn ? 'What’s on file.' : '';
   const hint = kn ? onFile + ' Update anything that’s changed.' : 'Optional. Kept with this contact' + (k.clientId ? '.' : ', and moves to their record if they’re identified.');
   const wide = { street: true };
+  // What's on file shows as one line; Update opens the fields. Anything already changed stays open.
+  const [editing, setEditing] = useState(false);
+  const folded = !!kn && !changed && !editing;
+  const line = [[val('street'), val('city')].filter(Boolean).join(', '), val('phone'), val('email')].filter(Boolean).join(' · ');
   return (
-    <Section id="h-reach" title="Contact info and demographics" icon="phone" hint={hint}
-      aside={changed && <button type="button" className="btn-text" onClick={() => edit({ reach: blankReach() }, { now: true })}>Use What’s on File</button>}>
+    <Section id="h-reach" title="Contact info and demographics" icon="phone" hint={folded ? undefined : hint}
+      aside={changed && <button type="button" className="btn-text" onClick={() => { edit({ reach: blankReach() }, { now: true }); setEditing(false); }}>Use What’s on File</button>}>
+      {folded ? (
+        <div className="asc-onfile">
+          <Icon name="checkSmall" size={16} />
+          <span><strong>On file:</strong> {line || 'nothing yet'}{kn.asOf ? <small> · as of {kn.asOf}</small> : null}</span>
+          <button type="button" className="btn-text is-small" id="asc-reach-update" onClick={() => { setEditing(true); focusLater('asc-reach-street'); }}>Update</button>
+        </div>
+      ) : (
       <div className="form-grid asc-reach-grid">
         {REACH_FIELDS.map(([key, label]) => (
           <Field key={key} id={'asc-reach-' + key} label={label} value={val(key)} wide={wide[key]} onChange={(v) => edit({ reach: { [key]: v } })}
             autoComplete="off" type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} inputMode={key === 'zip' ? 'numeric' : undefined} maxLength={key === 'zip' ? 5 : key === 'state' ? 2 : undefined} />
         ))}
       </div>
+      )}
       <div className="form-grid asc-lang-grid">
         <div className="field"><label htmlFor="asc-demo-language">Preferred language</label>
           <select className="select" id="asc-demo-language" value={dval('language')} onChange={(e) => edit({ demo: { language: e.target.value } }, { now: true })}>
@@ -142,7 +156,15 @@ function Consent({ k, edit }) {
   return (
     <Section id="h-consent" title="Consent and enrollment" icon="shield">
       <p className="field-label">Consent to share information</p>
-      <p className="asc-hint">They agree that ASC can share the client’s information with the providers and programs we refer them to.</p>
+      {i.consentOnFile ? (
+        <div className="asc-onfile">
+          <Icon name="checkSmall" size={16} />
+          <span><strong>On file</strong> since {usDate(i.consentOnFile)}, given by {i.consentBy === 'Caller' ? 'a caller' : 'the client'}. Nothing to ask.</span>
+          <button type="button" className="btn-text is-small" onClick={() => edit({ intake: { consent: null, consentBy: '' } }, { now: true })}>They Withdrew It</button>
+        </div>
+      ) : (
+      <>
+      <p className="asc-hint">They agree that ASC can share the client’s information with the providers and programs we refer them to.{k.clientId ? ' Kept on their record, so it’s asked once.' : ''}</p>
       <label className="check-row asc-consent">
         <input type="checkbox" id="asc-consent" checked={on} onChange={(e) => edit({ intake: e.target.checked ? { consent: 'Yes', consentBy: by } : { consent: null, consentBy: '' } }, { now: true })} />
         Consent captured
@@ -155,6 +177,8 @@ function Consent({ k, edit }) {
       )}
       {on && i.consentAt && <p className="asc-hint">Captured {usDate(i.consentAt)} at {clockTime(i.consentAt)}.</p>}
       {!on && <p className="asc-hint is-icon"><Icon name="info" size={14} />Without it, give them a provider’s number but don’t share their details.</p>}
+      </>
+      )}
       <div className="asc-optin">
         <p className="field-label">Enrollment in ASC</p>
         {!k.clientId ? <p className="asc-hint">Find or register the client first. Until they opt in, they’re Unconfirmed.</p>
@@ -181,6 +205,7 @@ function Detail({ id, spec, value, onChange }) {
 
 function Needs({ k, edit, openModal, open }) {
   const { toast } = useApi();
+  const suggest = useSuggest(k);
   const [custom, setCustom] = useState('');
   const names = k.needs.map((n) => n.name);
   const setUrg = (n, u) => {
@@ -189,7 +214,8 @@ function Needs({ k, edit, openModal, open }) {
   };
   const add = (name) => { if (!name.trim() || names.indexOf(name.trim()) >= 0) return; edit({ needs: k.needs.concat([newNeed(name.trim())]) }, { now: true }); };
   return (
-    <Section id="h-needs" title="Needs and the help given" icon="layers" hint="Add each need, then what you did for it: a resource, a referral, a reminder. Time and codes for the state go on Wrap Up.">
+    <Section id="h-needs" title="Needs and the help given" icon="layers" hint="Each need is finished on its card: what you did, the time it took, and how it ended.">
+      <CarryOver k={k} edit={edit} />
       {k.needs.length ? (
         <ul className="asc-needs is-cards">
           {k.needs.map((n) => (
@@ -200,6 +226,7 @@ function Needs({ k, edit, openModal, open }) {
                 <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove ' + n.name} onClick={() => { removeWithUndo(toast, edit, k, 'needs', n, n.name); focusLater('h-needs'); }}><Icon name="trash" size={16} /></button>
               </div>
               <HelpGiven k={k} edit={edit} need={n.name} open={open} />
+              <NeedOutcome k={k} n={n} edit={edit} suggest={suggest} />
             </li>
           ))}
         </ul>
@@ -222,6 +249,21 @@ function Needs({ k, edit, openModal, open }) {
 // A concern answer adds the matching need straight away (with Undo), so there's nothing extra to press.
 function Screening({ k, edit }) {
   const { toast } = useApi();
+  const [again, setAgain] = useState(false);
+  const asked = SCREENING.some((q) => k.screening[q.key]);
+  // Screened recently, or an outreach call: one line, with the questions a click away.
+  if (!needsScreening(k) && !again && !asked) {
+    const l = k.client && k.client.asc && k.client.asc.lastScreen;
+    return (
+      <Section id="h-screen" title="Screening" icon="check" className="is-compact">
+        <div className="asc-onfile">
+          <Icon name="checkSmall" size={16} />
+          <span>{screenedRecently(k) ? <><strong>Screened {usDate(l.at)}</strong> on {l.ref}: {l.concerns.length ? l.concerns.map((c) => FLAG_LABELS[c]).join(', ') : 'no concerns'}.</> : <><strong>Not needed</strong> on a follow-up call.</>}</span>
+          <button type="button" className="btn-text is-small" id="asc-screen-again" onClick={() => { setAgain(true); focusLater('q-mh'); }}>{screenedRecently(k) ? 'Screen Again' : 'Screen Now'}</button>
+        </div>
+      </Section>
+    );
+  }
   const answer = (q, v) => {
     const need = needForScreen(q, k.intake.age);
     const add = isConcern(q, v) && !k.needs.some((n) => n.name === need);
@@ -244,31 +286,11 @@ function Screening({ k, edit }) {
   );
 }
 
-// The Call Log ID comes from the phone system (Cisco) for every call, in or out, however it ends. It's typed in here
-// and needed to close. A visit gets its own ID automatically.
-function CallDetails({ k, edit }) {
-  if (k.channel === 'person') return <Where k={k} edit={edit} />;
-  const closedMissing = k.status === 'closed' && !k.logId;
-  return (
-    <Section id="h-call" title="Call" icon="phone" className="is-compact">
-      <div className="form-grid is-2">
-        <Field id="asc-logid" label="Call Log ID" value={k.logId} onChange={(v) => edit({ logId: v })} autoComplete="off" required
-          placeholder="From the phone system" aria-describedby="asc-logid-hint" />
-      </div>
-      <p className="asc-hint" id="asc-logid-hint">{closedMissing ? 'This call closed without one. Add it now.' : 'Every call has one, in or out, even if it drops. Needed to close.'}</p>
-    </Section>
-  );
-}
-
-const JUMPS = [['h-call', 'Call'], ['h-safety', 'Safety'], ['h-who', 'Caller'], ['h-client', 'Client'], ['h-needs', 'Needs'], ['h-reach', 'Contact info'], ['h-consent', 'Consent']];
-function Jumps({ k }) {
-  const jumps = JUMPS.map(([id, label]) => (id === 'h-call' && k.channel === 'person' ? ['h-where', 'Site'] : [id, label]));
-  const go = (e, id) => { e.preventDefault(); const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } };
-  return (
-    <nav className="asc-jumps" aria-label="Intake sections">
-      {jumps.map(([id, label]) => <a key={id} href={'#' + id} className="asc-jump" onClick={(e) => go(e, id)}>{label}</a>)}
-    </nav>
-  );
+// In person, what happens at the desk comes first: where you're meeting, the ID check, the consent signature and
+// any documents. (A call's Call Log ID is in the contact's header.)
+function AtTheDesk({ k, edit }) {
+  if (k.channel !== 'person') return null;
+  return <><Where k={k} edit={edit} /><OnSite k={k} edit={edit} /></>;
 }
 
 export function IntakeStep({ k, edit, openModal, next }) {
@@ -280,7 +302,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
   return (
     <div className="view asc-view">
       <StepHeading>Intake</StepHeading>
-      <Jumps k={k} />
+      <ProgressBar k={k} privacy={<PrivacyBanner k={k} guardianConfirmed={guardianConfirmed} compact />} />
       {k.priorRefs.length > 0 && (
         <div className="notice is-info">
           <Icon name="history" size={18} />
@@ -289,7 +311,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
         </div>
       )}
 
-      <CallDetails k={k} edit={edit} />
+      <AtTheDesk k={k} edit={edit} />
       <Safety k={k} edit={edit} openModal={openModal} />
 
       {k.direction === 'out' && (
@@ -310,14 +332,11 @@ export function IntakeStep({ k, edit, openModal, next }) {
         <p className="field-label" id="h-caller">{k.direction === 'out' ? 'Talking with' : 'Caller'}</p>
         <Options labelId="h-caller" value={i.caller} options={CALLERS} onChange={set('caller', true)} />
         {i.caller && <CallerFields i={i} set={set} />}
-        {/* Once the client is on the contact, the reminder moves beside their summary. */}
-        {!k.clientId && <PrivacyBanner k={k} guardianConfirmed={guardianConfirmed} />}
         <p className="field-label" id="h-age">Age of the person who needs help</p>
         <Options labelId="h-age" value={i.age} options={AGES} onChange={set('age', true)} />
       </Section>
 
       <Section id="h-client" title="Who the client is" icon="user">
-        {k.clientId && <PrivacyBanner k={k} guardianConfirmed={guardianConfirmed} />}
         <ClientSection k={k} edit={edit} openModal={openModal} open={open} />
       </Section>
 
@@ -341,7 +360,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
         {i.coverage && i.coverage !== 'None' && i.coverage !== 'Doesn’t know' && <div className="form-grid is-2"><Field id="asc-cov" label="Plan (optional)" value={i.coverageDetail} onChange={set('coverageDetail')} placeholder="For example: HealthChoices through CCBH" /></div>}
       </Section>
 
-      {k.direction !== 'out' && (
+      {needsFound(k) && (
         <Section id="h-found" title="How they found us" icon="search">
           <Options label="How they found us" value={i.found} options={FOUND} onChange={set('found', true)} />
           {i.found && <Detail id="asc-found-detail" spec={FOUND_DETAIL[i.found]} value={i.foundDetail} onChange={set('foundDetail')} />}

@@ -259,11 +259,19 @@ export function reportingIssues(contact) {
 // logging for that help, outcomes, follow-up and closing. Old links to Identify or Interactions open Intake.
 export const STEPS = [['intake', 'Intake'], ['wrap-up', 'Wrap Up']];
 export const stepsFor = () => STEPS;
+// v5.1: what's already known isn't asked again. Screened in the last 90 days, the screening is optional; a client
+// with earlier contacts isn't asked how they found us; an outreach call needs neither.
+const DAY_MS = 86400000;
+export const screenedRecently = (k) => { const l = k.client && k.client.asc && k.client.asc.lastScreen; return !!l && Date.now() - new Date(l.at).getTime() < 90 * DAY_MS; };
+export const returningClient = (k) => !!(k.client && k.client.asc && k.client.asc.contacts > 1);
+export const needsFound = (k) => k.direction !== 'out' && !returningClient(k);
+export const needsScreening = (k) => k.direction !== 'out' && !screenedRecently(k);
 export function stepState(contact) {
   const i = contact.intake;
   const screened = SCREENING.filter((q) => contact.screening[q.key]).length;
   return {
-    intake: !!i.safety && contact.needs.length > 0 && screened === SCREENING.length && !!i.coverage && (!!i.found || contact.direction === 'out') && (contact.channel !== 'phone' || !!contact.logId),
+    intake: !!i.safety && contact.needs.length > 0 && (screened === SCREENING.length || !needsScreening(contact)) && !!i.coverage && (!!i.found || !needsFound(contact)) && (contact.channel !== 'phone' || !!contact.logId)
+      && contact.needs.every((n) => n.outcome) && !contact.interactions.some((x) => missingFor(x).length),
     'wrap-up': contact.status === 'closed'
   };
 }
@@ -287,7 +295,7 @@ export function screeningLine(screening) {
 // ------------------------------------------------------------------ client flags
 // What a person has said about themselves across their ASC contacts. Each screening area uses their most recent
 // answer: a concern there is a current flag; a concern only in earlier answers shows as earlier. Skip doesn't count.
-const FLAG_LABELS = { mh: 'Mental health', ph: 'Physical health', house: 'Housing insecurity', food: 'Food access', su: 'Substance use' };
+export const FLAG_LABELS = { mh: 'Mental health', ph: 'Physical health', house: 'Housing insecurity', food: 'Food access', su: 'Substance use' };
 export function clientFlags(records) {
   const list = records.slice().sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
   const current = [], earlier = [];
