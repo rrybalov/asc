@@ -2,7 +2,53 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.2: one header, close-outs in Contacts, close anyway
+## v5.3: lighter and quicker (preview at `/v5.3/`)
+
+Same content and flow as v5.2, with less on the screen around it. v5.3 keeps its sample data apart from v5.2 (`asc53.db`, `asc53.prefs`).
+
+**Lighter, with more air.** The text was already small (13–14px); what made it feel zoomed in was the chrome around it.
+- **Font:** Noto Sans, the design system's font, instead of Roboto.
+- **Controls:** buttons, inputs, selects and sidebar links are 32px tall instead of 40px. Touch screens keep 40px.
+- **Weight:** medium and semibold instead of bold everywhere.
+- **Headings:** page titles are 22px, card titles 15px.
+- **Buttons:** secondary buttons are quiet: a light border, not a blue one. There is one filled button per area.
+- **Selected states:** a selected tab, toggle or answer is a raised white segment, or a light tint with a dark border, instead of a solid navy block.
+- **Status pills:** a pale tint with dark text and a dot.
+- **Sidebar and frame:** the sidebar sits on the page instead of a tinted block. The contact and client pages lose their tinted frame too.
+- **Spacing:** more space between sections, a little less inside cards and table rows. Need cards are rows split by lines, not boxes inside a box.
+- Click targets stay at least 24px (WCAG 2.2), and muted text keeps 4.5:1 contrast.
+
+**Need cards fold when they're done.** A need with an outcome, and time on every piece of help, folds to one line once you move on: its name, urgency, outcome, what was done and the minutes. **Edit** opens it. It stays open while you work in it. Wrap Up's **Change** opens the need it names. A card folds only after your click lands, so the page never shifts under the pointer.
+
+**Row actions on hover and focus.**
+- **Contacts:** Open (or Continue) and Call.
+- **Starred clients**, on Home and on Starred Clients: Call and In Person.
+- They appear when you hover a row or tab into it, and always show on touch screens.
+
+**Keyboard shortcuts.** All use Alt (Option on a Mac), so typing never sets one off.
+
+| Shortcut | What it does |
+| --- | --- |
+| Alt+N | New Phone Call |
+| Alt+P | New In-Person |
+| Alt+K | Search for a client |
+| Alt+U | Next Up |
+| Alt+C | Contacts |
+| Alt+1 / Alt+2 | Intake / Wrap Up on a contact |
+| Alt+L | The Call Log ID |
+| Alt+/ | The list of shortcuts |
+
+The search box shows its shortcut. The buttons name theirs on hover and to screen readers (`aria-keyshortcuts`).
+
+**Smaller touches.**
+- **Loading:** grey placeholder lines instead of "Loading…".
+- **Saving:** a quiet "Saving… / Saved ✓" under the contact's name.
+- **Reset sample data:** resets at once, with Undo, instead of asking first. Deletes already had Undo.
+- **Motion:** short (140ms) transitions on hover and selection, and none for anyone who has asked their device for reduced motion.
+
+**Tests:** 566 checks on the sample data and 560 against the mock API. A timing flake in the reminder test (an action made in the same millisecond a contact started) is fixed.
+
+## v5.2: one header, close-outs in Contacts, close anyway (the live version)
 
 **One header row on every main page.** The title is on the left. Search for Client, New In-Person and New Phone Call sit together on the right, in line with it. On a narrow window they drop under the title. The Provider Directory's Add Provider moved into its list's header.
 
