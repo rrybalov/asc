@@ -26,8 +26,8 @@ export const SUPERVISOR = 'ASC Supervisor';
 
 // v5 statuses. A client's comes from their activity (Discharged and a manual Inactive aside); an event's from
 // how it ended and whether anything from it is still open.
-export const ASC_STATUS = { unconfirmed: 'Unconfirmed', active: 'Enrolled (Active)', inactive: 'Enrolled (Inactive)', discharged: 'Discharged' };
-export const ASC_STATUS_TONE = { unconfirmed: 'is-pending', active: 'is-active', inactive: 'is-inactive', discharged: 'is-ended' };
+export const ASC_STATUS = { unconfirmed: 'Unconfirmed', active: 'Enrolled (Active)', inactive: 'Enrolled (Inactive)', closeout: 'Pending Close-Out', discharged: 'Discharged' };
+export const ASC_STATUS_TONE = { unconfirmed: 'is-pending', active: 'is-active', inactive: 'is-inactive', closeout: 'is-ending', discharged: 'is-ended' };
 export const EVENT_STATUS = { progress: 'In progress', tasks: 'Open tasks', complete: 'Complete', abandoned: 'Abandoned' };
 export const EVENT_STATUS_TONE = { progress: 'is-active', tasks: 'is-pending', complete: 'is-done', abandoned: 'is-ended' };
 // How a contact that ended early ended.

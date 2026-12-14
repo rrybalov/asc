@@ -7,7 +7,7 @@ import { useApi, usePref } from '../../state/store.jsx';
 import { useCloseouts, useAscReferrals } from '../../state/asc.js';
 import { SUPERVISOR } from '../../data/asc.js';
 import { useMutations, useSession } from '../../state/data.js';
-import { Link, navigate, colabHome, ASC_VIEWS, IPV_VIEWS, OTHER_COLABS, REFERRALS } from '../../router.jsx';
+import { Link, navigate, colabHome, ASC_VIEWS, OLD_VIEWS, IPV_VIEWS, OTHER_COLABS, REFERRALS, STATE_REPORTING } from '../../router.jsx';
 import { StartButtons } from '../asc/Start.jsx';
 
 // Narrowing a list to one CoLab. Pages offer this as their own filter; the sidebar menu only navigates.
@@ -92,23 +92,25 @@ function AscSideNav({ route }) {
   const waiting = closeouts.filter((r) => r.status === 'pending' && (sup || r.by === me)).length;
   const [saved] = usePref('asc.view', 'in-progress');
   const onContacts = route.page === 'asc' && !route.sub;
-  const view = route.view || saved;
+  const view = route.view || OLD_VIEWS[saved] || saved;
   const { referrals } = useAscReferrals(REFERRALS);
   const fresh = referrals.filter((r) => r.status === 'new' && (!r.assignee || r.assignee === me)).length;
-  const items = (REFERRALS ? [['referrals', 'inbox', 'Referrals', fresh, 'new']] : []).concat([['closeouts', 'door', 'Close-Outs', waiting, 'waiting']])
-    .concat(sup ? [['team', 'users', 'Team'], ['reporting', 'chart', 'State Reporting'], ['directory', 'landmark', 'Provider Directory']] : []);
+  // v5.2: close-outs are a Contacts view (Pending Close-Out); its count shows on Contacts and on that view.
+  const items = (REFERRALS ? [['referrals', 'inbox', 'Referrals', fresh, 'new']] : [])
+    .concat(sup ? [['team', 'users', 'Team']].concat(STATE_REPORTING ? [['reporting', 'chart', 'State Reporting']] : [], [['directory', 'landmark', 'Provider Directory']]) : []);
+  const count = (n, what) => n > 0 && <span className="side-count" aria-label={n + ' ' + what}>{n}</span>;
   const page = (id) => (route.page === id ? 'page' : undefined);
   return (
     <>
       <Link className="side-link" to="#home" aria-current={page('home')}><Icon name="home" size={18} />Home</Link>
       <Link className="side-link" to="#asc/next" aria-current={route.page === 'asc' && route.sub === 'next' ? 'page' : undefined}><Icon name="list" size={18} />Next Up</Link>
-      <Link className={'side-link' + (onContacts ? ' is-open' : '')} to="#asc" aria-current={onContacts && !route.view ? 'page' : undefined}><Icon name="headset" size={18} />Contacts</Link>
-      {onContacts && <SubLinks label="Contact views" items={Object.keys(ASC_VIEWS).map((v) => ['#asc/' + v, ASC_VIEWS[v], view === v])} />}
+      <Link className={'side-link' + (onContacts ? ' is-open' : '')} to="#asc" aria-current={onContacts && !route.view ? 'page' : undefined}><Icon name="headset" size={18} />Contacts{!onContacts && count(waiting, 'close-outs pending')}</Link>
+      {onContacts && <SubLinks label="Contact views" items={Object.keys(ASC_VIEWS).map((v) => ['#asc/' + v, ASC_VIEWS[v], view === v, v === 'closeouts' ? count(waiting, 'pending') : null])} />}
       {LINKS.slice(1).map(([id, ic, label]) => <Link key={id} className="side-link" to={'#' + id} aria-current={page(id)}><Icon name={ic} size={18} />{label}</Link>)}
-      <div className="side-divider" role="separator" />
+      {items.length > 0 && <div className="side-divider" role="separator" />}
       {items.map(([id, ic, label, n, what]) => (
         <Link key={id} className="side-link" to={'#asc/' + id} aria-current={route.page === 'asc' && route.sub === id ? 'page' : undefined}>
-          <Icon name={ic} size={18} />{label}{n > 0 && <span className="side-count" aria-label={n + ' ' + what}>{n}</span>}
+          <Icon name={ic} size={18} />{label}{count(n, what)}
         </Link>
       ))}
     </>
@@ -141,9 +143,24 @@ export function HubShell({ route, children }) {
         {canReset && <ResetData />}
       </nav>
       <main className="hub-main" id="main" tabIndex={-1}>
-        <div className="hub-actions"><StartButtons /></div>
         {children}
       </main>
+    </div>
+  );
+}
+
+// v5.2: every main page's header: the title on the left; search and the start-a-contact buttons on the right, in
+// one row. `after` sits beside the title (a status chip); `children` are this page's own tools, before search.
+export function PageHead({ icon, iconSize = 28, title, titleId, welcome, after, children, search = true }) {
+  return (
+    <div className="page-head">
+      <h1 className={'page-title' + (welcome ? ' is-welcome' : '')} id={titleId}>{icon && <Icon name={icon} size={iconSize} />}{title}</h1>
+      {after}
+      <div className="page-tools">
+        {children}
+        {search && <SearchLaunch />}
+        <StartButtons />
+      </div>
     </div>
   );
 }

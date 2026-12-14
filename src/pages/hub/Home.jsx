@@ -8,7 +8,7 @@ import { AscStatus, FlagChips, StatusPill } from '../asc/parts.jsx';
 import { usDate } from '../../data/asc.js';
 import { ActionRow, NoteRow, StarButton, CopyButton, clientRoute } from '../../ui/records.jsx';
 import { byDueAsc, displayName, fullName, isOverdue, sortKey } from '../../lib.js';
-import { SearchLaunch, ALL, colabScope } from './HubShell.jsx';
+import { PageHead, ALL, colabScope } from './HubShell.jsx';
 
 const PER_PAGE = 10;
 
@@ -121,7 +121,7 @@ export function Home() {
   const { user } = useSession();
   return (
     <>
-      <div className="page-head"><h1 className="page-title is-welcome">Welcome, {user.first} <span aria-hidden="true">👋</span></h1><SearchLaunch /></div>
+      <PageHead welcome title={<>Welcome, {user.first} <span aria-hidden="true">👋</span></>} />
       <StarredTable scope={ALL} />
       <div className="home-grid">
         <RecentActions scope={ALL} />
@@ -139,7 +139,7 @@ export function ColabHome({ id }) {
   const scope = colabScope(c.id, c.tag);
   return (
     <>
-      <div className="page-head"><h1 className="page-title"><Icon name="layers" size={26} />{c.name}</h1><SearchLaunch /></div>
+      <PageHead icon="layers" iconSize={26} title={c.name} />
       <StarredTable scope={scope} />
       <div className="home-grid">
         <RecentActions scope={scope} />

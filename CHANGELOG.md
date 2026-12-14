@@ -2,7 +2,33 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.1: one smooth pass (the live version; v5.0 stays at `/v5.0/`)
+## v5.2: one header, close-outs in Contacts, close anyway
+
+**One header row on every main page.** The title is on the left. Search for Client, New In-Person and New Phone Call sit together on the right, in line with it. On a narrow window they drop under the title. The Provider Directory's Add Provider moved into its list's header.
+
+**Contacts has four views: In Progress, My Clients, Pending Close-Out and All Contacts.**
+- Mine is now **My Clients**.
+- **Close-Outs is no longer its own page.** It's the Pending Close-Out view, with its count on the view and on Contacts in the sidebar. Old links (`#asc/closeouts`, `#asc/mine`, `#asc/closed`) still work.
+- Closed isn't a view any more. A new **Status** filter finds closed contacts, and **Closed incomplete** ones.
+- **Pending Close-Out is a client status.** From the moment a coordinator asks for a close-out until a supervisor decides or it's withdrawn, the client shows as Pending Close-Out everywhere their status shows.
+
+**Close Contact is never blocked.** Wrap Up still lists what's missing: the Call Log ID, needs, outcomes. A line above Close Contact says it can close anyway. A contact closed that way:
+- has needs with no outcome kept open
+- shows **Closed incomplete** and what's missing, on its closed screen and in Contacts
+- loses each item from that list as it's fixed, for example a Call Log ID added after closing
+
+The Call Dropped and Urgent Routing dialogs still ask for the Call Log ID.
+
+**Intake:** adding a need is a shaded area of its own, set apart from the need cards above it.
+
+**Supervisors:**
+- **State Reporting is hidden.** The page and its data are kept; `STATE_REPORTING` in `src/router.jsx` brings it back.
+- Close-out requests are in **Contacts → Pending Close-Out**, with Discharge and Decline.
+- They're also tasks in **Next Up**, under "Close-outs to review", after what's due today. Review and Decline open the decision.
+
+**Tests:** 546 checks on the sample data and 541 against the mock API, all passing. State Reporting's screen checks run again with `STATE_REPORTING=1` once it's back.
+
+## v5.1: one smooth pass (branch `archive/v5.1`)
 
 From a review of every scenario in v5.0: too much to remember, and too much jumping between sections and tabs. v5.1 keeps its sample data apart from v5.0 (`asc51.db`, `asc51.prefs`).
 

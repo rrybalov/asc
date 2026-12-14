@@ -24,11 +24,14 @@ export function goFix(k, step, anchor) {
 
 const STATE_SPEC = { grid: 'minmax(120px,1.2fr) minmax(90px,1fr) 100px 90px 70px minmax(120px,1fr)', min: 640 };
 
-// Everything that needs a look before closing, in one list. Errors stop state reporting; warnings don't.
-// `block` stops closing; `error` stops state reporting; `warn` is a reminder.
+// Everything that needs a look before closing, in one list. v5.2: nothing stops closing. `gap` is something the
+// contact will be marked "Closed incomplete" without; `error` stops state reporting; `warn` is a reminder.
 export function wrapIssues(k) {
   const out = [];
-  if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'wrap-up', anchor: 'asc-logid', kind: 'block', title: 'No Call Log ID.', text: 'Type it in at the top: every call needs the ID from the phone system before it closes.' });
+  const unset = k.needs.filter((n) => !n.outcome);
+  if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'wrap-up', anchor: 'asc-logid', kind: 'gap', title: 'No Call Log ID.', text: 'Type it in at the top. You can also add it after closing.' });
+  if (!k.needs.length) out.push({ id: 'needs', step: 'intake', anchor: 'h-needs', kind: 'gap', title: 'No needs.', text: 'Add what they called about on Intake.' });
+  if (unset.length) out.push({ id: 'outcomes', step: 'intake', anchor: 'out-' + unset[0].id, kind: 'gap', title: 'No outcome for ' + unset.map((n) => n.name).join(', ') + '.', text: 'If you close now, ' + (unset.length === 1 ? 'it’s' : 'they’re') + ' kept open.' });
   if (k.clientId) reportingIssues(k).forEach((i) => out.push({ ...i, kind: 'error' }));
   if (k.clientId && !k.followUp.ok) out.push({ id: 'follow', step: 'wrap-up', anchor: 'h-follow', kind: 'warn', title: 'Follow-up not asked.', text: 'Nothing is scheduled until they say it’s OK.' });
   if (k.intake.consent !== 'Yes') {
@@ -97,7 +100,8 @@ function Closed({ k }) {
       <ul className="asc-summary">
         {k.abandoned && k.abandoned.note && <li><Icon name="notes" size={14} />{k.abandoned.note}</li>}
         {k.abandoned && k.abandoned.callback && <li><Icon name="bell" size={14} />Callback reminder in action items for today.</li>}
-        {k.channel === 'phone' && !k.logId && <li className="is-warn"><Icon name="alert" size={14} />No Call Log ID. Add it on Intake.</li>}
+        {k.incomplete.length > 0 && <li className="is-warn"><Icon name="alert" size={14} /><span><strong>Closed incomplete.</strong> Missing: {k.incomplete.join('; ')}.{k.channel === 'phone' && !k.logId ? ' Add the Call Log ID at the top.' : ''}</span></li>}
+        {k.channel === 'phone' && !k.logId && !k.incomplete.length && <li className="is-warn"><Icon name="alert" size={14} />No Call Log ID. Add it at the top.</li>}
         {k.summarized && <li><Icon name="notes" size={14} />Summary saved as a case note{k.clientId ? ' on ' + k.client.first + '’s record' : ''}.</li>}
         <li className={issues.length ? 'is-warn' : ''}><Icon name={issues.length ? 'alert' : 'checkSmall'} size={14} />{report}</li>
       </ul>
@@ -127,17 +131,14 @@ export function WrapUpStep({ k, edit, flush }) {
   const { staffName } = useSession();
   if (k.status === 'closed' && !k.correction) return <Closed k={k} />;
 
-  const unset = k.needs.filter((n) => !n.outcome);
-  const blocked = k.channel === 'phone' && !k.logId;
+  const issues = wrapIssues(k);
+  const gaps = issues.filter((i) => i.kind === 'gap');
+  // v5.2: closing is never blocked. What's missing is listed above and the contact is marked Closed incomplete.
   const close = () => {
     setTried(true);
-    if (blocked) { jumpTo('asc-logid'); return; }
-    if (!k.needs.length || unset.length) { jumpTo('h-wneeds'); return; }
     setBusy(true);
-    flush().then(() => closeContact(k, {})).then(() => { toast('Contact ' + k.ref + ' closed'); setBusy(false); }, () => setBusy(false));
+    flush().then(() => closeContact(k, {})).then(() => { toast('Contact ' + k.ref + (gaps.length ? ' closed incomplete' : ' closed')); setBusy(false); }, () => setBusy(false));
   };
-  const plan = k.clientId && k.followUp.ok === 'Yes' ? followUpPlan(k, '') : null;
-  const issues = wrapIssues(k);
   const fix = (i) => goFix(k, i.step, i.anchor);
 
   return (
@@ -187,9 +188,8 @@ export function WrapUpStep({ k, edit, flush }) {
 
       {!k.correction && (
         <div className="asc-foot">
-          {tried && blocked ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />Add the Call Log ID at the top before closing.</p>
-            : tried && (unset.length || !k.needs.length) ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />{k.needs.length ? 'Choose an outcome for ' + plural(unset.length, 'need', 'needs') + ' before closing: Change takes you there.' : 'Add a need before closing.'}</p> : <span />}
-          <button type="button" className="btn-primary" onClick={close} disabled={busy}>Close Contact</button>
+          {gaps.length ? <p className="asc-gaps is-error" id="asc-gaps"><Icon name="alert" size={16} /><span>{plural(gaps.length, 'thing is', 'things are')} missing (see above). You can still close: the contact is marked <strong>Closed incomplete</strong> until they’re added.</span></p> : <span />}
+          <button type="button" className="btn-primary" onClick={close} disabled={busy} aria-describedby={gaps.length ? 'asc-gaps' : undefined}>Close Contact</button>
         </div>
       )}
     </div>

@@ -15,10 +15,14 @@ const OLD_STEPS = ['identify', 'interactions'];
 // The ASC home's own pages, after Contacts (#asc). Team and State Reporting are for supervisors.
 // Referrals from other programs are kept but hidden for the MVP (REFERRALS); Provider Directory is for supervisors.
 export const REFERRALS = false;
-export const ASC_PAGES = { next: 'Next Up', closeouts: 'Close-Outs', team: 'Team', reporting: 'State Reporting', directory: 'Provider Directory', ...(REFERRALS ? { referrals: 'Referrals' } : {}) };
+// v5.2: State Reporting is hidden for now (its page and data are kept); set this to true to bring it back.
+export const STATE_REPORTING = false;
+export const ASC_PAGES = { next: 'Next Up', team: 'Team', ...(STATE_REPORTING ? { reporting: 'State Reporting' } : {}), directory: 'Provider Directory', ...(REFERRALS ? { referrals: 'Referrals' } : {}) };
 export const REFERRAL_VIEWS = { new: 'New', contacted: 'Contacted', enrolled: 'Enrolled', closed: 'Declined or Unreachable', all: 'All' };
 // ASC Contacts views, and IPV's referral views. Each is its own address, so the sidebar and the page's status bar agree.
-export const ASC_VIEWS = { 'in-progress': 'In Progress', mine: 'Mine', closed: 'Closed', all: 'All Contacts' };
+// v5.2: Close-Outs is a Contacts view (Pending Close-Out), not its own page. Old addresses still work.
+export const ASC_VIEWS = { 'in-progress': 'In Progress', 'my-clients': 'My Clients', closeouts: 'Pending Close-Out', all: 'All Contacts' };
+export const OLD_VIEWS = { mine: 'my-clients', closed: 'all' };
 export const IPV_VIEWS = { all: 'All Referrals', intake: 'Intake', review: 'For Review', reviewed: 'Reviewed' };
 
 export function parse(hash) {
@@ -31,6 +35,8 @@ export function parse(hash) {
   if (!OTHER_COLABS && (parts[0] === 'ipv' || parts[0] === 'colab')) return parts[0] === 'colab' && parts[1] === 'ASC' ? { page: 'asc' } : { page: 'home' };
   if (parts[0] === 'asc' && ASC_PAGES[parts[1]]) return { page: 'asc', sub: parts[1] };
   if (parts[0] === 'asc' && ASC_VIEWS[parts[1]]) return { page: 'asc', view: parts[1] };
+  if (parts[0] === 'asc' && OLD_VIEWS[parts[1]]) return { page: 'asc', view: OLD_VIEWS[parts[1]] };
+  if (parts[0] === 'asc' && parts[1] === 'reporting') return { page: 'asc', sub: 'next' };
   if (parts[0] === 'ipv' && parts[1] === 'referral' && parts[2]) return { page: 'referral', id: parts[2] };
   if (parts[0] === 'ipv') return { page: 'ipv', view: IPV_VIEWS[parts[1]] ? parts[1] : 'intake' };
   if (parts[0] === 'colab' && parts[1] === 'IPV') return { page: 'ipv', view: 'intake' };

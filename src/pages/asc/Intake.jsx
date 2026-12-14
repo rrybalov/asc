@@ -235,13 +235,17 @@ function Needs({ k, edit, openModal, open }) {
         <div className="asc-need-card is-general"><div className="asc-need-top"><strong>{GENERAL}</strong><span className="asc-hint">Help not tied to a need</span></div><HelpGiven k={k} edit={edit} need={GENERAL} open={open} /></div>
       )}
       <PresetList />
-      <div className="asc-add-row" role="group" aria-label="Add a need">
-        {NEED_OPTIONS.filter((x) => names.indexOf(x) < 0).map((x) => <button key={x} type="button" className="opt is-add" onClick={() => add(x)}><Icon name="plus" size={14} />{x}</button>)}
+      {/* v5.2: adding a need is its own shaded area, set apart from the need cards above it. */}
+      <div className="asc-add-needs">
+        <p className="asc-add-needs-label" id="asc-add-needs-h"><Icon name="plus" size={16} />{k.needs.length ? 'Add another need' : 'Add a need'}</p>
+        <div className="asc-add-row" role="group" aria-labelledby="asc-add-needs-h">
+          {NEED_OPTIONS.filter((x) => names.indexOf(x) < 0).map((x) => <button key={x} type="button" className="opt is-add" onClick={() => add(x)}><Icon name="plus" size={14} />{x}</button>)}
+        </div>
+        <form className="asc-inline-row" onSubmit={(e) => { e.preventDefault(); add(custom); setCustom(''); }}>
+          <Field id="asc-custom-need" label="Another need" value={custom} onChange={setCustom} placeholder="For example: help with a utility shutoff notice" />
+          <button type="submit" className="btn-outline">Add Need</button>
+        </form>
       </div>
-      <form className="asc-inline-row" onSubmit={(e) => { e.preventDefault(); add(custom); setCustom(''); }}>
-        <Field id="asc-custom-need" label="Another need" value={custom} onChange={setCustom} placeholder="For example: help with a utility shutoff notice" />
-        <button type="submit" className="btn-outline">Add Need</button>
-      </form>
     </Section>
   );
 }

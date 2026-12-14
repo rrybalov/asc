@@ -193,6 +193,7 @@ export function useSupervisorMutations() {
   const { source, dispatch, toast } = useApi();
   const refresh = useCallback(() => ['asc-team', 'asc-closeouts', 'asc-report:', 'contacts:', 'history:'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })), [dispatch]);
   const fail = useCallback((e) => { toast((e && e.message ? e.message + ' ' : '') + 'Nothing was changed.', { error: true }); throw e; }, [toast]);
+  const statusChanged = useCallback((clientId) => ['client:' + clientId, 'starred', 'asc-people:'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })), [dispatch]);
   const discharged = useCallback((r) => {
     dispatch({ type: 'records', records: { clients: r.client ? [r.client] : undefined, notes: r.notes, removeActions: r.removeActions } });
     refresh();
@@ -201,8 +202,9 @@ export function useSupervisorMutations() {
   }, [dispatch, refresh]);
   return {
     reassign: useCallback((body) => source.reassign(body).then((r) => { dispatch({ type: 'records', records: { contacts: r.contacts, actions: r.actions } }); refresh(); toast(r.moved === 1 ? '1 item reassigned' : r.moved + ' items reassigned'); return r; }, fail), [source, dispatch, refresh, toast, fail]),
-    requestCloseout: useCallback((clientId, body) => source.requestCloseout(clientId, body).then((r) => { refresh(); toast('Close-out sent to a supervisor'); return r; }, fail), [source, refresh, toast, fail]),
-    withdrawCloseout: useCallback((id) => source.withdrawCloseout(id).then((r) => { refresh(); toast('Close-out request withdrawn'); return r; }, fail), [source, refresh, toast, fail]),
+    // v5.2: a waiting close-out is the client's status (Pending Close-Out), so their record and lists reload.
+    requestCloseout: useCallback((clientId, body) => source.requestCloseout(clientId, body).then((r) => { refresh(); statusChanged(clientId); toast('Close-out sent to a supervisor'); return r; }, fail), [source, refresh, statusChanged, toast, fail]),
+    withdrawCloseout: useCallback((id) => source.withdrawCloseout(id).then((r) => { refresh(); statusChanged(r.clientId); toast('Close-out request withdrawn'); return r; }, fail), [source, refresh, statusChanged, toast, fail]),
     decideCloseout: useCallback((id, body) => source.decideCloseout(id, body).then((r) => { discharged(r); toast(body.decision === 'discharge' ? 'Discharged from ASC' : 'Close-out declined'); return r; }, fail), [source, discharged, toast, fail]),
     dischargeClient: useCallback((clientId, body) => source.dischargeClient(clientId, body).then((r) => { discharged(r); toast('Discharged from ASC'); return r; }, fail), [source, discharged, toast, fail]),
     submitStateReport: useCallback((period) => source.submitStateReport(period).then((r) => { refresh(); toast('Report marked submitted'); return r; }, fail), [source, refresh, toast, fail])

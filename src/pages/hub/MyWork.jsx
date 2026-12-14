@@ -6,6 +6,7 @@ import { useMyActions, useMyNotes, useClientsById, useSession } from '../../stat
 import { FilterCards, Segmented, usePaged, Pager, Loaded } from '../../ui/controls.jsx';
 import { ActionRow, NoteRow } from '../../ui/records.jsx';
 import { byDueAsc, byDueDesc, isOverdue } from '../../lib.js';
+import { PageHead } from './HubShell.jsx';
 
 // Filter cards like Starred Clients: everything, personal, then one per CoLab (by its tag).
 function useScopes(list, allLabel) {
@@ -30,7 +31,7 @@ export function MyActions() {
   const p = usePaged('myActions', list);
   return (
     <>
-      <div className="page-head"><h1 className="page-title"><Icon name="inbox" size={26} />Action Items</h1></div>
+      <PageHead icon="inbox" iconSize={26} title="Action Items" />
       <section className="panel-card">
         <Loaded query={query} what="your action items" block>{() => (
           <>
@@ -60,7 +61,7 @@ export function MyNotes() {
   const sortText = sort === 'asc' ? 'Oldest first' : 'Newest first';
   return (
     <>
-      <div className="page-head"><h1 className="page-title"><Icon name="notes" size={26} />Case Notes</h1></div>
+      <PageHead icon="notes" iconSize={26} title="Case Notes" />
       <section className="panel-card">
         <Loaded query={query} what="your case notes" block>{() => (
           <>
