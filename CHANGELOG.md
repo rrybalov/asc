@@ -2,7 +2,7 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.1: one smooth pass (branch `v5.1`, preview at `/v5.1/`)
+## v5.1: one smooth pass (the live version; v5.0 stays at `/v5.0/`)
 
 From a review of every scenario in v5.0: too much to remember, and too much jumping between sections and tabs. v5.1 keeps its sample data apart from v5.0 (`asc51.db`, `asc51.prefs`).
 
@@ -17,9 +17,9 @@ From a review of every scenario in v5.0: too much to remember, and too much jump
 Wrap Up no longer asks for anything per need.
 
 **Wrap Up is a review.** It has:
+- permission to follow up, first, above the review
 - each need with its outcome and help
 - Change, which goes back to that need
-- follow-up
 - the checks
 - what's sent to the state
 - a preview of the summary note
@@ -53,7 +53,11 @@ The closed screen adds **Back to Next Up**.
 
 **Callbacks join the call that dropped.** Calling back from a dropped call's reminder ties the new contact to the dropped one.
 
-**Tests:** 536 checks on the sample data and 529 against the mock API, all passing.
+**Less on the screen.**
+- The "On call / Started" timer in the contact's top bar is gone. Its type (Phone call, Outreach call, In person) and **Change** moved into the contact's header.
+- Home's starred clients are a compact table, 4 to a page with Previous and Next in its header, so Starred Clients, Recent Action Items and Recent Case Notes all show without scrolling on a laptop screen.
+
+**Tests:** 537 checks on the sample data and 532 against the mock API, all passing.
 
 ## v5.0: ASC on its own
 

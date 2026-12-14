@@ -1641,3 +1641,20 @@ a.btn-primary, a.btn-outline { text-decoration: none; }
   .asc-progress ol li { flex: 0 0 auto; }
   .asc-prog-next { flex: 0 0 auto; }
 }
+/* Home: compact starred clients (v5.1) */
+.panel-card.is-compact-star .card-head { margin-bottom: 4px; }
+.panel-card.is-compact-star .tr.is-row .td { padding-top: 6px; padding-bottom: 6px; }
+.star-head-right { display: flex; align-items: center; gap: 14px; }
+.panel-card.is-compact-star .star-pager { margin: 0; gap: 2px; }
+.star-event { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.star-event .status { margin-top: 0; }
+.panel-card.is-compact-star .tr.is-row { min-height: 0; align-items: center; }
+.panel-card.is-compact-star .tr.is-row .td { padding-top: 4px; padding-bottom: 4px; }
+.panel-card.is-compact-star .asc-flag-chips { flex-wrap: nowrap; }
+.panel-card.is-compact-star .asc-flag-chips li { white-space: nowrap; }
+.panel-card.is-compact-star .star-event { flex-wrap: nowrap; }
+.panel-card.is-compact-star .tr.is-head .th { padding-bottom: 6px; }
+.panel-card.is-compact-star .tr.is-row { padding: 4px 0; }
+.panel-card.is-compact-star .tr.is-row .td { padding-top: 0; padding-bottom: 0; }
+.panel-card.is-compact-star .star-btn, .panel-card.is-compact-star .td.is-tight button { margin: 0; }
+.asc-channel dd { display: flex; align-items: center; gap: 8px; }

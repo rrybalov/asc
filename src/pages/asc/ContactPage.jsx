@@ -25,22 +25,6 @@ import { EditClosed, CorrectionBar } from './Correction.jsx';
 const stepHref = (id, step) => ({ page: 'contact', id, step });
 export const contactStep = stepHref;
 
-function LiveChip({ k, edit }) {
-  const open = k.status === 'open';
-  const other = k.channel === 'person' ? 'phone' : 'person';
-  const what = k.channel === 'person' ? (open ? 'In person' : 'Visit ended') : (open ? (k.direction === 'out' ? 'Outreach call' : 'On call') : 'Call ended');
-  return (
-    <div className={'asc-live' + (open ? ' is-live' : '')}>
-      <Icon name={channelIcon(k.channel)} size={18} />
-      <div>
-        <strong>{what}{open && <span className="asc-dot" aria-hidden="true" />}</strong>
-        <span>{open ? 'Started ' + clockTime(k.startedAt) : clockTime(k.startedAt) + '–' + clockTime(k.endedAt) + ' · ' + minutesBetween(k.startedAt, k.endedAt) + ' min'}{k.site ? ' · ' + k.site : ''}</span>
-      </div>
-      {open && <button type="button" className="link-btn is-small asc-live-change" onClick={() => edit(channelPatch(k, other), { now: true })} aria-label={'Change to ' + (other === 'person' ? 'in person' : 'phone call')}>Change</button>}
-    </div>
-  );
-}
-
 // Saving is silent. Only a failure shows, and is announced.
 function SaveState({ status, retry }) {
   const bad = status === 'error' || status === 'refused';
@@ -68,6 +52,9 @@ function ContactHead({ k, status, retry, edit }) {
         </div>
       </div>
       <dl className="ids">
+        {/* v5.1: no "On call · Started" chip in the top bar. The contact type sits with the IDs, with Change while open. */}
+        <div className="asc-channel"><dt>Type</dt><dd>{k.channel === 'person' ? 'In person' : k.direction === 'out' ? 'Outreach call' : 'Phone call'}
+          {k.status === 'open' && <button type="button" className="link-btn is-small asc-live-change" onClick={() => edit(channelPatch(k, k.channel === 'person' ? 'phone' : 'person'), { now: true })}>Change<span className="sr-only"> to {k.channel === 'person' ? 'a phone call' : 'in person'}</span></button>}</dd></div>
         <div><dt>Event ID</dt><dd>{k.ref}</dd></div>
         {/* A call's Call Log ID is copied from the phone system, so it's typed right here in the header. */}
         {k.channel === 'phone' && (k.status === 'open' || !k.logId) ? (
@@ -161,7 +148,6 @@ export function ContactPage({ route }) {
     <div className="app"><div className="shell">
       <header className="topbar">
         <Link className="brand" to="#home"><BrandMark />ASC</Link>
-        {k && <LiveChip k={k} edit={editor.edit} />}
         <nav className="top-actions" aria-label="Contact actions">
           {k && !open && <StartButtons compact exclude={k.id} />}
           {k && <HistoryButton k={k} openModal={openModal} />}

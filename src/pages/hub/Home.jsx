@@ -14,7 +14,9 @@ const PER_PAGE = 10;
 
 // Starred clients as a table (v5): where each stands with ASC, when they were last contacted, their last event and
 // what's flagged. The star works as in ClientView.
-const STAR_SPEC = { grid: '44px minmax(150px,1.4fr) minmax(130px,1fr) minmax(110px,.9fr) minmax(130px,1fr) minmax(180px,2fr)', min: 820 };
+// Compact (v5.1): four to a page, one line each, so Recent Action Items and Recent Case Notes show without scrolling.
+const STAR_SPEC = { grid: '40px minmax(140px,1.3fr) minmax(130px,1fr) minmax(150px,1.1fr) minmax(190px,1.3fr) minmax(170px,1.6fr)', min: 860 };
+const STAR_PAGE = 4;
 function StarredTable({ scope }) {
   const { query, clients } = useStarred();
   const { staffName } = useSession();
@@ -23,41 +25,41 @@ function StarredTable({ scope }) {
     const la = a.asc && a.asc.lastContact ? a.asc.lastContact.at : '', lb = b.asc && b.asc.lastContact ? b.asc.lastContact.at : '';
     return la !== lb ? (la < lb ? 1 : -1) : displayName(a).localeCompare(displayName(b));
   });
-  const pages = Math.max(1, Math.ceil(starred.length / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(starred.length / STAR_PAGE));
   const page = Math.min(pageRaw, pages - 1);
-  const shown = starred.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
+  const shown = starred.slice(page * STAR_PAGE, page * STAR_PAGE + STAR_PAGE);
   return (
-    <section className="panel-card" aria-labelledby="starred-h">
+    <section className="panel-card is-compact-star" aria-labelledby="starred-h">
       <div className="card-head">
         <h2 className="card-title" id="starred-h"><Icon name="star" size={22} />My Starred Clients {query.ready && <span>({starred.length})</span>}</h2>
-        <Link className="link-btn is-small is-inline" to="#starred-clients"><Icon name="external" size={14} />View All Starred Clients</Link>
-      </div>
-      <Loaded query={query} what="starred clients">{() => (starred.length ? (
-        <>
-          <Table label="Starred clients" spec={STAR_SPEC} empty="No starred clients."
-            head={['Star', 'Client', 'Status', 'Last contacted', 'Last event', 'Flags'].map((h) => <div className="th" role="columnheader" key={h}>{h === 'Star' ? <span className="sr-only">Star</span> : h}</div>)}>
-            {shown.map((c) => {
-              const a = c.asc, last = a && a.lastContact;
-              return (
-                <div className="tr is-row is-ruled" role="row" key={c.id}>
-                  <div className="td is-tight" role="cell"><StarButton client={c} /></div>
-                  <div className="td" role="cell"><Link className="link-btn" to={a ? { page: 'client', id: c.id, sub: 'tab', tab: 'asc' } : clientRoute(c.id)}>{displayName(c)}</Link><small>MCI {c.mci}</small></div>
-                  <div className="td" role="cell"><AscStatus asc={a} plain /></div>
-                  <div className="td" role="cell">{last ? <>{usDate(last.at)}<small>{ago(last.at)} · {staffName(last.staff)}</small></> : <span className="asc-muted">Never</span>}</div>
-                  <div className="td" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
-                  <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={3} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
-                </div>
-              );
-            })}
-          </Table>
+        <div className="star-head-right">
           {pages > 1 && (
-            <div className="star-pager">
-              <button type="button" className="btn-text" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon name="chevronLeft" size={16} />Previous</button>
-              <span>Page {page + 1} of {pages}</span>
-              <button type="button" className="btn-text" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next<Icon name="chevronRight" size={16} /></button>
+            <div className="star-pager" role="group" aria-label="Starred client pages">
+              <button type="button" className="icon-btn" aria-label="Previous starred clients" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon name="chevronLeft" size={18} /></button>
+              <span aria-live="polite">{page + 1} of {pages}</span>
+              <button type="button" className="icon-btn" aria-label="Next starred clients" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}><Icon name="chevronRight" size={18} /></button>
             </div>
           )}
-        </>
+          <Link className="link-btn is-small is-inline" to="#starred-clients"><Icon name="external" size={14} />View All</Link>
+        </div>
+      </div>
+      <Loaded query={query} what="starred clients">{() => (starred.length ? (
+        <Table label="Starred clients" spec={STAR_SPEC} empty="No starred clients."
+          head={['Star', 'Client', 'Status', 'Last contacted', 'Last event', 'Flags'].map((h) => <div className="th" role="columnheader" key={h}>{h === 'Star' ? <span className="sr-only">Star</span> : h}</div>)}>
+          {shown.map((c) => {
+            const a = c.asc, last = a && a.lastContact;
+            return (
+              <div className="tr is-row is-ruled" role="row" key={c.id}>
+                <div className="td is-tight" role="cell"><StarButton client={c} /></div>
+                <div className="td" role="cell"><Link className="link-btn" to={a ? { page: 'client', id: c.id, sub: 'tab', tab: 'asc' } : clientRoute(c.id)}>{displayName(c)}</Link></div>
+                <div className="td" role="cell"><AscStatus asc={a} plain /></div>
+                <div className="td" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
+                <div className="td star-event" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
+                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
+              </div>
+            );
+          })}
+        </Table>
       ) : (
         <div className="empty-state"><Icon name="star" size={28} /><strong>No starred clients yet</strong><span>Star a client from search or their profile to keep them here.</span></div>
       ))}</Loaded>

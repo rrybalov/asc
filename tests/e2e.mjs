@@ -92,17 +92,27 @@ async function run(mode) {
     check('Overdue tab stays selected after reload', (await btn(/^Overdue \(/).getAttribute('aria-pressed')) === 'true');
     // v5: starred clients as a table, with ASC status, last contact, last event and flags
     const rows = pg.locator('[aria-label="Starred clients"] .tr.is-row');
-    check('starred clients in a table, 10 to a page', (await rows.count()) === Math.min(10, starred));
+    check('starred clients in a compact table, 4 to a page, so the recent lists show without scrolling', (await rows.count()) === Math.min(4, starred) && await pg.evaluate(() => document.querySelector('#recent-a-h').getBoundingClientRect().top < 600));
     const head = await text('[aria-label="Starred clients"] .tr.is-head');
     check('columns: client, status, last contacted, last event, flags', ['Client', 'Status', 'Last contacted', 'Last event', 'Flags'].every((h) => head.includes(h)), head);
     const zoe = rows.filter({ hasText: 'Tran, Zoe' });
-    check('an ASC client shows status, last event and flags', (await zoe.locator('.status').first().innerText()) === 'Enrolled (Active)' && (await zoe.locator('.link-btn.mono').count()) === 1 && (await zoe.locator('.asc-flag-chips li').count()) > 0);
-    check('Kevin Coleman hasn’t opted in: Unconfirmed', (await rows.filter({ hasText: 'Coleman, Kevin' }).locator('.status').first().innerText()) === 'Unconfirmed');
-    check('Amara Hayes: no contact in 90 days and nothing open, Inactive', (await rows.filter({ hasText: 'Hayes, Amara' }).locator('.status').first().innerText()) === 'Enrolled (Inactive)');
+    // walk every page and read each starred client's status
+    const statusOf = {};
+    const nextBtn = pg.locator('button[aria-label="Next starred clients"]');
+    const prevBtn = pg.locator('button[aria-label="Previous starred clients"]');
     const firstRow = await rows.first().innerText();
-    await btn(/^Next/).click();
-    check('the table pages', (await rows.first().innerText()) !== firstRow);
-    await btn(/^Previous/).click();
+    for (let i = 0; i < 10; i++) {
+      for (const r of await rows.all()) statusOf[(await r.innerText()).replace(/\s+/g, ' ').trim()] = await r.locator('.status').first().innerText().catch(() => '');
+      if (await nextBtn.isDisabled()) break;
+      await nextBtn.click();
+    }
+    check('the table pages', starred <= 4 || Object.keys(statusOf).length === starred, JSON.stringify(Object.keys(statusOf)));
+    while (!(await prevBtn.isDisabled())) await prevBtn.click();
+    check('back on the first page', (await rows.first().innerText()) === firstRow);
+    check('an ASC client shows status, last event and flags', (await zoe.locator('.status').first().innerText()) === 'Enrolled (Active)' && (await zoe.locator('.link-btn.mono').count()) === 1 && (await zoe.locator('.asc-flag-chips li').count()) > 0);
+    const st = (name) => Object.entries(statusOf).find(([k]) => k.includes(name))?.[1];
+    check('Kevin Coleman hasn’t opted in: Unconfirmed', st('Coleman, Kevin') === 'Unconfirmed', st('Coleman, Kevin'));
+    check('Amara Hayes: no contact in 90 days and nothing open, Inactive', st('Hayes, Amara') === 'Enrolled (Inactive)', st('Hayes, Amara'));
     const ev = zoe.locator('.link-btn.mono');
     const evText = await ev.innerText();
     await ev.click();
@@ -939,7 +949,7 @@ async function run(mode) {
     const k = await contactOf(kid);
     check('it has an event ID; the Call Log ID is typed in the header, and starts blank', /^EV-26-\d{6}$/.test(k.ref) && (await text('.client-head')).includes(k.ref) && k.logId === '' && (await count('.client-head #asc-logid')) === 1 && (await pg.inputValue('#asc-logid')) === '');
     check('two tabs: Intake and Wrap Up', (await pg.locator('.asc-step').allInnerTexts()).map((t) => t.replace(/\d/g, '').trim()).join('|') === 'Intake|Wrap Up');
-    check('no running clock: the start time', /On call/.test(await text('.asc-live')) && (await text('.asc-live')).includes('Started') && !/\d+:\d\d(?! [AP]M)/.test((await text('.asc-live')).replace(/\d+:\d\d [AP]M/, '')));
+    check('no call chip or clock in the top bar; the type is with the IDs', (await count('.asc-live')) === 0 && (await text('.asc-channel')).includes('Phone call') && (await count('.asc-channel .asc-live-change')) === 1);
     check('a pinned progress bar: what’s done and what’s left', (await pg.locator('.asc-progress .asc-prog').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|') === 'Call Log ID|Safety|Caller|Client|Needs|Consent' && (await text('.asc-prog-next')).includes('left'));
     check('the header: IDs, who, and the event status', (await count('.client-head .tag')) === 1 && (await text('.client-head .status')) === 'In progress' && !(await text('.client-head')).includes('saved'));
     check('History is hidden until there is history', (await count('.topbar button:has-text("History")')) === 0);
@@ -1141,8 +1151,8 @@ async function run(mode) {
   await part('ASC: anonymous, in person', async () => {
     await go('#asc');
     const id = await newCall('person');
-    check('in person shows the site and Visit ID, made automatically', (await text('.client-head')).includes('Visit ID') && /VS-/.test(await text('.client-head')) && /In person/.test(await text('.asc-live')) && (await count('#asc-logid')) === 0);
-    check('the top bar can change the contact type', (await count('.asc-live-change')) === 1);
+    check('in person shows the site and Visit ID, made automatically', (await text('.client-head')).includes('Visit ID') && /VS-/.test(await text('.client-head')) && /In person/.test(await text('.asc-channel')) && (await count('#asc-logid')) === 0);
+    check('the header can change the contact type', (await count('.asc-live-change')) === 1);
     await opt('h-privacy', 'Shared space, like a lobby').click();
     check('a shared space warns before sensitive questions', (await count('.notice.is-warn')) === 1);
     await fillIntake();
@@ -1165,9 +1175,9 @@ async function run(mode) {
     k = await contactOf(id);
     check('on-site steps are saved', k.onsite.idCheck === 'Photo ID' && !!k.onsite.consentSigned && k.onsite.docs.length === 1);
     await pg.locator('.asc-live-change').click(); await pg.waitForTimeout(400);
-    check('Change switches to a phone call: places follow, and it needs a Call Log ID', /On call/.test(await text('.asc-live')) && (await text('#help-' + hid + ' .asc-codes')).includes('Telephone') && (await count('#h-onsite')) === 0 && (await pg.inputValue('#asc-logid')) === '');
+    check('Change switches to a phone call: places follow, and it needs a Call Log ID', /Phone call/.test(await text('.asc-channel')) && (await text('#help-' + hid + ' .asc-codes')).includes('Telephone') && (await count('#h-onsite')) === 0 && (await pg.inputValue('#asc-logid')) === '');
     await pg.locator('.asc-live-change').click(); await pg.waitForTimeout(400);
-    check('and back, with a Visit ID again', /In person/.test(await text('.asc-live')) && (await text('#help-' + hid + ' .asc-codes')).includes('Office') && /VS-/.test(await text('.client-head')));
+    check('and back, with a Visit ID again', /In person/.test(await text('.asc-channel')) && (await text('#help-' + hid + ' .asc-codes')).includes('Office') && /VS-/.test(await text('.client-head')));
     k = await contactOf(id);
     await pg.locator('#out-' + k.needs[0].id).selectOption('Info given'); await pg.locator('#out-' + k.needs[1].id).selectOption('Handed off');
     await pg.waitForTimeout(400);

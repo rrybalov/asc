@@ -2,7 +2,7 @@
 
 A clickable prototype of **ASC** (Administrative Service Coordination) for Allegheny County DHS: calls and in-person visits from intake to wrap-up, clients and their ASC status, action items, case notes, starred clients, Next Up, supervisor tools and the behavioral health provider directory.
 
-This is **v5**, in its own repository. **v5.1** (a smoother contact flow) is on the branch `v5.1`, with a preview at https://rrybalov.github.io/asc/v5.1/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. The two keep their sample data apart in the browser (`asc.db` here, `colab.db` there).
+This is **v5.1**, in its own repository. **v5.0** is kept on the branch `archive/v5.0` and can still be used at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc51.db` for v5.1, `asc.db` for v5.0, `colab.db` for v4.7).
 
 It is built with React and bundled with esbuild into a single `app.js`, which is committed so GitHub Pages can serve the site with no build on its side.
 
@@ -87,7 +87,8 @@ Every release is kept on its own branch, so nothing is lost:
 | `archive/v4.5` | Find a Provider in the ASC Interactions step; "Referred to" on each interaction |
 | `archive/v4.6` | Intake asks who the client is, with contact info and demographics; 18–25 age group; no Identify step for known clients; blank interaction to start; providers sorted by distance; outcomes filled in |
 | `archive/v4.7` | Outreach calls and attempts, Next Up, referrals from other programs, action item statuses, resolving open needs, caller name fields, consent to share information, interaction time as ranges |
-| `main` (this repository) | v5.0: ASC on its own; client and event statuses; two-tab contact with one search and a client summary; Call Log ID; dropped calls; starred clients table; provider directory editing with version history |
+| `archive/v5.0` (this repository) | v5.0: ASC on its own; client and event statuses; two-tab contact with one search and a client summary; Call Log ID; dropped calls; starred clients table; provider directory editing with version history. Viewable at `/v5.0/` |
+| `archive/v5.1`, `main` | v5.1: one smooth pass through a contact; each need finished on its card; pinned progress bar; asks only what's missing; Wrap Up as a review; compact starred clients on Home |
 
 v1.0 to v4.7 are archived in `rrybalov/dhs-asc`; this repository starts at v4.7 and carries its history.
 

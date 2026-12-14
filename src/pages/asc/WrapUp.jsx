@@ -143,6 +143,10 @@ export function WrapUpStep({ k, edit, flush }) {
   return (
     <div className="view asc-view">
       <StepHeading>Wrap Up</StepHeading>
+      {/* v5.1: permission to follow up is asked first, while they're still on the line. */}
+      {k.clientId ? <FollowUp k={k} edit={edit} /> : (
+        <p className="notice"><Icon name="calendar" size={18} /><span>Follow-ups can be scheduled once the person is on a client record.</span></p>
+      )}
       <Section id="h-wneeds" title="Review" icon="layers" hint="Everything was entered on Intake. Check it here; Change takes you to the need.">
         {k.needs.length ? (
           <ul className="asc-review">
@@ -171,9 +175,6 @@ export function WrapUpStep({ k, edit, flush }) {
         ) : <p className={'asc-empty' + (tried ? ' is-error' : '')} tabIndex={-1}>No needs yet. <Link className="link-btn" to={{ page: 'contact', id: k.id, step: 'intake' }}>Add One on Intake</Link></p>}
       </Section>
 
-      {k.clientId ? <FollowUp k={k} edit={edit} /> : (
-        <p className="notice"><Icon name="calendar" size={18} /><span>Follow-ups can be scheduled once the person is on a client record.</span></p>
-      )}
 
       <Section id="h-check" title="Before you close" icon="database">
         <ul className="asc-checks">
