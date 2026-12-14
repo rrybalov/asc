@@ -1,5 +1,5 @@
-// Wrap Up (v5): the state's logging for each piece of help from Intake, an outcome for each need, follow-up and the
-// on-site steps, anything that would stop the contact being reported, then close. Closing saves an automatic summary
+// Wrap Up (v5.1): a review, not more data entry. Each need with its outcome and the help given (all finished on
+// Intake), follow-up, what goes in the summary note, anything that would stop the contact being reported, then close. Closing saves an automatic summary
 // as a case note. A supervisor can later correct a closed contact. A call that ends early closes from the top bar.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
@@ -11,13 +11,15 @@ import { Link, navigate } from '../../router.jsx';
 import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
 import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
 import { EditClosed } from './Correction.jsx';
-import { StateLog, FollowUp, OnSite } from './Interactions.jsx';
+import { FollowUp } from './Interactions.jsx';
+import { jumpTo } from './Flow.jsx';
+import { summaryNote, missingFor } from '../../data/asc.js';
 import { StartButtons } from './Start.jsx';
 
 // Goes to a step and puts focus on the section that needs attention.
 export function goFix(k, step, anchor) {
   navigate({ page: 'contact', id: k.id, step }, { focus: false });
-  if (anchor) setTimeout(() => { const el = document.getElementById(anchor); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } }, 60);
+  if (anchor) setTimeout(() => jumpTo(anchor), 80);
 }
 
 const STATE_SPEC = { grid: 'minmax(120px,1.2fr) minmax(90px,1fr) 100px 90px 70px minmax(120px,1fr)', min: 640 };
@@ -26,7 +28,7 @@ const STATE_SPEC = { grid: 'minmax(120px,1.2fr) minmax(90px,1fr) 100px 90px 70px
 // `block` stops closing; `error` stops state reporting; `warn` is a reminder.
 export function wrapIssues(k) {
   const out = [];
-  if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'intake', anchor: 'asc-logid', kind: 'block', title: 'No Call Log ID.', text: 'Every call needs the ID from the phone system before it closes.' });
+  if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'wrap-up', anchor: 'asc-logid', kind: 'block', title: 'No Call Log ID.', text: 'Type it in at the top: every call needs the ID from the phone system before it closes.' });
   if (k.clientId) reportingIssues(k).forEach((i) => out.push({ ...i, kind: 'error' }));
   if (k.clientId && !k.followUp.ok) out.push({ id: 'follow', step: 'wrap-up', anchor: 'h-follow', kind: 'warn', title: 'Follow-up not asked.', text: 'Nothing is scheduled until they say it’s OK.' });
   if (k.intake.consent !== 'Yes') {
@@ -66,6 +68,17 @@ function StateTable({ k }) {
   );
 }
 
+// The summary note closing will save, so nothing in it is a surprise.
+function NotePreview({ k, staffName }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="asc-sent">
+      <button type="button" className="btn-text is-icon" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="chevronDown" size={16} className={'chev' + (open ? ' is-open' : '')} />{open ? 'Hide the Summary Note' : 'Preview the Summary Note'}</button>
+      {open && <pre className="asc-note-preview">{summaryNote(k, staffName(k.staff))}</pre>}
+    </div>
+  );
+}
+
 function Closed({ k }) {
   const head = useMountFocus();
   const { staffName } = useSession();
@@ -99,7 +112,8 @@ function Closed({ k }) {
       </div>
       <div className="asc-inline-row is-center">
         <EditClosed k={k} compact />
-        <Link className="btn-text" to="#asc">Back to Contacts</Link>
+        <Link className="btn-outline" to="#asc/next"><Icon name="list" />Back to Next Up</Link>
+        <Link className="btn-text" to="#asc">Contacts</Link>
       </div>
     </div>
   );
@@ -110,28 +124,15 @@ export function WrapUpStep({ k, edit, flush }) {
   const { toast } = useApi();
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { actions } = useData();
-  const live = k.status === 'open' && !k.correction;
-  // Each need's outcome starts as what its interactions point to, and follows them until the coordinator picks one.
-  const isOpenAction = (id) => { const a = k.clientId ? actions[id] : k.actions.find((x) => x.id === id); return !!a && !a.done; };
-  const suggested = {};
-  k.needs.forEach((n) => { suggested[n.id] = suggestOutcome(k, n, isOpenAction); });
-  const auto = live ? k.needs.map((n) => {
-    if (n.outcomeAuto === false || (n.outcome && !n.outcomeAuto)) return n; // the coordinator's choice stands
-    const s = suggested[n.id];
-    return s ? { ...n, outcome: s.outcome, outcomeAuto: true } : n.outcomeAuto ? { ...n, outcome: '', outcomeAuto: null } : n;
-  }) : k.needs;
-  const changed = auto.some((n, i) => n !== k.needs[i] && (n.outcome !== k.needs[i].outcome || n.outcomeAuto !== k.needs[i].outcomeAuto));
-  useEffect(() => { if (changed) edit({ needs: auto }, { now: true }); }, [changed, auto.map((n) => n.outcome).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { staffName } = useSession();
   if (k.status === 'closed' && !k.correction) return <Closed k={k} />;
 
   const unset = k.needs.filter((n) => !n.outcome);
-  const setOutcome = (n, v) => edit({ needs: k.needs.map((x) => (x.id === n.id ? { ...x, outcome: v, outcomeAuto: false } : x)) }, { now: true });
   const blocked = k.channel === 'phone' && !k.logId;
   const close = () => {
     setTried(true);
-    if (blocked) { const el = document.getElementById('h-check'); if (el) el.focus(); return; }
-    if (!k.needs.length || unset.length) { const el = document.getElementById(unset.length ? 'out-' + unset[0].id : 'h-wneeds'); if (el) el.focus(); return; }
+    if (blocked) { jumpTo('asc-logid'); return; }
+    if (!k.needs.length || unset.length) { jumpTo('h-wneeds'); return; }
     setBusy(true);
     flush().then(() => closeContact(k, {})).then(() => { toast('Contact ' + k.ref + ' closed'); setBusy(false); }, () => setBusy(false));
   };
@@ -142,25 +143,27 @@ export function WrapUpStep({ k, edit, flush }) {
   return (
     <div className="view asc-view">
       <StepHeading>Wrap Up</StepHeading>
-      <StateLog k={k} edit={edit} />
-      <Section id="h-wneeds" title="Outcomes" icon="layers" hint="Each outcome is filled in from the help given. Check it, and change it if that's not how it ended.">
+      <Section id="h-wneeds" title="Review" icon="layers" hint="Everything was entered on Intake. Check it here; Change takes you to the need.">
         {k.needs.length ? (
-          <ul className="asc-outcomes">
+          <ul className="asc-review">
             {k.needs.map((n) => {
+              const help = k.interactions.filter((x) => x.need === n.name || (k.needs.length === 1 && !k.needs.some((m) => m.name === x.need)));
               const bad = tried && !n.outcome;
               return (
-                <li key={n.id} className={bad ? 'is-error' : ''}>
-                  <div className="asc-outcome-name"><strong>{n.name}</strong><Badge urg={n.urg} /></div>
-                  <div className="field">
-                    <label htmlFor={'out-' + n.id}>Outcome</label>
-                    <select className="select" id={'out-' + n.id} value={n.outcome} aria-invalid={bad} aria-describedby={bad ? 'out-err-' + n.id : n.outcomeAuto && suggested[n.id] ? 'out-why-' + n.id : undefined} onChange={(e) => setOutcome(n, e.target.value)}>
-                      <option value="">Choose an outcome</option>{OUTCOMES.map((o) => <option key={o}>{o}</option>)}
-                    </select>
-                    {bad && <span className="field-error" id={'out-err-' + n.id}>Choose an outcome.</span>}
-                    {n.outcomeAuto && suggested[n.id] && <span className="asc-hint is-icon asc-suggested" id={'out-why-' + n.id}><Icon name="link" size={14} />Filled in from the help given: {suggested[n.id].why}</span>}
-                    {!n.outcome && !suggested[n.id] && !bad && <span className="asc-hint">No help logged for this need, so choose one.</span>}
-                    {n.outcome === OPEN && <span className="asc-hint">{plan ? '7-day follow-up on ' + weekday(plan[0].due) + ' ' + usDate(plan[0].due) + '.' : k.clientId ? 'No follow-up scheduled yet.' : 'Stays open for their next contact.'}</span>}
+                <li key={n.id} className={bad || !n.outcome || help.some((x) => missingFor(x).length) ? 'is-incomplete' : ''}>
+                  <div className="asc-review-head">
+                    <strong>{n.name}</strong><Badge urg={n.urg} />
+                    <span className={'asc-review-out' + (n.outcome ? '' : ' is-missing')}>{n.outcome || 'No outcome yet'}</span>
+                    <button type="button" className="btn-text is-small" onClick={() => goFix(k, 'intake', n.outcome ? 'h-needs' : 'out-' + n.id)}>Change<span className="sr-only"> {n.name}</span></button>
                   </div>
+                  {help.length ? (
+                    <ul className="asc-review-help">
+                      {help.map((x) => {
+                        const miss = missingFor(x);
+                        return <li key={x.id} className={miss.length ? 'is-missing' : ''}>{x.what || 'No description'}{x.referral && x.referral.name ? ' · referred to ' + x.referral.name : ''}<span>{miss.length ? 'Missing ' + miss.join(', ') : plural(unitsFor(x.min), 'unit', 'units')}</span></li>;
+                      })}
+                    </ul>
+                  ) : <p className="asc-hint">No help logged for this need.</p>}
                 </li>
               );
             })}
@@ -171,7 +174,6 @@ export function WrapUpStep({ k, edit, flush }) {
       {k.clientId ? <FollowUp k={k} edit={edit} /> : (
         <p className="notice"><Icon name="calendar" size={18} /><span>Follow-ups can be scheduled once the person is on a client record.</span></p>
       )}
-      {k.channel === 'person' && <OnSite k={k} edit={edit} />}
 
       <Section id="h-check" title="Before you close" icon="database">
         <ul className="asc-checks">
@@ -179,12 +181,13 @@ export function WrapUpStep({ k, edit, flush }) {
           {!issues.some((i) => i.kind !== 'warn') && <li className="is-good"><Icon name="check" size={16} /><span>{k.clientId ? 'Ready for state reporting.' : k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports. Reference number ' + k.ref + '.'}</span></li>}
         </ul>
         {k.clientId && k.interactions.length > 0 && <StateTable k={k} />}
+        <NotePreview k={k} staffName={staffName} />
       </Section>
 
       {!k.correction && (
         <div className="asc-foot">
-          {tried && blocked ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />Add the Call Log ID on Intake before closing.</p>
-            : tried && (unset.length || !k.needs.length) ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />{k.needs.length ? 'Choose an outcome for ' + plural(unset.length, 'need', 'needs') + ' before closing.' : 'Add a need before closing.'}</p> : <span />}
+          {tried && blocked ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />Add the Call Log ID at the top before closing.</p>
+            : tried && (unset.length || !k.needs.length) ? <p className="asc-gaps is-error" role="alert"><Icon name="alert" size={16} />{k.needs.length ? 'Choose an outcome for ' + plural(unset.length, 'need', 'needs') + ' before closing: Change takes you there.' : 'Add a need before closing.'}</p> : <span />}
           <button type="button" className="btn-primary" onClick={close} disabled={busy}>Close Contact</button>
         </div>
       )}

@@ -2,6 +2,59 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
+## v5.1: one smooth pass (branch `v5.1`, preview at `/v5.1/`)
+
+From a review of every scenario in v5.0: too much to remember, and too much jumping between sections and tabs. v5.1 keeps its sample data apart from v5.0 (`asc51.db`, `asc51.prefs`).
+
+**A need is finished where it's worked on.** Each need card on Intake now holds:
+- what you gave or did
+- who they were referred to
+- notes and reminders
+- the time it took: a range to tap
+- type, how and place, filled in from what was given and folded into one line with Change
+- the outcome, filled in from the help
+
+Wrap Up no longer asks for anything per need.
+
+**Wrap Up is a review.** It has:
+- each need with its outcome and help
+- Change, which goes back to that need
+- follow-up
+- the checks
+- what's sent to the state
+- a preview of the summary note
+- Close
+
+The closed screen adds **Back to Next Up**.
+
+**A pinned progress bar** replaces the section links at the top of Intake.
+- It shows what's done and what's left: Call Log ID, safety, caller, client, needs, time, outcomes, consent.
+- Each item jumps to its place, and the bar ends with Wrap Up.
+- The "don't share client information" reminder is pinned with it, so it stays in view.
+- Intake is marked done once every need has its help, time and outcome.
+
+**It asks only what's missing.**
+- **Consent to share** is kept on the client's record. It's asked once, shown as "On file since…", and can be withdrawn.
+- **Screening** is one line ("Screened 11/06 on EV-…: Housing insecurity") when they were screened in the last 90 days. It's also one line on an outreach call. **Screen Again** brings the questions back.
+- **How they found us** is only asked on a client's first contact.
+- **Contact info on file** is one line with **Update**. Preferred language and interpreter stay visible.
+
+**The client goes in the panel beside the form.** Once the client is found, Intake shows them in one line: name (opens their profile in a new tab), status and flags. Their full summary moves to the top of the right-hand panel, above case notes and action items. That summary has their status and why, flags, earlier events and what's still open. Nothing is shown twice.
+
+**Needs still open from earlier** are offered where needs are added: **Add to This Call** for each, or **Continue Where We Left Off** for all.
+
+**Fewer interruptions.**
+- The Call Log ID is typed in the contact's header, not a form section.
+- Tying an earlier call no longer pops its history open; it's in the panel and under History.
+- Find a Provider opens as a sheet beside the form.
+- In person, the at-the-desk steps come first: where, ID check, consent signature, documents.
+
+**No stray events.** A contact left untouched (nothing entered) is removed when you leave it, instead of sitting "In progress".
+
+**Callbacks join the call that dropped.** Calling back from a dropped call's reminder ties the new contact to the dropped one.
+
+**Tests:** 536 checks on the sample data and 529 against the mock API, all passing.
+
 ## v5.0: ASC on its own
 
 The first version in its own repository (`rrybalov/asc`). v4.7 stays as it was at rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final`. v5 keeps its sample data in the browser under its own name (`asc.db`, `asc.prefs`), so the two demos never overwrite each other.

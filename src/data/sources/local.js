@@ -6,7 +6,7 @@ import { seedAsc } from '../asc-seed.js';
 import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeProviderHistory, normalizePeople, normalizeClient as clientRecord, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
 
 // v5 keeps its own sample data, apart from the v4.7 demo on the same site.
-const KEY = 'asc.db';
+const KEY = 'asc51.db'; // v5.1 preview: apart from v5.0 (asc.db) and v4.7 (colab.db) on the same site
 
 
 function read() {
@@ -109,6 +109,7 @@ export function createLocalSource() {
     saveProvider: (id, body) => run((d) => api.saveProvider(d, id, body), true).then((r) => ({ provider: r.provider, history: normalizeProviderHistory(r.history) })),
     setAscStatus: (clientId, body) => run((d) => api.setAscStatus(d, clientId, body), true).then((r) => ({ client: clientRecord(r.client), notes: r.notes.map(normalizeNote) })),
     findPeople: (q) => run((d) => api.findPeople(d, q)).then(normalizePeople),
+    discardContact: (id) => run((d) => api.discardContact(d, id), true),
     listReferrals: () => run((d) => api.listReferrals(d), true).then((l) => l.map(normalizeReferral)),
     getReferral: (id) => run((d) => api.getReferral(d, id)).then(normalizeReferral),
     setReferralStatus: (id, status) => run((d) => api.setReferralStatus(d, id, { status }), true).then(normalizeReferral),

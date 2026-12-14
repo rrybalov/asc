@@ -95,7 +95,7 @@ function PanelActions({ client: c, tag }) {
   );
 }
 
-export function Panel({ client, open, setOpen, tag }) {
+export function Panel({ client, open, setOpen, tag, top, label }) {
   if (!open) {
     return (
       <aside className="panel-rail" aria-label="Case notes and action items">
@@ -106,11 +106,12 @@ export function Panel({ client, open, setOpen, tag }) {
     );
   }
   return (
-    <aside className="panel" aria-label="Case notes and action items">
+    <aside className="panel" aria-label={label || 'Case notes and action items'}>
       <div className="panel-head">
         <button type="button" className="rail-btn" aria-label="Collapse case notes and action items" aria-expanded="true" onClick={() => setOpen(false)}><Icon name="chevronRight" size={18} /></button>
         {!tag && <span className="private-pill">Only visible to you</span>}
       </div>
+      {top}
       <PanelNotes client={client} tag={tag} />
       <PanelActions client={client} tag={tag} />
     </aside>

@@ -1,7 +1,7 @@
-// The help given during a contact, in two halves (v5). On Intake, under each need: what was given or done, who they
-// were referred to, notes and reminders, while the person is still on the phone or in the room. On Wrap Up, the
-// state's logging for each of those: type, how, place of service and time. Same records (interactions) underneath.
-// Also follow-up permission and, in person, the on-site steps, both on Wrap Up.
+// The help given during a contact, under each need on Intake (v5.1: all in one place). Each piece of help has what
+// was given or done, who they were referred to, notes, reminders, and the state's logging: time as a range, with
+// type, how and place filled in from what was given and folded into one line until they need changing.
+// Also follow-up permission (Wrap Up) and, in person, the on-site steps (top of Intake).
 import React, { useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Field } from '../../ui/controls.jsx';
@@ -80,6 +80,44 @@ function Reminders({ k, x, reminders }) {
 
 // One piece of help on Intake: what was given, who they were referred to, notes, reminders. No state fields here.
 // A draft (a blank card nobody has typed in yet) isn't saved until something is filled in.
+// The state's logging for one piece of help: time is the one thing to choose; the codes are one line until opened.
+function StateLine({ k, x, save }) {
+  const [codes, setCodes] = useState(false);
+  const set = (key) => (v) => save({ ...x, [key]: v }, true);
+  const units = unitsFor(x.min);
+  const id = (s) => 'ix-' + x.id + '-' + s;
+  const noPlace = !x.place;
+  return (
+    <div className="asc-state-line">
+      <div className="asc-min-row">
+        <span className="field-label-text" id={id('time')}>Time</span>
+        <Options small labelId={id('time')} value={x.range || (Number(x.min) > 0 ? 'custom' : null)} required
+          options={Object.keys(MIN_RANGES).map((r) => ({ value: r, label: MIN_RANGES[r].label })).concat([{ value: 'custom', label: 'Custom' }])}
+          onChange={(v) => { save({ ...x, range: v, min: MIN_RANGES[v] ? String(MIN_RANGES[v].min) : x.range === 'custom' ? x.min : '' }, true); if (v === 'custom') focusLater(id('min')); }} />
+        <span className="asc-units" id={id('units')} aria-live="polite">{units ? plural(units, 'unit', 'units') : ''}</span>
+      </div>
+      {(x.range === 'custom' || (!x.range && Number(x.min) > 0)) && (
+        <div className="asc-min-custom"><label htmlFor={id('min')}>Minutes</label>
+          <input className="input" id={id('min')} type="number" min="1" inputMode="numeric" value={x.min} aria-describedby={id('units')} onChange={(e) => save({ ...x, range: 'custom', min: e.target.value })} /></div>
+      )}
+      <div className="asc-codes">
+        <span className={noPlace ? 'is-missing' : ''}>{shown(x.type)} · {shown(x.how)} · {x.place ? shown(x.place) : 'No place of service'}</span>
+        <button type="button" className="btn-text is-small" aria-expanded={codes || noPlace} onClick={() => setCodes(!codes)}>{codes || noPlace ? 'Done' : 'Change'}<span className="sr-only"> type, how or place for {x.what || 'this help'}</span></button>
+      </div>
+      {(codes || noPlace) && (
+        <div className="asc-ix-grid">
+          <div className="field"><label htmlFor={id('type')}>Type</label>
+            <select className="select" id={id('type')} value={x.type} onChange={(e) => set('type')(e.target.value)}>{IX_TYPES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
+          <div className="field"><label htmlFor={id('how')}>How</label>
+            <select className="select" id={id('how')} value={x.how} onChange={(e) => set('how')(e.target.value)}>{HOWS.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
+          <div className="field"><label htmlFor={id('place')}>Place of service</label>
+            <select className="select" id={id('place')} value={x.place} onChange={(e) => set('place')(e.target.value)}><option value="">Choose one</option>{PLACES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDraft, onFind, presets }) {
   const { toast } = useApi();
   const set = (key, now) => (v) => save({ ...x, [key]: v }, now);
@@ -91,7 +129,7 @@ function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDr
   };
   const id = (s) => 'ix-' + x.id + '-' + s;
   return (
-    <li className={'asc-help' + (draft ? ' is-draft' : '')}>
+    <li className={'asc-help' + (draft ? ' is-draft' : '') + (!draft && missingFor(x).length ? ' is-incomplete' : '')} id={'help-' + x.id} tabIndex={-1}>
       <div className="asc-help-head">
         <div className="field asc-ix-what">
           <label htmlFor={id('what')}>What you gave or did <span className="sr-only">({label})</span></label>
@@ -114,6 +152,7 @@ function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDr
       </div>
       <div className="field"><label htmlFor={id('notes')}>Notes</label>
         <textarea className="input is-block" id={id('notes')} rows={2} value={x.notes} placeholder="What you told them and what happens next" onChange={(e) => set('notes')(e.target.value)} /></div>
+      {!draft && <StateLine k={k} x={x} save={save} />}
       {!draft && <div className="asc-ix-foot"><Reminders k={k} x={{ ...x, edit }} reminders={reminders} /></div>}
     </li>
   );

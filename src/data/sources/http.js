@@ -76,6 +76,7 @@ export function createHttpSource({ baseUrl, headers = {}, credentials = 'same-or
     saveProvider: (id, body) => request('PUT', '/asc/providers/' + enc(id), body).then((r) => ({ provider: r.provider, history: normalizeProviderHistory(r.history) })),
     setAscStatus: (clientId, body) => request('PUT', '/clients/' + enc(clientId) + '/asc/status', body).then((r) => ({ client: normalizeClient(r.client), notes: (r.notes || []).map(normalizeNote) })),
     findPeople: (q = {}) => request('GET', '/asc/people?' + query(q)).then(normalizePeople),
+    discardContact: (id) => request('POST', '/asc/contacts/' + enc(id) + '/discard', {}),
     listReferrals: () => request('GET', '/ipv/referrals').then((l) => l.map(normalizeReferral)),
     getReferral: (id) => request('GET', '/ipv/referrals/' + enc(id)).then(normalizeReferral),
     setReferralStatus: (id, status) => request('PUT', '/ipv/referrals/' + enc(id) + '/status', { status }).then(normalizeReferral),

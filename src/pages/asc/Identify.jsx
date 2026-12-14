@@ -13,7 +13,7 @@ import { useApi } from '../../state/store.jsx';
 import { dobText } from '../../lib.js';
 import { usDate } from '../../data/asc.js';
 import { useMountFocus, AscStatus, StatusPill, focusLater } from './parts.jsx';
-import { ClientSummary } from './Summary.jsx';
+import { ClientLine } from './Flow.jsx';
 
 const BLANK = { first: '', last: '', dob: '', other: '' };
 // The fourth box takes a phone number or an event ID: an event ID has letters or six digits or fewer.
@@ -56,7 +56,8 @@ function FindPerson({ k, edit, onNew, openModal }) {
     setBusy(c.id);
     linkContact(k, { clientId: c.id, from: 'intake' }).then((r) => { toast(r.client.first + ' ' + r.client.last + ' is on this contact'); focusLater('h-summary'); }, () => setBusy(null));
   };
-  const tie = (x) => edit({ priorRef: x.ref }, { now: true }).then(() => { toast('Tied to ' + x.ref); if (openModal) openModal('ascHistory', { contactId: k.id }); }, () => {});
+  // Tying doesn't pop anything open: the history shows in the panel beside the form, and under History.
+  const tie = (x) => edit({ priorRef: x.ref }, { now: true }).then(() => toast('Tied to ' + x.ref + '. Their history is in the panel.'), () => {});
   const ready = (!mciQ || mci.query.ready) && (!peopleQ || pq.ready);
   const clients = mciQ ? mci.results.slice(0, 8) : [];
   const byRefClient = people.byRef && people.byRef.clientId;
@@ -295,7 +296,7 @@ function NameOnly({ k, edit }) {
 // The whole "who the client is" block on Intake.
 export function ClientSection({ k, edit, openModal, open }) {
   const [newFrom, setNewFrom] = useState(null);
-  if (k.clientId) return <><ClientSummary k={k} edit={edit} open={open} /><PossibleLinks k={k} edit={edit} /></>;
+  if (k.clientId) return <><ClientLine k={k} /><PossibleLinks k={k} edit={edit} /></>;
   if (k.identity === 'unverified') return <NameOnly k={k} edit={edit} />;
   if (k.path === 'anon') return <Anonymous k={k} edit={edit} />;
   if (newFrom) return <NewClient k={k} start={newFrom} cancel={() => setNewFrom(null)} />;
