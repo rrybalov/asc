@@ -9,6 +9,7 @@ import { SUPERVISOR } from '../../data/asc.js';
 import { useMutations, useSession } from '../../state/data.js';
 import { Link, navigate, colabHome, ASC_VIEWS, OLD_VIEWS, IPV_VIEWS, OTHER_COLABS, REFERRALS, STATE_REPORTING } from '../../router.jsx';
 import { StartButtons } from '../asc/Start.jsx';
+import { keyLabel, ariaKeys } from '../../ui/shortcuts.jsx';
 
 // Narrowing a list to one CoLab. Pages offer this as their own filter; the sidebar menu only navigates.
 export const ALL = { item: () => true, client: () => true };
@@ -18,17 +19,7 @@ export function colabScope(id, tag) {
 
 function ResetData() {
   const { reset } = useMutations();
-  const [confirm, setConfirm] = useState(false);
-  if (!confirm) return <button type="button" className="side-link side-report" onClick={() => setConfirm(true)}><Icon name="refresh" size={16} />Reset sample data</button>;
-  return (
-    <div className="reset-confirm" role="group" aria-label="Reset sample data">
-      <span>Erase your changes and restore the sample data?</span>
-      <div>
-        <button type="button" className="btn-text" onClick={() => setConfirm(false)}>Cancel</button>
-        <button type="button" className="btn-solid is-danger" onClick={() => { setConfirm(false); reset(); }}>Reset</button>
-      </div>
-    </div>
-  );
+  return <button type="button" className="side-link side-report" onClick={() => reset()}><Icon name="refresh" size={16} />Reset sample data</button>;
 }
 
 // Prototype only: try ASC as a coordinator or as a supervisor (who can edit closed contacts).
@@ -167,5 +158,9 @@ export function PageHead({ icon, iconSize = 28, title, titleId, welcome, after, 
 
 export function SearchLaunch() {
   const { openModal } = useModalControls();
-  return <button type="button" className="search-launch" onClick={() => openModal('search')}><Icon name="search" size={18} />Search for Client</button>;
+  return (
+    <button type="button" className="search-launch" onClick={() => openModal('search')} data-shortcut="search" aria-keyshortcuts={ariaKeys('K')} title={'All shortcuts: ' + keyLabel('/')}>
+      <Icon name="search" size={16} />Search for Client<kbd className="kbd" aria-hidden="true">{keyLabel('K')}</kbd>
+    </button>
+  );
 }

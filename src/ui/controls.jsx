@@ -189,8 +189,15 @@ export function Toast() {
 }
 
 // Shown while data loads. It fades in after a moment, so quick loads don't flash.
+// v5.3: grey placeholder lines where the content will be, instead of a spinner. Screen readers hear the label.
+const SK = ['72%', '94%', '58%', '86%', '40%'];
 export function Loading({ label = 'Loading', block }) {
-  return <div className={'loading' + (block ? ' is-block' : '')} role="status"><span className="spinner" aria-hidden="true" />{label}…</div>;
+  return (
+    <div className={'skeleton' + (block ? ' is-block' : '')} role="status" aria-busy="true">
+      <span className="sr-only">{label}…</span>
+      {(block ? SK : SK.slice(0, 3)).map((w, i) => <span key={i} className="sk-line" style={{ width: w }} aria-hidden="true" />)}
+    </div>
+  );
 }
 export function LoadError({ error, retry, what = 'this' }) {
   return (

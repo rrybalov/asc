@@ -1,7 +1,7 @@
 // Intake (v5): the conversation itself. The Call Log ID, safety, who's calling, who the client is (one search, then
 // their summary), what's going on, screening, needs with the help given for each, coverage, how they found us,
 // contact info and demographics, and consent and enrollment. The state's logging for that help is on Wrap Up.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Segmented, Field } from '../../ui/controls.jsx';
 import { useClient } from '../../state/data.js';
@@ -9,9 +9,9 @@ import { navigate } from '../../router.jsx';
 import {
   SAFETY, CALLERS, CALLER_DETAIL, AGES, COVERAGE, FOUND, FOUND_DETAIL, PRIVACY, URGENCY, NEED_OPTIONS, SCREENING, SITES,
   REACH_FIELDS, DEMO_FIELDS, DEMO_OPTIONS, needForScreen, isConcern, usDate, clockTime, ageGroupFor, effective, reachChanged, blankReach, CALLER_RELATION, callerName,
-  needsFound, needsScreening, screenedRecently, FLAG_LABELS
+  needsFound, needsScreening, screenedRecently, FLAG_LABELS, missingFor
 } from '../../data/asc.js';
-import { Options, Section, StepHeading, focusLater, removeWithUndo } from './parts.jsx';
+import { Options, Section, StepHeading, focusLater, removeWithUndo, Badge } from './parts.jsx';
 import { ClientSection } from './Identify.jsx';
 import { PrivacyBanner } from './Summary.jsx';
 import { HelpGiven, PresetList, GENERAL, OnSite } from './Interactions.jsx';
@@ -203,6 +203,58 @@ function Detail({ id, spec, value, onChange }) {
   return <div className="form-grid is-2 asc-detail"><Field id={id} label={spec.label} value={value} onChange={onChange} placeholder={spec.placeholder} autoComplete="off" wide /></div>;
 }
 
+// v5.3: a need folds to one line once it's done (an outcome, and every piece of help has its time), as soon as
+// you move on from it. Edit opens it again. It stays open while you're working in it, and anything that jumps to
+// a field inside it (the progress bar, Wrap Up's Change) opens it first. Its contents stay mounted while folded,
+// so nothing being typed is lost.
+// Whether a mouse button or finger is down, so focus moving under it isn't taken as tabbing away.
+const pointer = { down: false };
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { pointer.down = true; }, true);
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { setTimeout(() => { pointer.down = false; }, 0); }, true));
+}
+export const needDone = (k, n) => !!n.outcome && k.interactions.filter((x) => x.need === n.name).every((x) => !missingFor(x).length);
+function NeedCard({ k, n, children }) {
+  const ref = useRef(null);
+  const done = needDone(k, n);
+  const [active, setActive] = useState(false);
+  const folded = done && !active && k.status === 'open';
+  // Leaving the card lets a finished need fold. With a mouse, only after the click has landed: folding on
+  // mousedown would move the page under the pointer and the click would miss what was aimed at.
+  useEffect(() => {
+    if (!active) return undefined;
+    const away = (e) => { if (e.target.isConnected && ref.current && !ref.current.contains(e.target)) setTimeout(() => setActive(false), 0); }; // a click that removed its own button (Edit, Add) was inside
+    document.addEventListener('click', away);
+    return () => document.removeEventListener('click', away);
+  }, [active]);
+  // A jump to something inside (out-…, help-…, ix-…) opens it.
+  useEffect(() => {
+    const reveal = (e) => { const el = ref.current && ref.current.querySelector('[id="' + e.detail + '"]'); if (el) setActive(true); };
+    window.addEventListener('asc-reveal', reveal);
+    return () => window.removeEventListener('asc-reveal', reveal);
+  }, []);
+  const help = k.interactions.filter((x) => x.need === n.name);
+  const min = help.reduce((t, x) => t + (Number(x.min) || 0), 0);
+  const open = () => { setActive(true); requestAnimationFrame(() => { const f = ref.current && ref.current.querySelector('.asc-need-body button, .asc-need-body select, .asc-need-body input'); if (f) f.focus(); }); };
+  return (
+    <li ref={ref} className={'asc-need-card' + (folded ? ' is-folded' : '')}
+      onFocus={() => { if (!folded) setActive(true); }}
+      onBlur={(e) => { if (!pointer.down && e.relatedTarget && ref.current && !ref.current.contains(e.relatedTarget)) setActive(false); }}>
+      {folded && (
+        <div className="asc-need-fold">
+          <Icon name="checkSmall" size={16} className="asc-fold-check" />
+          <strong>{n.name}</strong>
+          <Badge urg={n.urg} />
+          <span className="asc-fold-out">{n.outcome}</span>
+          <span className="asc-fold-help">{help.length ? (help.length === 1 ? help[0].what || '1 thing done' : help.length + ' things done') + (min ? ' · ' + min + ' min' : '') : 'No help logged'}</span>
+          <button type="button" className="btn-text is-small asc-fold-edit" aria-expanded="false" onClick={open}>Edit<span className="sr-only"> {n.name}</span></button>
+        </div>
+      )}
+      <div className="asc-need-body" hidden={folded}>{children}</div>
+    </li>
+  );
+}
+
 function Needs({ k, edit, openModal, open }) {
   const { toast } = useApi();
   const suggest = useSuggest(k);
@@ -219,7 +271,7 @@ function Needs({ k, edit, openModal, open }) {
       {k.needs.length ? (
         <ul className="asc-needs is-cards">
           {k.needs.map((n) => (
-            <li key={n.id} className="asc-need-card">
+            <NeedCard key={n.id} k={k} n={n}>
               <div className="asc-need-top">
                 <strong>{n.name}</strong>
                 <Segmented small label={'Urgency for ' + n.name} value={n.urg} onChange={(u) => setUrg(n, u)} options={URGENCY.map((u) => ({ id: u, label: u }))} />
@@ -227,7 +279,7 @@ function Needs({ k, edit, openModal, open }) {
               </div>
               <HelpGiven k={k} edit={edit} need={n.name} open={open} />
               <NeedOutcome k={k} n={n} edit={edit} suggest={suggest} />
-            </li>
+            </NeedCard>
           ))}
         </ul>
       ) : <p className="asc-empty">No needs yet.</p>}

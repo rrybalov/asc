@@ -6,9 +6,10 @@ import { useSession } from '../../state/data.js';
 import { useContacts, useCloseouts } from '../../state/asc.js';
 import { Link, ASC_VIEWS, OLD_VIEWS } from '../../router.jsx';
 import { Loaded, Table, ViewBar, usePaged, Pager, SortHead, useSort, SearchBox, SelectBox } from '../../ui/controls.jsx';
-import { plural, CHANNELS, EVENT_STATUS, SUPERVISOR } from '../../data/asc.js';
+import { plural, CHANNELS, EVENT_STATUS, SUPERVISOR, usDate, clockTime } from '../../data/asc.js';
 import { sortRows } from '../../lib.js';
-import { channelIcon, channelLabel, personLabel, StatusPill, whenText } from './parts.jsx';
+import { channelIcon, channelLabel, personLabel, StatusPill, whenText, RowActions } from './parts.jsx';
+import { useStartContact } from './Start.jsx';
 import { CloseoutList, TeamPage, ReportingPage } from './Supervisor.jsx';
 import { PageHead } from '../hub/HubShell.jsx';
 import { NextUpPage, ReferralsPage } from './Outreach.jsx';
@@ -26,15 +27,21 @@ export { useStartContact, StartButtons } from './Start.jsx';
 
 function Row({ k }) {
   const to = { page: 'contact', id: k.id, step: k.status === 'open' ? 'intake' : 'wrap-up' };
+  const start = useStartContact(k.clientId);
   return (
     <div className="tr is-row is-ruled" role="row">
-      <div className="td" role="cell">{whenText(k.startedAt)}</div>
+      <div className="td" role="cell">{usDate(k.startedAt)}<small>{clockTime(k.startedAt)}</small></div>
       <div className="td" role="cell"><Link className="link-btn mono" to={to}>{k.ref}</Link>{k.channel === 'phone' && <small className={'asc-logid' + (k.logId ? '' : ' is-missing')}>{k.logId ? 'Call Log ' + k.logId : 'No Call Log ID'}</small>}</div>
       <div className="td" role="cell">{k.clientId ? <Link className="link-btn" to={{ page: 'client', id: k.clientId, sub: 'tab', tab: 'asc' }}>{k.clientName}</Link> : k.person}</div>
       <div className="td asc-cell-icon" role="cell"><Icon name={channelIcon(k.channel)} size={15} />{k.typeLabel}</div>
       <div className="td" role="cell">{k.staffLabel}</div>
       <div className="td" role="cell"><StatusPill k={k} />{k.incomplete.length > 0 && <small className="asc-incomplete" title={k.incomplete.join('; ')}><Icon name="alert" size={12} />Closed incomplete<span className="sr-only">: {k.incomplete.join('; ')}</span></small>}</div>
-      <div className="td" role="cell">{k.needs.length ? k.needs.map((n) => n.name).join(', ') : '—'}<small>{k.ixCount ? plural(k.ixCount, 'interaction', 'interactions') + ' · ' + k.ixMin + ' min' : ''}</small></div>
+      <div className="td" role="cell">{k.needs.length ? k.needs.map((n) => n.name).join(', ') : '—'}<small>{k.ixCount ? plural(k.ixCount, 'interaction', 'interactions') + ' · ' + k.ixMin + ' min' : ''}</small>
+        <RowActions label={'Actions for ' + k.ref}>
+          <Link className="btn-outline is-small" to={to}>{k.status === 'open' ? 'Continue' : 'Open'}<span className="sr-only"> {k.ref}</span></Link>
+          {k.clientId && <button type="button" className="btn-outline is-small" onClick={() => start('phone')}><Icon name="phone" size={14} />Call<span className="sr-only"> {k.person}</span></button>}
+        </RowActions>
+      </div>
     </div>
   );
 }

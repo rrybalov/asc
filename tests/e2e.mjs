@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc51.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc53.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -427,7 +427,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc51.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc51.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc53.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc53.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -751,7 +751,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc51.db', JSON.stringify(old));
+        localStorage.setItem('asc53.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -769,7 +769,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc51.db', JSON.stringify(old));
+        localStorage.setItem('asc53.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -792,7 +792,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc51.db', JSON.stringify(old));
+        localStorage.setItem('asc53.db', JSON.stringify(old));
       }, db);
       await go('#home'); await reload();
       const after = await source();
@@ -803,12 +803,18 @@ async function run(mode) {
 
     await part('Reset sample data', async () => {
       await go('#home');
+      const kept = await source();
       await btn('Reset sample data').click();
-      await pg.locator('.reset-confirm').getByRole('button', { name: 'Reset' }).click();
+      await pg.waitForSelector('.toast:has-text("Sample data reset")');
       await pg.waitForSelector('h1:has-text("Welcome")');
       const db = await source();
-      check('restores the sample data', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc51.prefs'))) === '{}');
+      check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc53.prefs'))) === '{}');
+      await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+      await pg.waitForSelector('.toast:has-text("Your changes are back")');
+      check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
+      await btn('Reset sample data').click();
+      await pg.waitForSelector('.toast:has-text("Sample data reset")');
     });
   }
 
@@ -817,7 +823,7 @@ async function run(mode) {
       await ctx.route('**/api/clients/c9', (r) => setTimeout(() => r.continue(), 900));
       await pg.goto(BASE + '#client/c9/overview');
       await pg.reload();
-      await pg.waitForSelector('text=Loading client', { state: 'visible', timeout: 2000 });
+      await pg.waitForSelector('.skeleton:has-text("Loading client")', { state: 'attached', timeout: 2000 });
       check('slow loads show a loading state', true);
       await pg.waitForSelector('.client-head');
       await ctx.unroute('**/api/clients/c9');
@@ -884,6 +890,12 @@ async function run(mode) {
     if (range) { await group.getByRole('button', { name: range }).click(); await pg.waitForTimeout(150); return; }
     if ((await group.getByRole('button', { name: 'Custom' }).getAttribute('aria-pressed')) !== 'true') { await group.getByRole('button', { name: 'Custom' }).click(); await pg.waitForTimeout(150); }
     await pg.fill('#ix-' + ixId + '-min', String(min));
+  };
+  // v5.3: a finished need folds once you move on; Edit opens it again.
+  const openNeed = async (needId) => {
+    const sel = pg.locator('#out-' + needId);
+    if (!(await sel.isVisible())) { await pg.locator('.asc-need-card', { has: sel }).getByRole('button', { name: /^Edit/ }).click(); await pg.waitForTimeout(150); }
+    return sel;
   };
   // Help given goes under a need on Intake (v5); typing a resource saves it. Returns its id.
   const addIx = async (what, needIndex = 0) => {
@@ -1076,7 +1088,8 @@ async function run(mode) {
     check('the time still to log shows in the progress bar', (await text('.asc-progress')).includes('Time: 2 to log'));
     await setMin(a, 30); await setMin(b, 15);
     await pg.waitForTimeout(400);
-    check('units show beside the time, rounded up to 15-minute increments', (await pg.locator('.asc-units').allInnerTexts()).filter(Boolean).join() === '2 units,1 unit');
+    check('units show beside the time, rounded up to 15-minute increments', (await pg.locator('.asc-units').evaluateAll((els) => els.map((e) => e.textContent))).filter(Boolean).join() === '2 units,1 unit');
+    check('the first need, now finished, folded to one line when work moved to the next', (await count('.asc-need-card.is-folded')) === 1 && (await text('.asc-need-fold')).includes('Still open') && (await text('.asc-need-fold')).includes('30 min'));
     check('each need is finished on its card, with an outcome filled in from the help', (await pg.inputValue('#out-' + (await contactOf(kid)).needs[0].id)) === 'Still open' && (await pg.inputValue('#out-' + (await contactOf(kid)).needs[1].id)) === 'Connected');
     check('Intake is done once every need is', (await count('.asc-step-num.is-done')) === 1 && (await text('.asc-prog-next')).includes('Ready'));
     await pg.locator('.asc-prog-next').click();
@@ -1179,7 +1192,7 @@ async function run(mode) {
     await pg.locator('.asc-live-change').click(); await pg.waitForTimeout(400);
     check('and back, with a Visit ID again', /In person/.test(await text('.asc-channel')) && (await text('#help-' + hid + ' .asc-codes')).includes('Office') && /VS-/.test(await text('.client-head')));
     k = await contactOf(id);
-    await pg.locator('#out-' + k.needs[0].id).selectOption('Info given'); await pg.locator('#out-' + k.needs[1].id).selectOption('Handed off');
+    await (await openNeed(k.needs[0].id)).selectOption('Info given'); await (await openNeed(k.needs[1].id)).selectOption('Handed off');
     await pg.waitForTimeout(400);
     await pg.locator('.asc-prog-next').click(); await pg.waitForSelector('#h-wneeds');
     await btn('Close Contact', true).click();
@@ -1373,6 +1386,7 @@ async function run(mode) {
     const closed = B.closeContact(copy, k0.id, { logId: 'CL-1' });
     const rem = closed.actions[0];
     check('open action items at close add a 3-business-day reminder', !!rem && rem.assignee === k0.staff && rem.due === ASC.addBusinessDays(ASC.dayOf(closed.contact.endedAt), 3) && /^Check on 1 open action item from EV-/.test(rem.text));
+    await new Promise((r) => setTimeout(r, 5)); // so k1 starts after "Call the landlord" was made, not in the same millisecond
     const k1 = B.createContact(copy, { channel: 'phone', clientId: 'c3' });
     B.updateContact(copy, k1.id, { needs: [{ id: 'ny', name: 'Food', urg: 'Routine', outcome: 'Info given' }] });
     check('no open items, no reminder', B.closeContact(copy, k1.id, { logId: 'CL-2' }).actions.length === 0);
@@ -1901,6 +1915,66 @@ async function run(mode) {
     await pg.waitForSelector('.tabs');
     check('every client tab fits, ASC included', await pg.evaluate(() => { const w = document.querySelector('.tabs-wrap'); return w.scrollWidth <= w.clientWidth + 1; }));
     await pg.setViewportSize({ width: 1440, height: 1000 });
+  });
+
+  await part('v5.3: lighter, row actions, shortcuts, folding needs', async () => {
+    await go('#home');
+    check('search shows its shortcut, and the start buttons name theirs', (await text('.page-tools .search-launch .kbd')) === 'Alt+K'
+      && (await pg.getAttribute('.page-tools [data-shortcut="new-phone"]', 'aria-keyshortcuts')) === 'Alt+N' && (await pg.getAttribute('.page-tools [data-shortcut="new-person"]', 'aria-keyshortcuts')) === 'Alt+P');
+    check('controls are 32px on a laptop', await pg.evaluate(() => Math.round(document.querySelector('.page-tools .btn-primary').getBoundingClientRect().height) === 32));
+    // Row actions: hidden until the row is hovered or focused
+    await go('#asc/all');
+    await pg.waitForSelector('.table[aria-label="ASC contacts"] .tr.is-row');
+    const row = pg.locator('.table[aria-label="ASC contacts"] .tr.is-row').first();
+    const op = () => row.locator('.row-acts').evaluate((el) => getComputedStyle(el).opacity);
+    check('row actions are out of the way until needed', (await op()) === '0');
+    await row.hover(); await pg.waitForTimeout(250);
+    check('hovering a row shows its actions', (await op()) === '1' && /Open|Continue/.test(await row.locator('.row-acts').innerText()));
+    await pg.mouse.move(0, 0); await pg.waitForTimeout(250);
+    await row.locator('.row-acts a').focus(); await pg.waitForTimeout(250);
+    check('so does keyboard focus', (await op()) === '1');
+    // Shortcuts
+    await pg.locator('#asc-search').focus();
+    await pg.keyboard.press('Alt+KeyU'); await pg.waitForTimeout(300);
+    check('Alt+U opens Next Up, even from a field', pg.url().endsWith('#asc/next'));
+    await pg.keyboard.press('Alt+KeyC'); await pg.waitForTimeout(300);
+    check('Alt+C opens Contacts', /#asc(\/[a-z-]+)?$/.test(pg.url()) && (await text('h1')) === 'Contacts');
+    await pg.keyboard.press('Alt+Slash'); await pg.waitForSelector('.modal .kbd-list');
+    check('Alt+/ lists every shortcut', (await count('.kbd-list > div')) === 9 && (await text('.modal')).includes('Call Log ID'));
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+    await pg.keyboard.press('Alt+KeyK'); await pg.waitForSelector('.modal');
+    check('Alt+K opens client search', (await count('#search-modal, .modal [type="search"], .modal input')) > 0);
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+    await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/);
+    await pg.waitForSelector('.asc-safety');
+    const id = pg.url().split('/').slice(-2)[0];
+    check('Alt+N starts a phone call', (await contactOf(id)).channel === 'phone');
+    await pg.keyboard.press('Alt+KeyL'); await pg.waitForTimeout(200);
+    check('Alt+L goes to the Call Log ID', (await pg.evaluate(() => document.activeElement.id)) === 'asc-logid');
+    await pg.keyboard.type('CL-53001');
+    check('typing shows Saving…, then a quiet Saved', (await text('.asc-saved')).includes('Saving'));
+    await pg.waitForSelector('.asc-saved:not(.is-busy)');
+    check('Saved', (await text('.asc-saved')) === 'Saved');
+    // A finished need folds to one line once you move on, and Edit opens it again
+    await opt('q-safety', 'No').click();
+    await pg.locator('.asc-add-needs .opt.is-add').first().click(); await pg.waitForTimeout(300);
+    const ix = await addIx('Gave them the 211 number');
+    await setMin(ix, 15);
+    const need = (await contactOf(id)).needs[0];
+    await pg.locator('#out-' + need.id).selectOption('Info given'); await pg.waitForTimeout(400);
+    check('it stays open while you work in it', (await count('.asc-need-card.is-folded')) === 0);
+    await pg.click('#asc-story'); await pg.waitForTimeout(200);
+    check('moving on folds it to one line', (await count('.asc-need-card.is-folded')) === 1 && (await text('.asc-need-fold')).includes('Info given') && (await text('.asc-need-fold')).includes('Gave them the 211 number') && !(await pg.locator('#out-' + need.id).isVisible()));
+    await pg.locator('.asc-need-fold').getByRole('button', { name: /^Edit/ }).click(); await pg.waitForTimeout(200);
+    check('Edit opens it, with focus inside', (await count('.asc-need-card.is-folded')) === 0 && (await pg.evaluate(() => !!document.activeElement.closest('.asc-need-card'))));
+    await pg.click('#asc-story'); await pg.waitForTimeout(200);
+    // Less motion when asked for
+    await pg.emulateMedia({ reducedMotion: 'reduce' });
+    check('no transitions with reduced motion', await pg.evaluate(() => getComputedStyle(document.querySelector('.btn-primary')).transitionDuration === '0s'));
+    await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    await pg.keyboard.press('Alt+Digit2'); await pg.waitForSelector('#h-wneeds');
+    check('Alt+2 opens Wrap Up', pg.url().endsWith('/wrap-up'));
+    await btn('Close Contact', true).click(); await pg.waitForSelector('.asc-closed');
   });
 
   await part('Accessibility', async () => {

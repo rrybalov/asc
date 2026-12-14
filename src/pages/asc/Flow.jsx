@@ -34,11 +34,13 @@ export function useAutoOutcomes(k, edit) {
 }
 
 // Jumps to a section, scrolls it under the pinned bar, and puts focus on it.
+// v5.3: a folded need opens first (asc-reveal), then the jump happens once it's shown.
 export function jumpTo(id) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ block: 'center' });
-  el.focus({ preventScroll: true });
+  const go = () => { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); };
+  if (el.closest('[hidden]')) { window.dispatchEvent(new CustomEvent('asc-reveal', { detail: id })); setTimeout(go, 30); return; }
+  go();
 }
 
 export function progressOf(k) {

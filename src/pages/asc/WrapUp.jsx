@@ -159,7 +159,7 @@ export function WrapUpStep({ k, edit, flush }) {
                   <div className="asc-review-head">
                     <strong>{n.name}</strong><Badge urg={n.urg} />
                     <span className={'asc-review-out' + (n.outcome ? '' : ' is-missing')}>{n.outcome || 'No outcome yet'}</span>
-                    <button type="button" className="btn-text is-small" onClick={() => goFix(k, 'intake', n.outcome ? 'h-needs' : 'out-' + n.id)}>Change<span className="sr-only"> {n.name}</span></button>
+                    <button type="button" className="btn-text is-small" onClick={() => goFix(k, 'intake', 'out-' + n.id)}>Change<span className="sr-only"> {n.name}</span></button>
                   </div>
                   {help.length ? (
                     <ul className="asc-review-help">

@@ -4,7 +4,8 @@ import { usePref } from '../../state/store.jsx';
 import { useStarred, useMyActions, useMyNotes, useClientsById, useSession } from '../../state/data.js';
 import { Link } from '../../router.jsx';
 import { Segmented, Loaded, Table } from '../../ui/controls.jsx';
-import { AscStatus, FlagChips, StatusPill } from '../asc/parts.jsx';
+import { AscStatus, FlagChips, StatusPill, RowActions } from '../asc/parts.jsx';
+import { useStartContact } from '../asc/Start.jsx';
 import { usDate } from '../../data/asc.js';
 import { ActionRow, NoteRow, StarButton, CopyButton, clientRoute } from '../../ui/records.jsx';
 import { byDueAsc, displayName, fullName, isOverdue, sortKey } from '../../lib.js';
@@ -15,7 +16,7 @@ const PER_PAGE = 10;
 // Starred clients as a table (v5): where each stands with ASC, when they were last contacted, their last event and
 // what's flagged. The star works as in ClientView.
 // Compact (v5.1): four to a page, one line each, so Recent Action Items and Recent Case Notes show without scrolling.
-const STAR_SPEC = { grid: '40px minmax(140px,1.3fr) minmax(130px,1fr) minmax(150px,1.1fr) minmax(190px,1.3fr) minmax(170px,1.6fr)', min: 860 };
+const STAR_SPEC = { grid: '36px minmax(120px,1fr) minmax(124px,.9fr) minmax(180px,1.2fr) minmax(184px,1.2fr) minmax(184px,1.4fr)', min: 860 };
 const STAR_PAGE = 4;
 function StarredTable({ scope }) {
   const { query, clients } = useStarred();
@@ -53,9 +54,10 @@ function StarredTable({ scope }) {
                 <div className="td is-tight" role="cell"><StarButton client={c} /></div>
                 <div className="td" role="cell"><Link className="link-btn" to={a ? { page: 'client', id: c.id, sub: 'tab', tab: 'asc' } : clientRoute(c.id)}>{displayName(c)}</Link></div>
                 <div className="td" role="cell"><AscStatus asc={a} plain /></div>
-                <div className="td" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
+                <div className="td is-nowrap" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
                 <div className="td star-event" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
-                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
+                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}
+                  <StarActions c={c} /></div>
               </div>
             );
           })}
@@ -64,6 +66,16 @@ function StarredTable({ scope }) {
         <div className="empty-state"><Icon name="star" size={28} /><strong>No starred clients yet</strong><span>Star a client from search or their profile to keep them here.</span></div>
       ))}</Loaded>
     </section>
+  );
+}
+// v5.3: start a contact with a starred client from their row.
+export function StarActions({ c }) {
+  const start = useStartContact(c.id);
+  return (
+    <RowActions label={'Actions for ' + fullName(c)}>
+      <button type="button" className="btn-outline is-small" onClick={() => start('phone')}><Icon name="phone" size={14} />Call<span className="sr-only"> {fullName(c)}</span></button>
+      <button type="button" className="btn-outline is-small" onClick={() => start('person')}><Icon name="door" size={14} />In Person<span className="sr-only"> with {fullName(c)}</span></button>
+    </RowActions>
   );
 }
 const ago = (iso) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };

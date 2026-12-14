@@ -37,6 +37,13 @@ function SaveState({ status, retry }) {
   );
 }
 
+// v5.3: a quiet note of where saving is. Not announced: it changes on every keystroke. Failures still are.
+function SavedNote({ status }) {
+  if (status === 'error' || status === 'refused') return null;
+  const busy = status === 'editing' || status === 'saving';
+  return <span className={'asc-saved' + (busy ? ' is-busy' : '')}>{busy ? 'Saving…' : <><Icon name="checkSmall" size={13} />Saved</>}</span>;
+}
+
 function ContactHead({ k, status, retry, edit }) {
   const c = k.client;
   const title = c ? c.first + ' ' + c.last : k.identity === 'unverified' ? k.unverifiedName || 'Unverified client' : k.path === 'anon' ? 'Anonymous contact' + (k.anon.name ? ': ' + k.anon.name : '') : 'New contact';
@@ -48,7 +55,7 @@ function ContactHead({ k, status, retry, edit }) {
         <div className="avatar">{c ? <span className="asc-initials">{initials(c)}</span> : <Icon name={channelIcon(k.channel)} size={24} />}</div>
         <div>
           <div className="client-name"><h1>{title}</h1></div>
-          <div className="tags"><span className={'tag' + (c ? ' is-good' : ' is-quiet')}>{idTag}</span><span className={'status ' + EVENT_STATUS_TONE[es]}>{EVENT_STATUS[es]}</span></div>
+          <div className="tags"><span className={'tag' + (c ? ' is-good' : ' is-quiet')}>{idTag}</span><span className={'status ' + EVENT_STATUS_TONE[es]}>{EVENT_STATUS[es]}</span>{k.status === 'open' && !k.correction && <SavedNote status={status} />}</div>
         </div>
       </div>
       <dl className="ids">
