@@ -9,12 +9,13 @@ import { useModalControls } from '../../state/modal.js';
 import { useContactHistory, useContact, useAscMutations } from '../../state/asc.js';
 import { navigate } from '../../router.jsx';
 import { newNeed } from './Intake.jsx';
-import { URGENT_DESTINATIONS, URGENT_HOWS, CRISIS, OPEN, usDate, clockTime, shown, minutesText } from '../../data/asc.js';
+import { URGENT_DESTINATIONS, URGENT_HOWS, CRISIS, OPEN, usDate, clockTime, shown, minutesText, unitsFor } from '../../data/asc.js';
 import { channelIcon, channelLabel, Badge } from './parts.jsx';
 import { ContactRecord } from './Record.jsx';
 import { ActionStatus, CallButton, ResolveNeed } from './Outreach.jsx';
 
-const IX_SPEC = { grid: 'minmax(150px,2fr) minmax(130px,1.6fr) minmax(110px,1.2fr) minmax(100px,1fr) 64px minmax(90px,1fr)', min: 700 };
+const IX_SPEC = { grid: 'minmax(150px,2fr) minmax(130px,1.6fr) minmax(110px,1.2fr) minmax(100px,1fr)', min: 560 };
+const TIME_SPEC = { grid: 'minmax(160px,2fr) 90px 70px minmax(100px,1fr)', min: 420 };
 const KIND = { 'Open need': 'is-need', 'Action item': 'is-action' };
 
 function ContactEvent({ c, defaultOpen }) {
@@ -42,17 +43,31 @@ function ContactEvent({ c, defaultOpen }) {
             <div className="asc-span">
               <h4 className="field-label">Service interactions</h4>
               <Table label={'Service interactions on ' + c.ref} spec={IX_SPEC} empty="None documented."
-                head={['Resource or hand-off', 'Referred to', 'Type', 'How', 'Time', 'Place'].map((h) => <div className="th" role="columnheader" key={h}>{h}</div>)}>
+                head={['Resource or hand-off', 'Referred to', 'Service', 'How'].map((h) => <div className="th" role="columnheader" key={h}>{h}</div>)}>
                 {c.interactions.map((x) => (
                   <div className="tr is-row is-ruled" role="row" key={x.id}>
                     <div className="td" role="cell">{shown(x.what)}</div>
                     <div className="td" role="cell">{x.referral ? <>{x.referral.name}{x.referral.site && x.referral.site !== x.referral.name ? <small>{x.referral.site}</small> : null}{x.referral.phone ? <small>{x.referral.phone}</small> : null}</> : '—'}</div>
                     <div className="td" role="cell">{shown(x.type)}</div>
-                    <div className="td" role="cell">{shown(x.how)}</div><div className="td" role="cell">{minutesText(x) || '—'}</div><div className="td" role="cell">{shown(x.place)}</div>
+                    <div className="td" role="cell">{shown(x.how)}</div>
                   </div>
                 ))}
               </Table>
             </div>
+            {/* v5.11: time is logged once for each service string */}
+            {c.record && c.record.time.length > 0 && (
+              <div className="asc-span">
+                <h4 className="field-label">Time by service</h4>
+                <Table label={'Time by service on ' + c.ref} spec={TIME_SPEC} empty="No time logged."
+                  head={['Service', 'Time', 'Units', 'Place'].map((h) => <div className="th" role="columnheader" key={h}>{h}</div>)}>
+                  {c.record.time.map((t) => (
+                    <div className="tr is-row is-ruled" role="row" key={t.id}>
+                      <div className="td" role="cell">{shown(t.service)}</div><div className="td" role="cell">{minutesText(t) || '—'}</div><div className="td" role="cell">{unitsFor(t.min) || '—'}</div><div className="td" role="cell">{t.place ? shown(t.place) : '—'}</div>
+                    </div>
+                  ))}
+                </Table>
+              </div>
+            )}
             {c.notes.length > 0 && <div className="asc-span"><h4 className="field-label">Case note · {c.staffName}</h4>{c.notes.map((n) => <p key={n}>{n}</p>)}</div>}
             {c.record && (
               <div className="asc-span">

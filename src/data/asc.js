@@ -122,7 +122,9 @@ export const SITES = ['Mercy Behavioral Health', 'Steel Valley Recovery Center',
 // Switching between phone and in person: interactions logged as Telephone become Office, and back.
 export function channelPatch(contact, channel) {
   const swap = { [PLACES[0]]: defaultPlace(channel), [PLACES[1]]: defaultPlace(channel) };
-  return { channel, site: channel === 'person' ? contact.site || SITES[0] : '', interactions: contact.interactions.map((x) => ({ ...x, place: swap[x.place] || x.place })) };
+  // v5.11: in person, the coordinator types the provider where it happened (no default); time logged as Telephone
+  // becomes Office, and back.
+  return { channel, site: channel === 'person' ? contact.site || '' : '', time: (contact.time || []).map((t) => ({ ...t, place: swap[t.place] || t.place })) };
 }
 export function howFor(channel, how) {
   if (channel !== 'person') return how;
@@ -222,18 +224,57 @@ export function followUpPlan(contact, firstName) {
 
 // ------------------------------------------------------------------ interactions and reporting
 export const unitsFor = (min) => { const m = Number(min); return m > 0 ? Math.ceil(m / 15) : 0; };
+// v5.11: a piece of help only needs to say what was given. Time and place moved to the service strings.
 export function missingFor(ix) {
+  return String(ix.what || '').trim() ? [] : ['what was given'];
+}
+
+// v5.11: time is logged in Wrap Up for each service string, not for each piece of help. A coordinator can spend time
+// on several needs under one service string, and the state counts it once, so minutes are combined per string.
+// SERVICES are the service strings. Placeholders until the list from the state is in (the same five as before).
+export const SERVICES = IX_TYPES;
+const slug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// The rows to show: what's been logged, then any service string the help uses that has no time yet.
+export function timeRows(k) {
+  const rows = (k.time || []).slice();
+  k.interactions.forEach((x) => {
+    if (x.type && !rows.some((r) => r.service === x.type)) rows.push({ id: 't-' + slug(x.type), service: x.type, range: '', min: '', place: defaultPlace(k.channel), derived: true });
+  });
+  return rows;
+}
+export const timeUsedBy = (k, service) => k.interactions.filter((x) => x.type === service);
+export function timeMissing(r) {
   const m = [];
-  if (!String(ix.what || '').trim()) m.push('what was given');
-  if (!(Number(ix.min) > 0)) m.push('minutes');
-  if (!ix.place) m.push('place of service');
+  if (!(Number(r.min) > 0)) m.push('time');
+  if (!r.place) m.push('place of service');
   return m;
 }
-export const serviceCode = (type) => { const m = /T1016\w+/.exec(type || ''); return m ? m[0] : '[TBD]'; };
-export function totals(interactions) {
+export function timeTotals(k) {
+  const rows = timeRows(k);
   let min = 0, units = 0, incomplete = 0;
-  interactions.forEach((x) => { min += Number(x.min) > 0 ? Number(x.min) : 0; units += unitsFor(x.min); if (missingFor(x).length) incomplete++; });
-  return { count: interactions.length, min, units, incomplete };
+  rows.forEach((r) => { min += Number(r.min) > 0 ? Number(r.min) : 0; units += unitsFor(r.min); if (timeMissing(r).length) incomplete++; });
+  return { rows, count: rows.length, min, units, incomplete };
+}
+// Older contacts logged time on each piece of help: their minutes are added up for each service string, keeping
+// the first place of service given.
+export function timeFromHelp(interactions) {
+  const out = [];
+  interactions.forEach((x) => {
+    if (!x.type || !(Number(x.min) > 0 || x.place)) return;
+    let r = out.find((y) => y.service === x.type);
+    if (!r) { r = { id: 't-' + slug(x.type), service: x.type, range: '', min: '', place: '' }; out.push(r); }
+    const m = (Number(r.min) || 0) + (Number(x.min) > 0 ? Number(x.min) : 0);
+    r.min = m ? String(m) : '';
+    r.range = m ? 'custom' : '';
+    if (!r.place && x.place) r.place = x.place;
+  });
+  return out;
+}
+export const serviceCode = (type) => { const m = /T1016\w+/.exec(type || ''); return m ? m[0] : '[TBD]'; };
+// Counts for a contact: pieces of help, and the time logged across its service strings.
+export function totals(k) {
+  const t = timeTotals(k);
+  return { count: k.interactions.length, min: t.min, units: t.units, incomplete: t.incomplete + k.interactions.filter((x) => missingFor(x).length).length };
 }
 export const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 export const totalsText = (t) => plural(t.count, 'interaction', 'interactions') + ' · ' + t.min + ' min · ' + plural(t.units, 'unit', 'units');
@@ -243,16 +284,16 @@ export const totalsText = (t) => plural(t.count, 'interaction', 'interactions') 
 export function overtime(contact, now) {
   const length = minutesBetween(contact.startedAt, contact.endedAt || now || new Date().toISOString());
   // A range counts at its low end here, so picking "15–30" for a 20-minute call isn't flagged.
-  const documented = contact.interactions.reduce((s, x) => s + (MIN_RANGES[x.range] ? MIN_RANGES[x.range].low : Number(x.min) > 0 ? Number(x.min) : 0), 0);
+  const documented = timeRows(contact).reduce((s, x) => s + (MIN_RANGES[x.range] ? MIN_RANGES[x.range].low : Number(x.min) > 0 ? Number(x.min) : 0), 0);
   return documented > length + 5 ? { documented, length } : null;
 }
 
 // What still blocks state reporting for an identified contact; empty when it is ready.
 export function reportingIssues(contact) {
   const out = [];
-  const t = totals(contact.interactions);
-  if (!t.count) out.push({ id: 'none', step: 'intake', anchor: 'h-needs', title: 'No help documented.', text: 'Add what you did for them under a need on Intake.' });
-  else if (t.incomplete) out.push({ id: 'ix', step: 'wrap-up', anchor: 'h-state', title: 'Time or place of service missing', text: 'for ' + plural(t.incomplete, 'piece of help', 'pieces of help') + '.' });
+  const t = timeTotals(contact);
+  if (!t.count) out.push({ id: 'none', step: 'wrap-up', anchor: 'h-time', title: 'No time logged.', text: 'Add the time you spent under a service in Wrap Up.' });
+  else if (t.incomplete) out.push({ id: 'ix', step: 'wrap-up', anchor: 'h-time', title: 'Time or place of service missing', text: 'for ' + plural(t.incomplete, 'service', 'services') + '.' });
   if (contact.identity === 'unverified') out.push({ id: 'verify', step: 'intake', anchor: 'h-client', title: 'Identity not verified.', text: 'Name-only contacts are counted in ASC reports but not sent to the state.' });
   return out;
 }
@@ -273,7 +314,7 @@ export function stepState(contact) {
   const i = contact.intake;
   const screened = SCREENING.filter((q) => contact.screening[q.key]).length;
   return {
-    intake: !!i.safety && contact.needs.length > 0 && (screened === SCREENING.length || !needsScreening(contact)) && !!i.coverage && (!!i.found || !needsFound(contact)) && (contact.channel !== 'phone' || !!contact.logId)
+    intake: !!i.safety && contact.needs.length > 0 && (screened === SCREENING.length || !needsScreening(contact)) && !!i.coverage && (!!i.found || !needsFound(contact)) && (contact.channel !== 'phone' || !!contact.logId) && (contact.channel !== 'person' || !!String(contact.site || '').trim())
       && contact.needs.every((n) => n.outcome) && !contact.interactions.some((x) => missingFor(x).length),
     'wrap-up': contact.status === 'closed'
   };
@@ -347,16 +388,15 @@ export function summaryNote(k, staffName) {
   const concerns = SCREENING.filter((q) => isConcern(q, k.screening[q.key])).map((q) => lower(q.short));
   lines.push('Screening: ' + (!asked.length ? 'not asked.' : (concerns.length ? 'concerns with ' + concerns.join(', ') : 'no concerns') + ' (' + asked.length + ' of ' + SCREENING.length + ' asked).'));
   k.needs.forEach((n) => lines.push('Need: ' + n.name + ' (' + lower(n.urg || 'Routine') + '). Outcome: ' + lower(n.outcome || 'none chosen') + '.'));
-  k.interactions.filter((x) => x.what).forEach((x) => lines.push('Interaction: ' + x.what + '. ' + [plain(x.type), lower(x.how), minutesText(x), unitsFor(x.min) ? plural(unitsFor(x.min), 'unit', 'units') : ''].filter(Boolean).join(', ') + '.' + (x.referral && x.referral.name ? ' Referred to ' + x.referral.name + (x.referral.site && x.referral.site !== x.referral.name ? ', ' + x.referral.site : '') + (x.referral.phone ? ' (' + x.referral.phone + ')' : '') + '.' : '') + (x.notes ? ' ' + x.notes.trim() : '')));
+  k.interactions.filter((x) => x.what).forEach((x) => lines.push('Interaction: ' + x.what + '. ' + [plain(x.type), lower(x.how)].filter(Boolean).join(', ') + '.' + (x.referral && x.referral.name ? ' Referred to ' + x.referral.name + (x.referral.site && x.referral.site !== x.referral.name ? ', ' + x.referral.site : '') + (x.referral.phone ? ' (' + x.referral.phone + ')' : '') + '.' : '') + (x.notes ? ' ' + x.notes.trim() : '')));
+  // v5.11: time, once for each service string
+  timeRows(k).filter((t) => Number(t.min) > 0).forEach((t) => lines.push('Time: ' + plain(t.service) + (serviceCode(t.service) !== '[TBD]' ? ' (' + serviceCode(t.service) + ')' : '') + ', ' + minutesText(t) + ', ' + plural(unitsFor(t.min), 'unit', 'units') + (t.place ? ', ' + lower(plain(t.place)) : '') + '.'));
   if (k.clientId) {
     if (k.followUp.ok === 'Yes') { const p = followUpPlan(k, ''); lines.push('Follow-up: OK by ' + lower(k.followUp.how) + '. 7-day on ' + usDate(p[0].due) + ', 90-day on ' + usDate(p[1].due) + '.'); }
     else lines.push(k.followUp.ok === 'No' ? 'Follow-up: declined.' : 'Follow-up: not asked.');
   }
-  if (k.channel === 'person') {
-    const o = k.onsite;
-    const bits = [o.idCheck && o.idCheck !== 'None shown' ? 'ID checked (' + lower(o.idCheck) + ')' : 'no ID shown', o.consentSigned ? 'consent signed' : '', o.docs.length ? plural(o.docs.length, 'document', 'documents') + ' scanned' : ''].filter(Boolean);
-    lines.push('In person at ' + (k.site || 'the site') + ': ' + bits.join(', ') + '.');
-  }
+  // v5.11: in person is a Type, with the provider where it happened. On-site steps are hidden for the MVP.
+  if (k.channel === 'person') lines.push('In person at ' + (k.site || 'a provider not given') + '.');
   if (!k.clientId) lines.push(k.identity === 'unverified' ? 'Not verified in MCI yet.' : 'Anonymous. Reference number ' + k.ref + '.');
   lines.push('Event ID ' + k.ref + (k.logId ? ' · ' + (k.channel === 'person' ? 'Visit ID ' : 'Call Log ID ') + k.logId : '') + '.');
   return lines.join('\n');

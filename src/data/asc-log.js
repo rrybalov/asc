@@ -63,6 +63,17 @@ export function describePatch(k, patch) {
     });
     Object.values(before).forEach((x) => add('ix.' + x.id + '.removed', 'Interaction removed: ' + (shown(x.what) || 'untitled')));
   }
+  // v5.11: time for each service string
+  if (Array.isArray(patch.time)) {
+    const before = {}; (k.time || []).forEach((t) => { before[t.service] = t; });
+    patch.time.forEach((t) => {
+      const b = before[t.service] || {};
+      if (t.min !== b.min) add('time.' + t.id + '.min', 'Time for ' + shown(t.service) + ': ' + (Number(t.min) > 0 ? t.min + ' min' : 'none'));
+      if (t.place !== b.place && b.service) add('time.' + t.id + '.place', 'Place of service for ' + shown(t.service) + ': ' + val(t.place));
+      delete before[t.service];
+    });
+    Object.values(before).forEach((t) => add('time.' + t.id + '.removed', 'Time removed for ' + shown(t.service)));
+  }
   if (patch.followUp) Object.keys(FOLLOW).forEach((f) => {
     if (f in patch.followUp && patch.followUp[f] !== k.followUp[f]) add('follow.' + f, f === 'ok' ? (patch.followUp.ok === 'Yes' ? 'Follow-up: OK to follow up' : patch.followUp.ok === 'No' ? 'Follow-up: declined' : 'Follow-up: cleared') : FOLLOW[f] + ': ' + val(patch.followUp[f]));
   });
@@ -116,6 +127,7 @@ export function backfillLog(k) {
   else if (k.path === 'anon') lines.push({ key: 'path', text: 'Chose to stay anonymous' });
   if (k.followUp && k.followUp.ok) lines.push({ key: 'follow.ok', text: k.followUp.ok === 'Yes' ? 'Follow-up: OK to follow up' : 'Follow-up: declined' });
   k.interactions.forEach((x) => lines.push({ key: 'ix.' + x.id, text: 'Interaction added: ' + shown(x.what) + (x.min ? ', ' + x.min + ' min' : '') }));
+  (k.time || []).filter((t) => Number(t.min) > 0).forEach((t) => lines.push({ key: 'time.' + t.id, text: 'Time for ' + shown(t.service) + ': ' + t.min + ' min' }));
   k.needs.filter((n) => n.outcome).forEach((n) => lines.push({ key: 'need.' + n.id + '.outcome', text: 'Outcome for ' + n.name + ': ' + n.outcome }));
   if (k.status === 'closed') lines.push({ key: 'close', text: k.closedKind === 'urgent' && k.urgent ? 'Closed as a transfer to ' + shown(k.urgent.dest) : 'Closed the contact' });
   const start = new Date(k.startedAt).getTime();

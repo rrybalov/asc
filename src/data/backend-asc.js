@@ -2,7 +2,7 @@
 // follow-ups, and contact history. Like backend.js, these run in the browser's sample-data source and in
 // tools/mock-api.mjs. docs/API.md describes the endpoints.
 import { NotFound, BadRequest, Forbidden, summary, fullRecord, newId, createNote } from './backend.js';
-import { followUpPlan, clientFlags, isConcern, PH_V55, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
+import { followUpPlan, clientFlags, isConcern, PH_V55, timeRows, timeFromHelp, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
 const DISCHARGE_REASONS_SET = new Set(DISCHARGE_REASONS);
 import { describePatch, appendLog, backfillLog } from './asc-log.js';
 import { ASC_ENROLLMENT } from './asc-seed.js';
@@ -12,8 +12,13 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); };
 
+// v5.11: time moves from each piece of help to the contact's service strings, the minutes added up for each.
+function migrateV511(db) {
+  db.ascV511 = 1;
+  (db.contacts || []).forEach((k) => { if (!Array.isArray(k.time)) k.time = timeFromHelp(k.interactions || []); });
+}
 // v5.5: physical health is asked like mental health ("Any physical health concerns?" Yes/No/Skip), and every need
 // left open becomes an action item for the coordinator who handled it, so Next steps is made of action items.
 function migrateV55(db) {
@@ -168,7 +173,7 @@ const clientName = (c) => (c ? c.first + ' ' + c.last : '');
 
 function contactSummary(db, k) {
   const c = k.clientId ? db.clients.find((x) => x.id === k.clientId) : null;
-  const t = totals(k.interactions);
+  const t = totals(k);
   return {
     id: k.id, ref: k.ref, channel: k.channel, site: k.site, startedAt: k.startedAt, endedAt: k.endedAt, status: k.status, closedKind: k.closedKind,
     staff: k.staff, clientId: k.clientId, identity: k.identity, path: k.path, clientName: clientName(c) || (k.identity === 'unverified' ? k.unverifiedName : ''),
@@ -222,7 +227,8 @@ export function createContact(db, body = {}) {
   const k = {
     id: newId('k'), ref: 'EV-26-' + String(n).padStart(6, '0'), channel,
     // A call's Call Log ID comes from the phone system and is typed in; a visit's ID is made here.
-    logId: channel === 'person' ? visitId(n) : '', site: channel === 'person' ? (body.site || 'Mercy Behavioral Health') : '',
+    // v5.11: in person has no ID; the provider where it happened is typed in.
+    logId: '', site: channel === 'person' ? String(body.site || '') : '',
     startedAt: new Date().toISOString(), endedAt: null, status: 'open', closedKind: null, staff: db.userId,
     clientId: null, identity: null, candidateId: null, possibleClientId: null, path: null, group: '', priorRefs: [], linkedPrior: null,
     anon: { name: '', last: '', zip: '', county: 'Allegheny', language: 'English' }, unverifiedName: '', unverifiedFirst: '', unverifiedLast: '',
@@ -230,7 +236,7 @@ export function createContact(db, body = {}) {
     fresh: true, direction: body.direction === 'out' ? 'out' : 'in', purpose: null,
     reach: blankReach(), demo: blankDemo(), identifiedIn: null,
     screening: { mh: null, ph: null, house: null, food: null, su: null },
-    needs: [], interactions: [], followUp: { ok: null, how: 'Phone call', time: '' }, onsite: { idCheck: null, consentSigned: '', docs: [] },
+    needs: [], interactions: [], time: [], followUp: { ok: null, how: 'Phone call', time: '' }, onsite: { idCheck: null, consentSigned: '', docs: [] },
     notes: [], actions: [], links: [], urgent: null, abandoned: null, correction: null, corrections: [], log: [], reminderId: null, createdAt: new Date().toISOString()
   };
   appendLog(k, [{ key: 'start', text: channel === 'person' ? 'Started an in-person visit at ' + k.site : k.direction === 'out' ? 'Started an outreach call' : 'Started a phone call' }], db.userId);
@@ -312,12 +318,12 @@ function syncFollowUps(db, k) {
 }
 
 const SECTIONS = ['intake', 'screening', 'followUp', 'onsite', 'anon', 'reach', 'demo'];
-const LISTS = ['needs', 'interactions', 'notes', 'actions'];
+const LISTS = ['needs', 'interactions', 'time', 'notes', 'actions'];
 
 // What can still change once a contact is closed: case notes and action items (and their links).
 const AFTER_CLOSE = ['notes', 'actions', 'addLinks', 'removeLinks'];
 // What a supervisor can correct on a closed contact. Who the contact is (identity, links) stays as closed.
-const CORRECTABLE = ['intake', 'screening', 'needs', 'interactions', 'followUp', 'onsite', 'anon', 'reach', 'demo', 'site', 'channel', 'dropIxLinks'];
+const CORRECTABLE = ['intake', 'screening', 'needs', 'interactions', 'time', 'followUp', 'onsite', 'anon', 'reach', 'demo', 'site', 'channel', 'dropIxLinks'];
 const text = (v, max) => String(v == null ? '' : v).slice(0, max);
 const cleanSection = (v) => {
   const out = {};
@@ -331,6 +337,11 @@ const cleanMin = (v) => { const t = text(v, 6).trim(); const m = Number(t); retu
 const cleanReferral = (r) => (!r || typeof r !== 'object' || !text(r.name, 200) ? null
   : { providerId: text(r.providerId, 60), facilityId: text(r.facilityId, 80), name: text(r.name, 200), site: text(r.site, 200), phone: text(r.phone, 40), address: text(r.address, 300) });
 // A range sets the minutes to its top (so units come out right); "custom" keeps the minutes typed.
+// v5.11: time for one service string on a contact.
+const cleanTime = (t) => {
+  const range = MIN_RANGES[t.range] || t.range === 'custom' ? t.range : '';
+  return { id: text(t.id, 60), service: text(t.service, 160), range, min: MIN_RANGES[range] ? String(MIN_RANGES[range].min) : cleanMin(t.min), place: text(t.place, 120) };
+};
 const cleanIx = (x) => {
   const range = MIN_RANGES[x.range] || x.range === 'custom' ? x.range : '';
   return { id: text(x.id, 40), what: text(x.what, 300), need: text(x.need, 40), type: text(x.type, 120), how: text(x.how, 60), range, min: MIN_RANGES[range] ? String(MIN_RANGES[range].min) : cleanMin(x.min), place: text(x.place, 120), notes: text(x.notes, 4000), referral: cleanReferral(x.referral) };
@@ -341,7 +352,8 @@ export function updateContact(db, id, patch = {}) {
   const k = findContact(db, id);
   if (k.status === 'closed') {
     // A Call Log ID can still be added to a closed call that has none.
-    const allowed = (k.correction ? AFTER_CLOSE.concat(CORRECTABLE) : AFTER_CLOSE).concat(k.channel === 'phone' && !k.logId ? ['logId'] : []);
+    // A Call Log ID, or an in-person contact's provider, can still be added after closing when it was left out.
+    const allowed = (k.correction ? AFTER_CLOSE.concat(CORRECTABLE) : AFTER_CLOSE).concat(k.channel === 'phone' && !k.logId ? ['logId'] : []).concat(k.channel === 'person' && !String(k.site || '').trim() ? ['site'] : []);
     const blocked = Object.keys(patch).filter((key) => allowed.indexOf(key) < 0);
     if (blocked.length) throw new BadRequest(k.correction ? 'Who the contact is can’t change in a correction.' : 'This contact is closed. Only case notes and action items can be added.');
     if (k.correction) Object.keys(patch).filter((key) => CORRECTABLE.indexOf(key) >= 0 && k.correction.changed.indexOf(key) < 0).forEach((key) => k.correction.changed.push(key));
@@ -352,7 +364,7 @@ export function updateContact(db, id, patch = {}) {
   LISTS.forEach((s) => {
     if (!Array.isArray(patch[s])) return;
     const list = patch[s].filter((x) => x && typeof x === 'object').slice(0, 100);
-    k[s] = s === 'needs' ? list.map(cleanNeed) : s === 'interactions' ? list.map(cleanIx) : list;
+    k[s] = s === 'needs' ? list.map(cleanNeed) : s === 'interactions' ? list.map(cleanIx) : s === 'time' ? list.map(cleanTime).filter((t) => t.service) : list;
   });
   // Links are added and removed one at a time, so two screens saving at once can't drop each other's.
   if (Array.isArray(patch.addLinks)) patch.addLinks.forEach((l) => { if (l && l.actionId && !k.links.some((x) => x.actionId === l.actionId)) k.links.push({ actionId: String(l.actionId), ixId: l.ixId ? String(l.ixId) : null, auto: null }); });
@@ -362,15 +374,20 @@ export function updateContact(db, id, patch = {}) {
   const recordChanged = patch.reach && k.clientId ? saveAscAddress(db, k) : null;
   if ('channel' in patch) {
     k.channel = patch.channel === 'person' ? 'person' : 'phone';
-    if (k.channel === 'person' && !/^VS-/.test(k.logId)) k.logId = visitId(Number(k.ref.slice(-6)));
-    if (k.channel === 'phone' && /^VS-/.test(k.logId)) k.logId = '';
+    // v5.11: in person there's no Call Log ID; going back to phone, the coordinator types it in.
+    if (k.channel === 'person') k.logId = '';
+    else if (/^VS-/.test(k.logId)) k.logId = '';
   }
   if ('logId' in patch && k.channel === 'phone') {
     const id = text(patch.logId, 40).trim();
     if (id !== k.logId) lines.push({ key: 'logId', text: id ? 'Call Log ID: ' + id : 'Cleared the Call Log ID' });
     k.logId = id;
   }
-  if ('site' in patch) k.site = String(patch.site || '');
+  if ('site' in patch) {
+    const site = text(patch.site, 200);
+    if (site.trim() !== String(k.site || '').trim()) lines.push({ key: 'site', text: site.trim() ? 'Took place at ' + site.trim() : 'Cleared where it took place' });
+    k.site = site;
+  }
   if ('path' in patch) k.path = patch.path === 'anon' || patch.path === 'client' ? patch.path : null;
   if ('candidateId' in patch) {
     const cand = patch.candidateId ? findClient(db, patch.candidateId) : null;
@@ -497,7 +514,7 @@ function saveAscAddress(db, k) {
   return c;
 }
 
-const visitId = (n) => 'VS-0912-' + String(4000 + n);
+
 const MCI = (db) => 'R' + String(1100000000 + db.clients.length * 7919 + db.contactSeq).slice(-10);
 
 // Puts the contact on a client's record: an existing client (`clientId`) or one registered now (`newClient`).
@@ -580,7 +597,7 @@ export function syncAscService(db, c) {
   c.services = (c.services || []).filter((s) => s.id !== 'asc');
   c.services.unshift({ id: 'asc', service: ASC_SERVICE, area: 'Service Coordination', program: 'Service Coordination', first, last, added: first, all: [ASC_PROVIDER], grouped: [ASC_PROVIDER] });
   c.instances = (c.instances || []).filter((i) => i.service !== ASC_SERVICE).concat(mine.map((x) => {
-    const t = totals(x.interactions);
+    const t = totals(x);
     return { service: ASC_SERVICE, provider: ASC_PROVIDER, facility: x.channel === 'person' ? x.site || 'ASC site' : 'ASC call center', program: 'Service Coordination', dx: '—', units: String(t.units), rate: 'TBD', rateType: 'Per 15 min', cost: 'TBD', status: x.status === 'open' ? 'Active' : 'Pending', first: usOf(new Date(x.startedAt)), last: usOf(new Date(x.endedAt || x.startedAt)) };
   }));
 }
@@ -592,7 +609,7 @@ export function closeContact(db, id, body = {}) {
   if (body.logId != null && k.channel === 'phone') k.logId = text(body.logId, 40).trim();
   // v5.2: nothing stops a contact closing. What's missing is recorded on it (`incomplete`) and shown wherever it's
   // listed, so it can be finished later. Needs with no outcome are kept open.
-  const gaps = { logId: k.channel === 'phone' && !k.logId, needs: false, outcomes: [] };
+  const gaps = { logId: k.channel === 'phone' && !k.logId, site: k.channel === 'person' && !String(k.site || '').trim(), needs: false, outcomes: [] };
   if (body.abandoned) {
     const a = body.abandoned;
     if (!ABANDON_REASONS.includes(a.reason)) throw new BadRequest('Choose how it ended.');
@@ -612,7 +629,7 @@ export function closeContact(db, id, body = {}) {
   }
   k.status = 'closed';
   k.endedAt = new Date().toISOString();
-  if (gaps.logId || gaps.needs || gaps.outcomes.length) k.incomplete = gaps; else delete k.incomplete;
+  if (gaps.logId || gaps.site || gaps.needs || gaps.outcomes.length) k.incomplete = gaps; else delete k.incomplete;
   const missing = incompleteOf(k);
   appendLog(k, [{ key: 'close', text: (k.closedKind === 'urgent' ? 'Closed as a transfer to ' + shown(k.urgent.dest) + ' (' + k.urgent.how.split(':')[0].toLowerCase() + ')' : k.closedKind === 'abandoned' ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Closed the contact') + (missing.length ? '. Closed without: ' + missing.join('; ') : '') }], db.userId);
   // The automatic summary: a case note on the client's record, or on the contact while the person is anonymous.
@@ -651,6 +668,7 @@ export function incompleteOf(k) {
   if (!g) return [];
   const out = [];
   if (g.logId && k.channel === 'phone' && !k.logId) out.push('Call Log ID');
+  if (g.site && k.channel === 'person' && !String(k.site || '').trim()) out.push('Provider where it took place');
   if (g.needs && !k.needs.length) out.push('No needs recorded');
   const kept = k.needs.filter((n) => (g.outcomes || []).includes(n.id) && n.outcome === OPEN && !n.resolvedAt);
   if (kept.length) out.push('No outcome chosen for ' + kept.map((n) => n.name).join(', ') + ' (kept open)');
@@ -706,7 +724,7 @@ export function startCorrection(db, id, body = {}) {
   return { contact: full(db, k), notes: [] };
 }
 
-const FIELD_NAMES = { intake: 'intake', screening: 'screening', needs: 'needs and outcomes', interactions: 'interactions', followUp: 'follow-up', onsite: 'on-site steps', anon: 'anonymous details', site: 'site', channel: 'contact type', dropIxLinks: 'interactions' };
+const FIELD_NAMES = { intake: 'intake', screening: 'screening', needs: 'needs and outcomes', interactions: 'interactions', time: 'time by service', followUp: 'follow-up', onsite: 'on-site steps', anon: 'anonymous details', site: 'site', channel: 'contact type', dropIxLinks: 'interactions' };
 export function finishCorrection(db, id) {
   ensure(db);
   const k = findContact(db, id);
@@ -769,7 +787,7 @@ export function contactHistory(db, q = {}) {
       screening: SCREENING.filter((s) => x.screening[s.key]).map((s) => s.label + ': ' + x.screening[s.key]),
       minutes: x.endedAt ? Math.round((new Date(x.endedAt) - new Date(x.startedAt)) / 60000) : 0,
       // The full record, for the opt-in view of everything the coordinator filled in, and the step-by-step log.
-      record: { id: x.id, ref: x.ref, channel: x.channel, direction: x.direction, purpose: x.purpose, site: x.site, startedAt: x.startedAt, endedAt: x.endedAt, status: x.status, closedKind: x.closedKind, staff: x.staff, identity: x.identity, unverifiedName: x.unverifiedName, path: x.path, anon: x.anon, intake: x.intake, screening: x.screening, needs: x.needs, interactions: x.interactions, followUp: x.followUp, onsite: x.onsite, urgent: x.urgent, corrections: x.corrections, log: x.log, clientId: x.clientId },
+      record: { id: x.id, ref: x.ref, channel: x.channel, direction: x.direction, purpose: x.purpose, site: x.site, startedAt: x.startedAt, endedAt: x.endedAt, status: x.status, closedKind: x.closedKind, staff: x.staff, identity: x.identity, unverifiedName: x.unverifiedName, path: x.path, anon: x.anon, intake: x.intake, screening: x.screening, needs: x.needs, interactions: x.interactions, time: x.time, followUp: x.followUp, onsite: x.onsite, urgent: x.urgent, corrections: x.corrections, log: x.log, clientId: x.clientId },
       totalsText: plural(x.interactions.length, 'interaction', 'interactions')
     }))
   };
@@ -932,14 +950,16 @@ export function stateReport(db, period) {
     const clientProblems = [];
     if (!c.dob) clientProblems.push('Date of birth missing');
     if (!c.gender) clientProblems.push('Gender missing');
-    if (!k.interactions.length) rows.push({ id: k.id + '-none', contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: '', date: isoDay(dayOf(k.startedAt)), units: 0, place: '', coordinator: staffLabel(db, k.staff), problems: ['No interactions documented'].concat(clientProblems) });
-    k.interactions.forEach((x) => {
+    // v5.11: one row for each service string on the contact, its minutes combined across needs.
+    const time = timeRows(k);
+    if (!time.length) rows.push({ id: k.id + '-none', contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: '', date: isoDay(dayOf(k.startedAt)), units: 0, place: '', coordinator: staffLabel(db, k.staff), problems: ['No time logged'].concat(clientProblems) });
+    time.forEach((x) => {
       const problems = clientProblems.slice();
       const units = unitsFor(x.min);
       if (!units) problems.push('Minutes missing');
       if (!x.place) problems.push('Place of service missing');
-      const code = /T1016\w+/.exec(x.type || '');
-      if (!code) problems.push('Service code not set for “' + shown(x.type) + '”');
+      const code = /T1016\w+/.exec(x.service || '');
+      if (!code) problems.push('Service code not set for “' + shown(x.service) + '”');
       rows.push({ id: k.id + '-' + x.id, contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: code ? code[0] : '', date: isoDay(dayOf(k.startedAt)), units, place: shown(x.place), coordinator: staffLabel(db, k.staff), problems });
     });
   });

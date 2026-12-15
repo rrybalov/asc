@@ -25,7 +25,7 @@ function check(name, ok, detail) {
 }
 async function part(name, fn) {
   section = name;
-  try { await fn(); } catch (e) { check('ran without throwing', false, String(e.message || e).split('\n')[0]); }
+  try { await fn(); } catch (e) { check('ran without throwing', false, String(e.message || e).split('\n').slice(0, process.env.E2E_VERBOSE ? 12 : 1).join(' | ')); }
 }
 const int = (s) => Number((String(s).match(/\((\d+)\)/) || [])[1]);
 const today = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc510.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc511.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -71,7 +71,7 @@ async function run(mode) {
     check('address defaults to #home', pg.url().endsWith('#home'));
     check('page title', (await pg.title()) === 'Home · ASC');
     check('the brand is ASC, with no CoLab picker', (await text('.sidebar .brand')) === 'ASC' && (await count('#choose-colab')) === 0);
-    check('start buttons on Home', (await count('.page-tools button:has-text("New Phone Call")')) === 1 && (await count('.page-tools button:has-text("New In-Person")')) === 1);
+    check('one start button on Home: New Contact (v5.11, no separate in-person start)', (await count('.page-tools button:has-text("New Contact")')) === 1 && (await count('button:has-text("New In-Person")')) === 0);
     const db = await source();
     check('65 clients in the data (64 plus Jayden Ruiz for ASC)', db.clients.length === 65, db.clients.length);
     check('notes and action items in the data', db.notes.length > 100 && db.actions.length > 80);
@@ -444,7 +444,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc510.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc510.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc511.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc511.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -768,7 +768,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc510.db', JSON.stringify(old));
+        localStorage.setItem('asc511.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -786,7 +786,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc510.db', JSON.stringify(old));
+        localStorage.setItem('asc511.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -810,7 +810,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc510.db', JSON.stringify(old));
+        localStorage.setItem('asc511.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -827,7 +827,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc510.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc511.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -898,16 +898,30 @@ async function run(mode) {
     check('staff gain roles', old.staff.find((x) => x.id === 'u4').role === 'ASC Supervisor' && old.staff.find((x) => x.id === 'u1').role === 'ASC Coordinator');
   });
 
+  const until = async (fn, ms = 4000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await pg.waitForTimeout(150); } return fn(); };
   const contactId = () => (pg.url().match(/#asc\/contact\/([^/]+)/) || [])[1];
   const contactOf = async (id) => (await source()).contacts.find((k) => k.id === id);
   const opt = (group, name) => pg.locator(`[aria-labelledby="${group}"]`).getByRole('button', { name, exact: true });
   // Time spent: a range, or Custom with exact minutes.
-  const setMin = async (ixId, min) => {
+  // v5.11: time is logged in Wrap Up for each service string. setTime sets it there for one service (on Wrap Up);
+  // setMin sets it for the service a piece of help uses, going to Wrap Up and back to the step it started on.
+  const timeRow = (service) => pg.locator('li.asc-time', { has: pg.locator('.asc-ix-title strong', { hasText: service.replace(/\s*\[[^\]]*\]/g, '').trim() }) });
+  const setTime = async (service, min) => {
+    const row = timeRow(service);
     const range = { 15: 'Under 15 min', 30: '15–30 min', 45: '30–45 min' }[min];
-    const group = pg.locator('[aria-labelledby="ix-' + ixId + '-time"]');
-    if (range) { await group.getByRole('button', { name: range }).click(); await pg.waitForTimeout(150); return; }
+    const group = row.locator('.asc-min-row [role="group"]').first();
+    if (range) { await group.getByRole('button', { name: range }).click(); await pg.waitForTimeout(200); return; }
     if ((await group.getByRole('button', { name: 'Custom' }).getAttribute('aria-pressed')) !== 'true') { await group.getByRole('button', { name: 'Custom' }).click(); await pg.waitForTimeout(150); }
-    await pg.fill('#ix-' + ixId + '-min', String(min));
+    await row.locator('input[type="number"]').fill(String(min)); await pg.waitForTimeout(150);
+  };
+  const setMin = async (ixId, min) => {
+    const back = pg.url();
+    const k = await contactOf(contactId());
+    const x = k.interactions.find((y) => y.id === ixId);
+    if (!back.endsWith('/wrap-up')) { await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-time'); }
+    await setTime(x.type, min);
+    await pg.waitForTimeout(500);
+    if (!back.endsWith('/wrap-up')) { await pg.locator('.asc-step[href$="/intake"]').click(); await pg.waitForSelector('#h-needs'); }
   };
   // v5.3: a finished need folds once you move on; Edit opens it again.
   const openNeed = async (needId) => {
@@ -930,9 +944,11 @@ async function run(mode) {
     for (const [q, a] of [['mh', 'Yes'], ['ph', 'No'], ['house', 'Yes, stable'], ['food', 'Sometimes'], ['su', 'No']]) await opt('q-' + q, a).click();
     await btn('Medical Assistance or HealthChoices', true).click(); await btn('School', true).click();
   };
+  // v5.11: one way in; in person is the Type in the header.
   const newCall = async (kind = 'phone') => {
-    await pg.locator('.page-tools').getByRole('button', { name: kind === 'phone' ? 'New Phone Call' : 'New In-Person' }).click();
-    await pg.waitForSelector(kind === 'phone' ? '#asc-logid' : '#asc-site');
+    await pg.locator('.page-tools').getByRole('button', { name: 'New Contact' }).click();
+    await pg.waitForSelector('#asc-logid');
+    if (kind === 'person') { await pg.selectOption('.client-head #asc-type', 'person'); await pg.waitForSelector('#asc-site'); }
     return contactId();
   };
 
@@ -964,10 +980,10 @@ async function run(mode) {
     await btn('Started').click();
     for (const page of ['#home', '#asc/next', '#my-action-items', '#my-case-notes', '#starred-clients', '#asc/closeouts']) {
       await go(page);
-      check('start buttons on ' + page, (await count('.page-tools button:has-text("New Phone Call")')) === 1);
+      check('start buttons on ' + page, (await count('.page-tools button:has-text("New Contact")')) === 1);
     }
     await go('#client/c4/overview');
-    check('and on a client’s profile, starting with them', (await count('.topbar button:has-text("New Phone Call")')) === 1);
+    check('and on a client’s profile, starting with them', (await count('.topbar button:has-text("New Contact")')) === 1);
     await go('#home');
   });
 
@@ -979,7 +995,7 @@ async function run(mode) {
     const k = await contactOf(kid);
     check('it has an event ID; the Call Log ID is typed in the header, and starts blank', /^EV-26-\d{6}$/.test(k.ref) && (await text('.client-head')).includes(k.ref) && k.logId === '' && (await count('.client-head #asc-logid')) === 1 && (await pg.inputValue('#asc-logid')) === '');
     check('two tabs: Intake and Wrap Up', (await pg.locator('.asc-step').allInnerTexts()).map((t) => t.replace(/\d/g, '').trim()).join('|') === 'Intake|Wrap Up');
-    check('no call chip or clock in the top bar; the type is with the IDs', (await count('.asc-live')) === 0 && (await text('.asc-channel')).includes('Phone call') && (await count('.asc-channel .asc-live-change')) === 1);
+    check('no call chip or clock in the top bar; the type is with the IDs, as a select (v5.11)', (await count('.asc-live')) === 0 && (await pg.inputValue('.client-head #asc-type')) === 'phone' && (await count('.asc-channel .asc-live-change')) === 0);
     check('a pinned progress bar: what’s done and what’s left', (await pg.locator('.asc-progress .asc-prog').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|') === 'Call Log ID|Safety|Caller|Client|Needs|Consent' && (await text('.asc-prog-next')).includes('left'));
     check('the header: IDs, who, and the event status', (await count('.client-head .tag')) === 1 && (await text('.client-head .status')) === 'In progress' && !(await text('.client-head')).includes('saved'));
     check('History is hidden until there is history', (await count('.topbar button:has-text("History")')) === 0);
@@ -1087,6 +1103,9 @@ async function run(mode) {
     const b = await addIx('211', 1);
     check('one piece of help per resource, each under its need', (await count('.asc-help')) === 2 && (await contactOf(kid)).interactions.length === 2 && (await contactOf(kid)).interactions[1].need === 'Food or other benefits');
     check('no state fields on Intake', (await count('#ix-' + a + '-type')) === 0 && (await count('#ix-' + a + '-place')) === 0);
+    // The first need has an outcome from its help, so it folded when work moved to the second; open it again.
+    check('the first need, finished, folded when work moved to the next', (await count('.asc-need-card.is-folded')) === 1);
+    await openNeed((await contactOf(kid)).needs[0].id);
     const first = pg.locator('.asc-help').first();
     await first.getByRole('button', { name: 'Add Reminder' }).click();
     await first.locator('input.is-block').fill('Call Maria to confirm the IBHS appointment');
@@ -1097,17 +1116,24 @@ async function run(mode) {
     await pg.waitForTimeout(600);
     check('the reminder shows on the help', (await first.locator('.asc-rem-list').innerText()).includes('Call Maria to confirm'));
     check('and in Action Items', (await text('aside.panel')).includes('Call Maria to confirm'));
-    check('the state’s fields are on the help itself: time to pick, codes folded into one line', (await count('[aria-labelledby="ix-' + a + '-time"]')) === 1 && (await count('#ix-' + a + '-type')) === 0 && (await text('#help-' + a + ' .asc-codes')).includes('Telephone'));
+    // v5.11: no time or place on a piece of help; its service and how are one line, folded until changed.
+    check('no time or place of service on the help', (await count('[aria-labelledby="ix-' + a + '-time"]')) === 0 && (await count('#ix-' + a + '-place')) === 0 && (await count('#ix-' + a + '-type')) === 0 && (await text('#help-' + a + ' .asc-codes')).includes('Information and resources'));
     await pg.locator('#help-' + a).getByRole('button', { name: /^Change/ }).click();
-    await pg.locator('#help-' + b).getByRole('button', { name: /^Change/ }).click();
-    check('type and how come from what was given', (await pg.inputValue('#ix-' + a + '-type')) === ASC.IX_TYPES[0] && (await pg.inputValue('#ix-' + b + '-how')) === 'Warm transfer');
-    check('place defaults to Telephone', (await pg.inputValue('#ix-' + a + '-place')) === 'Telephone [code TBD]');
+    check('service comes from what was given, labelled Service', (await pg.inputValue('#ix-' + a + '-type')) === ASC.SERVICES[0] && (await pg.locator('label[for="ix-' + a + '-type"]').innerText()) === 'Service');
     check('placeholders aren’t shown in dropdowns', !(await text('#help-' + a + ' .asc-ix-grid')).includes('[code TBD]'));
-    check('the time still to log shows in the progress bar', (await text('.asc-progress')).includes('Time: 2 to log'));
-    await setMin(a, 30); await setMin(b, 15);
-    await pg.waitForTimeout(400);
-    check('units show beside the time, rounded up to 15-minute increments', (await pg.locator('.asc-units').evaluateAll((els) => els.map((e) => e.textContent))).filter(Boolean).join() === '2 units,1 unit');
-    check('the first need, now finished, folded to one line when work moved to the next', (await count('.asc-need-card.is-folded')) === 1 && (await text('.asc-need-fold')).includes('Still open') && !/\d+ min/.test(await text('.asc-need-fold')));
+    await openNeed((await contactOf(kid)).needs[1].id);
+    await pg.locator('#help-' + b).getByRole('button', { name: /^Change/ }).click();
+    check('and how', (await pg.inputValue('#ix-' + b + '-how')) === 'Warm transfer');
+    check('time isn’t tracked on Intake', !(await text('.asc-progress')).includes('Time'));
+    await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-time');
+    const rows = pg.locator('li.asc-time');
+    check('Wrap Up has one time row for the service both pieces of help use, across both needs', (await rows.count()) === 1 && (await rows.first().innerText()).includes('For Mental health services for a child, Food or other benefits · 2 pieces of help'));
+    check('place of service defaults to Telephone, and nothing is logged until time is picked', (await rows.first().locator('select').inputValue()) === 'Telephone [code TBD]' && !(await contactOf(kid)).time.length && (await text('#h-time')).includes('Time by service'));
+    await setTime(ASC.SERVICES[0], 40); await pg.waitForTimeout(500);
+    check('the time is combined: 40 minutes is 3 units, once', (await rows.first().locator('.asc-units').innerText()) === '3 units' && (await contactOf(kid)).time.length === 1 && (await contactOf(kid)).time[0].min === '40');
+    check('the section total says so', (await text('.asc-total')).includes('1 service · 3 units'));
+    await pg.locator('.asc-step[href$="/intake"]').click(); await pg.waitForSelector('#h-needs');
+    check('back on Intake, both finished needs are folded to one line, with no time on them', (await count('.asc-need-card.is-folded')) === 2 && (await text('.asc-need-fold')).includes('Still open') && !/\d+ min/.test(await text('.asc-need-fold')));
     check('each need is finished on its card, with an outcome filled in from the help', (await pg.inputValue('#out-' + (await contactOf(kid)).needs[0].id)) === 'Still open' && (await pg.inputValue('#out-' + (await contactOf(kid)).needs[1].id)) === 'Connected');
     check('Intake is done once every need is', (await count('.asc-step-num.is-done')) === 1 && (await text('.asc-prog-next')).includes('Ready'));
     await pg.locator('.asc-prog-next').click();
@@ -1129,10 +1155,10 @@ async function run(mode) {
   });
 
   await part('ASC: wrap up and close', async () => {
-    check('Wrap Up is a review: each need with its outcome and help', (await text('#h-wneeds')).includes('Review') && (await pg.locator('.asc-review-out').allInnerTexts()).join('|') === 'Still open|Connected' && (await count('.asc-review-help li')) === 2 && (await count('.asc-view select')) === 0);
+    check('Wrap Up is a review: each need with its outcome and help', (await text('#h-wneeds')).includes('Review') && (await pg.locator('.asc-review-out').allInnerTexts()).join('|') === 'Still open|Connected' && (await count('.asc-review-help li')) === 2 && (await count('.asc-review select')) === 0);
     check('the state table is behind Show What’s Sent', (await count('.table[aria-label="What goes to the state"]')) === 0);
     await btn('Show What’s Sent', true).click();
-    check('the state table has a row per piece of help', (await count('.table[aria-label="What goes to the state"] .tr.is-row')) === 2);
+    check('the state table has one row per service string, not per piece of help', (await count('.table[aria-label="What goes to the state"] .tr.is-row')) === 1 && (await text('.table[aria-label="What goes to the state"]')).includes('3'));
     await btn('Preview the Summary Note', true).click();
     check('the summary note can be read before closing', (await text('.asc-note-preview')).startsWith('ASC phone call summary') && (await text('.asc-note-preview')).includes('Call Log ID'));
     check('one list of what to check, each with a way to it', (await count('.asc-checks li')) >= 1 && (await count('.asc-checks li.is-error button, .asc-checks li.is-warn button')) === (await count('.asc-checks li.is-error, .asc-checks li.is-warn')));
@@ -1169,7 +1195,7 @@ async function run(mode) {
     const auto = (await source()).notes.find((n) => n.clientId === 'c65' && n.tag === 'ASC' && n.text.includes(k.ref));
     check('closing saves an automatic summary on the client’s record', !!auto && /^ASC phone call summary, /.test(auto.text) && auto.text.includes('Outcome: still open') && auto.text.includes('Follow-up:') && auto.text.includes('Call Log ID ' + k.logId));
     check('the panel shows it straight away', (await text('aside.panel')).includes('ASC phone call summary') && (await text('.asc-summary')).includes('Summary saved as a case note'));
-    check('the next contact starts from here', (await count('.asc-view [aria-label="Start the next contact"] button')) === 2);
+    check('the next contact starts from here', (await count('.asc-view [aria-label="Start the next contact"] button')) === 1);
     check('a coordinator can’t edit a closed contact', (await count('text=Edit Closed Contact')) === 0);
     await go('#client/c65/asc');
     await pg.waitForSelector('.asc-history');
@@ -1189,10 +1215,14 @@ async function run(mode) {
   await part('ASC: anonymous, in person', async () => {
     await go('#asc');
     const id = await newCall('person');
-    check('in person shows the site and Visit ID, made automatically', (await text('.client-head')).includes('Visit ID') && /VS-/.test(await text('.client-head')) && /In person/.test(await text('.asc-channel')) && (await count('#asc-logid')) === 0);
-    check('the header can change the contact type', (await count('.asc-live-change')) === 1);
-    await opt('h-privacy', 'Shared space, like a lobby').click();
-    check('a shared space warns before sensitive questions', (await count('.notice.is-warn')) === 1);
+    // v5.11: in person is the Type; no Call Log ID or Visit ID, and the provider where it happened is typed in.
+    check('Type is a select: Phone or In-person', JSON.stringify(await pg.locator('.client-head #asc-type option').allInnerTexts()) === '["Phone","In-person"]' && (await pg.inputValue('.client-head #asc-type')) === 'person');
+    check('in person has no Call Log ID or Visit ID, and asks for the provider', (await count('#asc-logid')) === 0 && !(await text('.client-head')).includes('Visit ID') && (await pg.inputValue('#asc-site')) === '' && (await pg.locator('label[for="asc-site"]').innerText()) === 'Provider');
+    check('the provider is in the progress list', (await text('.asc-prog')).includes('Provider'));
+    check('no desk steps on Intake (hidden for the MVP)', (await count('#h-onsite')) === 0 && (await count('#h-where')) === 0 && (await count('#h-privacy')) === 0);
+    check('the provider field offers names from the directory', (await count('#asc-site-list option')) > 5);
+    await pg.fill('#asc-site', 'Mercy Behavioral Health');
+    check('the provider is saved', await until(async () => (await contactOf(id)).site === 'Mercy Behavioral Health'));
     await fillIntake();
     await btn('Stay Anonymous', true).click();
     await pg.fill('#a-name', 'Rae');
@@ -1204,19 +1234,18 @@ async function run(mode) {
     let k = await contactOf(id);
     check('anonymous notes stay on the contact', k.notes.length === 1 && k.anon.name === 'Rae' && !k.clientId);
     const hid = k.interactions[0].id;
-    check('in person, place defaults to Office', (await text('#help-' + hid + ' .asc-codes')).includes('Office') && (await text('#help-' + hid + ' .asc-codes')).includes('Number given'));
-    await setMin(hid, 15);
-    check('on-site steps come first, at the desk', (await count('#h-onsite')) === 1 && (await pg.locator('.asc-view .section-label').nth(1).innerText()).includes('On-site'));
-    await opt('h-idc', 'Photo ID').click();
-    await btn('Get Signature', true).click(); await btn('Scan', true).click();
-    await pg.waitForTimeout(300);
+    check('a piece of help shows its service and how, with no time or place', (await text('#help-' + hid + ' .asc-codes')).includes('Number given') && !(await text('#help-' + hid)).includes('Under 15 min') && (await count('#ix-' + hid + '-place')) === 0);
+    await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-time');
+    check('in person, place of service defaults to Office', (await pg.locator('li.asc-time select').first().inputValue()) === 'Office [code TBD]');
+    await setTime(k.interactions[0].type, 15);
+    await pg.locator('.asc-step[href$="/intake"]').click(); await pg.waitForSelector('#h-needs');
+    await pg.selectOption('.client-head #asc-type', 'phone'); await pg.waitForTimeout(500);
     k = await contactOf(id);
-    check('on-site steps are saved', k.onsite.idCheck === 'Photo ID' && !!k.onsite.consentSigned && k.onsite.docs.length === 1);
-    await pg.locator('.asc-live-change').click(); await pg.waitForTimeout(400);
-    check('Change switches to a phone call: places follow, and it needs a Call Log ID', /Phone call/.test(await text('.asc-channel')) && (await text('#help-' + hid + ' .asc-codes')).includes('Telephone') && (await count('#h-onsite')) === 0 && (await pg.inputValue('#asc-logid')) === '');
-    await pg.locator('.asc-live-change').click(); await pg.waitForTimeout(400);
-    check('and back, with a Visit ID again', /In person/.test(await text('.asc-channel')) && (await text('#help-' + hid + ' .asc-codes')).includes('Office') && /VS-/.test(await text('.client-head')));
+    check('switching to Phone: the Call Log ID comes back, the provider goes, and time logged as Office becomes Telephone', (await pg.inputValue('#asc-logid')) === '' && (await count('#asc-site')) === 0 && k.site === '' && k.time[0].place === 'Telephone [code TBD]');
+    await pg.selectOption('.client-head #asc-type', 'person'); await pg.waitForTimeout(500);
     k = await contactOf(id);
+    check('and back: Office again, and the provider asked for again', k.time[0].place === 'Office [code TBD]' && (await pg.inputValue('#asc-site')) === '');
+    await pg.fill('#asc-site', 'Mercy Behavioral Health'); await pg.waitForTimeout(500);
     await (await openNeed(k.needs[0].id)).selectOption('Info given'); await (await openNeed(k.needs[1].id)).selectOption('Handed off');
     await pg.waitForTimeout(400);
     await pg.locator('.asc-prog-next').click(); await pg.waitForSelector('#h-wneeds');
@@ -1224,7 +1253,19 @@ async function run(mode) {
     await pg.waitForSelector('.asc-closed');
     const closed = await contactOf(id);
     check('closes as anonymous', closed.closedKind === 'anon' && (await text('.asc-summary')).includes('Anonymous'));
-    check('the automatic summary stays on the anonymous contact', closed.notes.length === 2 && /^ASC in person summary, /.test(closed.notes[0].text) && closed.notes[0].text.includes('ID checked') && closed.notes[0].text.includes('Reference number'));
+    check('the automatic summary stays on the anonymous contact, with where it happened and the time', closed.notes.length === 2 && /^ASC in person summary, /.test(closed.notes[0].text) && closed.notes[0].text.includes('In person at Mercy Behavioral Health.') && /Time: Information and resources, <15 min, 1 unit, office\./.test(closed.notes[0].text) && closed.notes[0].text.includes('Reference number'));
+    check('the closed header shows the provider as text', (await text('.client-head')).includes('Mercy Behavioral Health') && (await count('#asc-site')) === 0 && (await count('.client-head #asc-type')) === 0);
+  });
+
+  await part('ASC: in person without a provider', async () => {
+    await go('#asc');
+    const id = await newCall('person');
+    await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-check');
+    check('Wrap Up lists the missing provider', (await text('#h-check')).includes('No provider for this in-person contact.') || (await text('section[aria-labelledby="h-check"]')).includes('No provider for this in-person contact.'));
+    await btn('Close Contact', true).click(); await pg.waitForSelector('.asc-closed');
+    check('closing without one marks it incomplete, and the provider can still be added', (await text('.asc-summary')).includes('Provider where it took place') && (await count('#asc-site')) === 1);
+    await pg.fill('#asc-site', 'Steel Valley Recovery Center');
+    check('added after closing', await until(async () => (await contactOf(id)).site === 'Steel Valley Recovery Center'));
   });
 
   await part('ASC: Call Log ID and dropped calls', async () => {
@@ -1333,7 +1374,7 @@ async function run(mode) {
 
   await part('ASC: v5.1 asks only what’s missing', async () => {
     await go('#client/c3/asc');
-    await pg.locator('.topbar').getByRole('button', { name: 'New Phone Call' }).click();
+    await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
     await pg.waitForSelector('#h-summary');
     const id = contactId();
     check('consent on her record goes on the call: nothing to ask', (await text('section[aria-labelledby="h-consent"] .asc-onfile')).includes('On file') && (await count('#asc-consent')) === 0 && (await contactOf(id)).intake.consent === 'Yes');
@@ -1392,7 +1433,7 @@ async function run(mode) {
     await pg.waitForSelector('.asc-corrections');
     const db = await source();
     const k = db.contacts.find((x) => x.id === kid);
-    check('the change is saved and logged', k.interactions[0].min === '25' && !k.correction && k.corrections.length === 1 && k.corrections[0].by === 'u4' && k.corrections[0].changed.includes('interactions'));
+    check('the change is saved and logged', (k.time[0] || {}).min === '25' && !k.correction && k.corrections.length === 1 && k.corrections[0].by === 'u4' && k.corrections[0].changed.some((c) => /^time/.test(c)));
     check('and noted on the record', db.notes.some((n) => n.clientId === 'c65' && n.text.startsWith('ASC correction to ' + k.ref) && n.text.includes('Reason: Wrong minutes')));
     check('the closed screen lists it', (await text('.asc-corrections')).includes('Priya Natarajan'));
     await go('#home');
@@ -1435,7 +1476,7 @@ async function run(mode) {
     check('an open need links to the contact it came from', /#asc\/contact\/.+\/wrap-up$/.test(pg.url()));
     // From inside a new contact, carry an open need over
     await go('#client/c3/asc');
-    await pg.locator('.topbar').getByRole('button', { name: 'New Phone Call' }).click();
+    await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
     await pg.waitForSelector('.asc-safety');
     const id = contactId();
     check('started from her profile: she’s on it, and her summary shows', (await contactOf(id)).clientId === 'c3' && (await count('#h-summary')) === 1);
@@ -1566,7 +1607,7 @@ async function run(mode) {
     await go('#client/c14/asc');
     await pg.waitForSelector('.asc-enroll-card');
     check('the ASC tab stays, showing the discharge', (await count('.tabs .tab >> text=ASC')) === 1 && (await text('.asc-view')).includes('Discharged from ASC') && (await text('.asc-enroll-card')).includes('Connected to ongoing services'));
-    await pg.locator('.topbar').getByRole('button', { name: 'New Phone Call' }).click();
+    await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
     await pg.waitForSelector('.asc-safety');
     db = await source();
     check('a new contact re-enrolls them', db.clients.find((c) => c.id === 'c14').colabs.includes('ASC') && db.clients.find((c) => c.id === 'c14').enrollments.filter((x) => x.name === SEED.ASC_ENROLLMENT && x.kind === 'active').length === 1 && !db.clients.find((c) => c.id === 'c14').ascDischarge);
@@ -1732,7 +1773,7 @@ async function run(mode) {
     check('the summary note says where they were referred', note.includes('Referred to Tadiso, Inc., Tadiso (412-322-8415).'));
 
     await go('#client/c3/asc');
-    await pg.locator('.topbar').getByRole('button', { name: 'New Phone Call' }).click();
+    await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
     await pg.waitForSelector('.asc-safety');
     const id = contactId();
     check('started from a record: two tabs, she’s on it', (await count('.asc-step')) === 2 && (await contactOf(id)).clientId === 'c3');
@@ -1851,7 +1892,7 @@ async function run(mode) {
 
     // Minute ranges and the reminders' status where the help is
     await go('#client/c8/asc');
-    await pg.locator('.topbar').getByRole('button', { name: 'New Phone Call' }).click();
+    await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
     await pg.waitForSelector('.asc-safety');
     const rid = contactId();
     await pg.locator('.asc-add-row').getByRole('button', { name: 'Rides to care (MATP)' }).click(); await pg.waitForTimeout(300);
@@ -1863,14 +1904,17 @@ async function run(mode) {
     await sel.selectOption('waiting'); await pg.waitForTimeout(600);
     const remId = (await contactOf(rid)).links.find((l) => !l.auto).actionId;
     check('and changes it there', (await source()).actions.find((a) => a.id === remId).status === 'waiting');
-    check('time is picked as a range', (await count('[aria-labelledby="ix-' + ixId + '-time"] button')) === 4 && (await count('#ix-' + ixId + '-min')) === 0);
-    await setMin(ixId, 30);
-    check('a range shows its units', (await text('#ix-' + ixId + '-units')) === '2 units');
-    await setMin(ixId, 50);
-    check('custom minutes round up to the next unit', (await text('#ix-' + ixId + '-units')) === '4 units');
+    // v5.11: time is picked as a range for each service string, in Wrap Up
+    await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-time');
+    const svc = (await contactOf(rid)).interactions.find((x) => x.id === ixId).type;
+    check('time is picked as a range', (await timeRow(svc).locator('.asc-min-row [role="group"] button').count()) === 4 && (await timeRow(svc).locator('input[type="number"]').count()) === 0);
+    await setTime(svc, 30);
+    check('a range shows its units', (await timeRow(svc).locator('.asc-units').innerText()) === '2 units');
+    await setTime(svc, 50);
+    check('custom minutes round up to the next unit', (await timeRow(svc).locator('.asc-units').innerText()) === '4 units');
     await pg.waitForTimeout(800);
     const kk2 = await contactOf(rid);
-    check('saved with its range', kk2.interactions[0].range === 'custom' && kk2.interactions[0].min === '50');
+    check('saved with its range, on the service string', kk2.time[0].range === 'custom' && kk2.time[0].min === '50' && kk2.time[0].service === svc);
 
     // Next Up
     await go('#asc/next');
@@ -1969,7 +2013,7 @@ async function run(mode) {
   await part('v5.3: lighter, row actions, shortcuts, folding needs', async () => {
     await go('#home');
     check('search shows its shortcut, and the start buttons name theirs', (await text('.page-tools .search-launch .kbd')) === 'Alt+K'
-      && (await pg.getAttribute('.page-tools [data-shortcut="new-phone"]', 'aria-keyshortcuts')) === 'Alt+N' && (await pg.getAttribute('.page-tools [data-shortcut="new-person"]', 'aria-keyshortcuts')) === 'Alt+P');
+      && (await pg.getAttribute('.page-tools [data-shortcut="new-phone"]', 'aria-keyshortcuts')) === 'Alt+N' && (await count('[data-shortcut="new-person"]')) === 0);
     check('controls are 32px on a laptop', await pg.evaluate(() => Math.round(document.querySelector('.page-tools .btn-primary').getBoundingClientRect().height) === 32));
     // Row actions: hidden until the row is hovered or focused
     await go('#asc/all');
@@ -1989,7 +2033,7 @@ async function run(mode) {
     await pg.keyboard.press('Alt+KeyC'); await pg.waitForTimeout(300);
     check('Alt+C opens Contacts', /#asc(\/[a-z-]+)?$/.test(pg.url()) && (await text('h1')) === 'Contacts');
     await pg.keyboard.press('Alt+Slash'); await pg.waitForSelector('.modal .kbd-list');
-    check('Alt+/ lists every shortcut', (await count('.kbd-list > div')) === 11 && (await text('.modal')).includes('Call Log ID'));
+    check('Alt+/ lists every shortcut', (await count('.kbd-list > div')) === 10 && (await text('.modal')).includes('Call Log ID'));
     await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
     await pg.keyboard.press('Alt+KeyK'); await pg.waitForSelector('.modal');
     check('Alt+K opens client search', (await count('#search-modal, .modal [type="search"], .modal input')) > 0);
@@ -2007,8 +2051,7 @@ async function run(mode) {
     // A finished need folds to one line once you move on, and Edit opens it again
     await opt('q-safety', 'No').click();
     await pg.locator('.asc-add-needs .opt.is-add').first().click(); await pg.waitForTimeout(300);
-    const ix = await addIx('Gave them the 211 number');
-    await setMin(ix, 15);
+    await addIx('Gave them the 211 number');
     const need = (await contactOf(id)).needs[0];
     await pg.locator('#out-' + need.id).selectOption('Info given'); await pg.waitForTimeout(400);
     check('it stays open while you work in it', (await count('.asc-need-card.is-folded')) === 0);
@@ -2168,6 +2211,56 @@ async function run(mode) {
     check('no explaining lines under Contact info or Needs', (await count('section[aria-labelledby="h-reach"]')) === 1 && !(await pg.locator('section[aria-labelledby="h-reach"]').innerText()).includes('Optional. Kept') && !(await pg.locator('section[aria-labelledby="h-needs"]').innerText()).includes('Each need is finished'));
   });
 
+  await part('v5.11: time by service string, one contact flow, everyone’s action items', async () => {
+    const B = await import('../src/data/backend-asc.js');
+    const BB = await import('../src/data/backend.js');
+    // Older contacts: minutes on each piece of help become one row for each service string, added up.
+    const copy = await source();
+    const old = copy.contacts.find((k) => k.status === 'closed' && k.clientId && k.interactions.length);
+    delete copy.ascV511;
+    old.time = undefined;
+    old.interactions = [
+      { id: 'o1', what: 'A', need: 'Housing', type: ASC.SERVICES[1], how: 'Number given', range: '15-30', min: '30', place: 'Telephone [code TBD]', notes: '', referral: null },
+      { id: 'o2', what: 'B', need: 'Food or other benefits', type: ASC.SERVICES[1], how: 'Number given', range: 'custom', min: '20', place: 'Telephone [code TBD]', notes: '', referral: null },
+      { id: 'o3', what: 'C', need: 'Housing', type: ASC.SERVICES[2], how: 'Warm transfer', range: 'lt15', min: '15', place: 'Office [code TBD]', notes: '', referral: null }];
+    const up = B.getContact(copy, old.id).contact || B.getContact(copy, old.id);
+    const t = (up.time || old.time);
+    check('older contacts: minutes are added up for each service string', t.length === 2 && t[0].service === ASC.SERVICES[1] && t[0].min === '50' && t[1].min === '15' && t[1].place === 'Office [code TBD]');
+    check('units come from the combined minutes (50 min is 4 units, not 2 + 2)', ASC.timeTotals(old).units === 5);
+    const month = ASC.dayOf(old.startedAt).slice(0, 7);
+    copy.userId = 'u4'; // a supervisor runs the report
+    const rows = B.stateReport(copy, month).rows.filter((r) => r.contactId === old.id);
+    check('the state report has one row for each service string on a contact', rows.length === 2 && rows[0].units === 4 && rows[1].units === 1);
+    // In person is a Type: no Call Log ID, no Visit ID, and the provider is typed in
+    const p = B.createContact(copy, { channel: 'person' });
+    check('a new in-person contact has no ID and no default provider', p.logId === '' && p.site === '');
+    // Everyone's action items
+    await go('#my-action-items');
+    await pg.waitForSelector('.feed-scope');
+    check('Action Items: Mine or Everyone’s', JSON.stringify(await pg.locator('.feed-scope .segmented button').allInnerTexts()) === '["Mine","Everyone’s"]' && (await count('#team-who')) === 0);
+    await pg.locator('.feed-scope').getByRole('button', { name: 'Everyone’s' }).click();
+    await pg.waitForSelector('#team-who'); await pg.waitForSelector('.feed .feed-item');
+    const me511 = await pg.locator('#team-who option', { hasText: '(me)' }).getAttribute('value');
+    await pg.locator('.segmented.is-small').getByRole('button', { name: /^Open/ }).click(); await pg.waitForTimeout(150);
+    const team = (await source()).actions.filter((a) => a.tag === 'ASC' && !a.done);
+    await pg.waitForTimeout(400);
+    check('Everyone’s shows every open ASC action item, whoever it’s assigned to', (await text('.segmented.is-small')).includes('Open (' + team.length + ')'));
+    const someone = team.find((a) => a.assignee !== me511);
+    await pg.selectOption('#team-who', someone.assignee); await pg.waitForTimeout(200);
+    const theirs = team.filter((a) => a.assignee === someone.assignee);
+    check('filter by who it’s assigned to; each of theirs can be taken', (await text('.segmented.is-small')).includes('Open (' + theirs.length + ')') && (await count('.feed-take')) === Math.min(theirs.length, await count('.feed .feed-item')));
+    const row = pg.locator('.feed-item', { has: pg.locator('.feed-take') }).first();
+    const what = (await row.locator('.feed-text').innerText()).trim();
+    await row.locator('.feed-take').click(); await pg.waitForTimeout(600);
+    const taken = (await source()).actions.find((a) => a.text === what && a.tag === 'ASC' && a.assignee === me511);
+    check('Take It makes it yours, and stamps who moved it', !!taken && taken.reassigned && taken.reassigned.by === me511 && taken.reassigned.from === someone.assignee);
+    check('a toast says whose it was, with Undo', (await text('.toast')).includes('is yours now, from') && (await count('.toast [data-shortcut="undo"]')) === 1);
+    await pg.locator('.toast [data-shortcut="undo"]').click(); await pg.waitForTimeout(600);
+    check('Undo hands it back', (await source()).actions.find((a) => a.id === taken.id).assignee === someone.assignee);
+    check('personal items stay with their owner', !(await text('.feed')).includes('PERSONAL') && !(await pg.locator('.feed .tag-chip').allInnerTexts()).some((t) => /personal/i.test(t)));
+    await pg.locator('.feed-scope').getByRole('button', { name: 'Mine' }).click();
+  });
+
   await part('Accessibility', async () => {
     const bad = [];
     // Extra states to audit: the address dialog with a row open, the history with a card open, and its table.
@@ -2185,7 +2278,7 @@ async function run(mode) {
       'ASC urgent dialog': async () => { await pg.keyboard.press('Escape'); await btn('Urgent Routing', true).click(); await pg.waitForSelector('.asc-dest'); await btn('Close as Transfer', true).click(); },
       'ASC history dialog': async () => { await pg.keyboard.press('Escape'); await openHistory(); await pg.waitForSelector('.modal'); },
       '#client/c3/asc': async () => { await pg.keyboard.press('Escape'); await go('#client/c3/asc'); await pg.waitForSelector('.asc-history'); await btn('Set Inactive', true).click(); },
-      'ASC summary': async () => { await pg.locator('.topbar').getByRole('button', { name: 'New Phone Call' }).click(); await pg.waitForSelector('#h-summary'); await opt('h-caller', 'Other family').click(); },
+      'ASC summary': async () => { await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click(); await pg.waitForSelector('#h-summary'); await opt('h-caller', 'Other family').click(); },
       'ASC next up': async () => { await go('#asc/next'); await pg.waitForSelector('.asc-next'); },
       'ASC call dialog': async () => { await pg.locator('.asc-next').getByRole('button', { name: /^Call/ }).first().click(); await btn('No Answer: Log Attempt', true).click(); await btn('Log Attempt', true).click(); },
       'ASC provider directory': async () => { await pg.keyboard.press('Escape'); await go('#home'); await pg.selectOption('#switch-user', 'u4'); await pg.waitForSelector('.side-user:has-text("Priya")'); await go('#asc/directory'); await pg.waitForSelector('[aria-label="Providers"]'); },
@@ -2233,7 +2326,7 @@ async function run(mode) {
     check('tag tooltips open on keyboard focus', await pg.locator('.addr-card .src-tip').first().locator('.tip-box').isVisible());
     // ASC by keyboard alone
     await go('#asc');
-    await pg.locator('.page-tools').getByRole('button', { name: 'New Phone Call' }).focus(); await pg.keyboard.press('Enter');
+    await pg.locator('.page-tools').getByRole('button', { name: 'New Contact' }).focus(); await pg.keyboard.press('Enter');
     await pg.waitForSelector('.asc-safety');
     await opt('q-safety', 'No').focus(); await pg.keyboard.press('Space');
     check('answers toggle with the keyboard', (await opt('q-safety', 'No').getAttribute('aria-pressed')) === 'true');

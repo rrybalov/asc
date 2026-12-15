@@ -77,7 +77,7 @@ export function DueDate({ action, className = '' }) {
   );
 }
 
-export function ActionRow({ action, client, showClient, showAssignee, onEdit, onDelete, idPrefix = 'fa' }) {
+export function ActionRow({ action, client, showClient, showAssignee, onEdit, onDelete, extra, idPrefix = 'fa' }) {
   const { toggleAction } = useMutations();
   const { staffName } = useSession();
   const id = idPrefix + '-' + action.id;
@@ -92,6 +92,7 @@ export function ActionRow({ action, client, showClient, showAssignee, onEdit, on
           {action.edited && <span className="sep edited">Edited</span>}
           <span className="spacer" />
           {showClient && <><TagChip tag={action.tag} /><ClientRef client={client} /></>}
+          {extra}
           {onEdit && <button type="button" className="icon-btn" onClick={onEdit} aria-label="Edit action item"><Icon name="edit" size={15} /></button>}
           {onDelete && <button type="button" className="icon-btn is-danger" onClick={onDelete} aria-label="Delete action item"><Icon name="trash" size={15} /></button>}
         </div>

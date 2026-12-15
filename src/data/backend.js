@@ -91,6 +91,12 @@ export function myActions(db) {
   const actionItems = db.actions.filter((a) => a.assignee === db.userId);
   return { actionItems, clients: summariesFor(db, actionItems) };
 }
+// v5.11: everyone's ASC action items, so one coordinator can pick up another's while they're out. Personal items and
+// other CoLabs' stay with their owner.
+export function teamActions(db) {
+  const actionItems = db.actions.filter((a) => a.tag === 'ASC');
+  return { actionItems, clients: summariesFor(db, actionItems) };
+}
 
 const text = (v) => { const t = String(v || '').trim(); if (!t) throw new BadRequest('Text is required.'); return t; };
 
@@ -131,7 +137,12 @@ export function updateAction(db, id, patch) {
   const a = db.actions.find((x) => x.id === id); if (!a) throw new NotFound('Action item');
   let edited = false;
   if ('text' in patch) { a.text = text(patch.text); edited = true; }
-  if ('assignee' in patch) { a.assignee = patch.assignee || db.userId; edited = true; }
+  // v5.11: a change of assignee is stamped, so the new assignee sees it under Updates. Taking one over is not an edit.
+  if ('assignee' in patch) {
+    const to = patch.assignee || db.userId;
+    if (to !== a.assignee) { a.reassigned = { by: db.userId, at: new Date().toISOString(), from: a.assignee }; a.assignee = to; }
+    if (Object.keys(patch).some((k) => k !== 'assignee')) edited = true;
+  }
   if ('due' in patch) { a.due = patch.due || ''; edited = true; }
   // Status and done move together: Done, Unable to reach and Can't complete all close the item.
   if ('status' in patch) {

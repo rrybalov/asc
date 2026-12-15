@@ -70,6 +70,16 @@ export function useMyActions() {
   return { query, actions: list };
 }
 
+// v5.11: everyone's action items, for covering for a colleague.
+export function useTeamActions(enabled = true) {
+  const { source } = useApi();
+  const { actions } = useData();
+  const query = useQuery(enabled ? 'teamActions' : null, () => source.getTeamActions().then((r) => ({ data: ids(r.actionItems), records: { actions: r.actionItems, clients: r.clients } })));
+  const shown = useShownTag();
+  const list = useMemo(() => ordered(actions, query.data, (a) => a.tag === 'ASC').filter(shown), [actions, query.data, shown]);
+  return { query, actions: list };
+}
+
 export function useClientsById() {
   return useData().clients;
 }
@@ -176,6 +186,16 @@ export function useMutations() {
     undo: () => setActionStatus({ ...a, status }, a.status || (a.done ? 'done' : 'open'), 'its earlier status')
   }), [source, optimistic]);
 
+  // v5.11: take over someone else's action item (covering while they're out), with Undo to hand it back.
+  const takeAction = useCallback((a, to, label) => optimistic({
+    apply: { actions: [{ id: a.id, assignee: to }] },
+    revert: { actions: [{ id: a.id, assignee: a.assignee }] },
+    call: () => source.updateAction(a.id, { assignee: to }),
+    confirm: (x) => ({ actions: [x] }),
+    done: label,
+    undo: () => takeAction({ ...a, assignee: to }, a.assignee, 'Handed back')
+  }), [source, optimistic]);
+
   const deleteAction = useCallback((a) => optimistic({
     apply: { removeActions: [a.id] },
     revert: { actions: [a] },
@@ -224,5 +244,5 @@ export function useMutations() {
   const submitReport = useCallback((body) => source.submitReport(body), [source]);
   const revealSsn = useCallback((id) => source.revealSsn(id), [source]);
 
-  return { setStar, toggleAction, setActionStatus, createAction, updateAction, deleteAction, createNote, updateNote, deleteNote, submitReport, revealSsn, reset: api.reset, switchUser: api.switchUser };
+  return { setStar, toggleAction, setActionStatus, createAction, updateAction, takeAction, deleteAction, createNote, updateNote, deleteNote, submitReport, revealSsn, reset: api.reset, switchUser: api.switchUser };
 }

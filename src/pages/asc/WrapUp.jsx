@@ -8,10 +8,10 @@ import { useApi, useData } from '../../state/store.jsx';
 import { useSession } from '../../state/data.js';
 import { useAscMutations } from '../../state/asc.js';
 import { Link, navigate } from '../../router.jsx';
-import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
+import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, timeRows, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
 import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
 import { EditClosed } from './Correction.jsx';
-import { FollowUp } from './Interactions.jsx';
+import { FollowUp, TimeLog } from './Interactions.jsx';
 import { jumpTo } from './Flow.jsx';
 import { summaryNote, missingFor } from '../../data/asc.js';
 import { StartButtons } from './Start.jsx';
@@ -30,6 +30,7 @@ export function wrapIssues(k) {
   const out = [];
   const unset = k.needs.filter((n) => !n.outcome);
   if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'wrap-up', anchor: 'asc-logid', kind: 'gap', title: 'No Call Log ID.', text: 'Type it in at the top. You can also add it after closing.' });
+  if (k.channel === 'person' && !String(k.site || '').trim()) out.push({ id: 'site', step: 'wrap-up', anchor: 'asc-site', kind: 'gap', title: 'No provider for this in-person contact.', text: 'Type where you met them at the top. You can also add it after closing.' });
   if (!k.needs.length) out.push({ id: 'needs', step: 'intake', anchor: 'h-needs', kind: 'gap', title: 'No needs.', text: 'Add what they called about on Intake.' });
   if (unset.length) out.push({ id: 'outcomes', step: 'intake', anchor: 'out-' + unset[0].id, kind: 'gap', title: 'No outcome for ' + unset.map((n) => n.name).join(', ') + '.', text: 'If you close now, ' + (unset.length === 1 ? 'it’s' : 'they’re') + ' kept open.' });
   if (k.clientId) reportingIssues(k).forEach((i) => out.push({ ...i, kind: 'error' }));
@@ -49,14 +50,14 @@ function StateTable({ k }) {
       <button type="button" className="btn-text is-icon" aria-expanded={open} aria-controls={open ? 'asc-sent' : undefined} onClick={() => setOpen(!open)}><Icon name="chevronDown" size={16} className={'chev' + (open ? ' is-open' : '')} />{open ? 'Hide What’s Sent' : 'Show What’s Sent'}</button>
       {open && (
         <div id="asc-sent">
-          <Table label="What goes to the state" spec={STATE_SPEC} empty="No interactions yet."
+          <Table label="What goes to the state" spec={STATE_SPEC} empty="No time logged yet."
             head={['Client', 'Service code', 'Date', 'Unit type', 'Units', 'Place'].map((h) => <div className="th" role="columnheader" key={h}>{h}</div>)}>
-            {k.interactions.map((x) => {
+            {timeRows(k).map((x) => {
               const u = unitsFor(x.min);
               return (
                 <div className="tr is-row is-ruled" role="row" key={x.id}>
                   <div className="td" role="cell">{k.client.first} {k.client.last}</div>
-                  <div className="td mono" role="cell">{serviceCode(x.type).replace(/[[\]]/g, '')}</div>
+                  <div className="td mono" role="cell">{serviceCode(x.service).replace(/[[\]]/g, '')}</div>
                   <div className="td" role="cell">{usDate(k.startedAt)}</div>
                   <div className="td" role="cell">15 min</div>
                   <div className={'td' + (u ? '' : ' is-missing')} role="cell">{u || 'Missing'}</div>
@@ -165,7 +166,7 @@ export function WrapUpStep({ k, edit, flush }) {
                     <ul className="asc-review-help">
                       {help.map((x) => {
                         const miss = missingFor(x);
-                        return <li key={x.id} className={miss.length ? 'is-missing' : ''}>{x.what || 'No description'}{x.referral && x.referral.name ? ' · referred to ' + x.referral.name : ''}<span>{miss.length ? 'Missing ' + miss.join(', ') : plural(unitsFor(x.min), 'unit', 'units')}</span></li>;
+                        return <li key={x.id} className={miss.length ? 'is-missing' : ''}>{x.what || 'No description'}{x.referral && x.referral.name ? ' · referred to ' + x.referral.name : ''}<span>{miss.length ? 'Missing ' + miss.join(', ') : shown(x.type)}</span></li>;
                       })}
                     </ul>
                   ) : <p className="asc-hint">No help logged for this need.</p>}
@@ -176,13 +177,15 @@ export function WrapUpStep({ k, edit, flush }) {
         ) : <p className={'asc-empty' + (tried ? ' is-error' : '')} tabIndex={-1}>No needs yet. <Link className="link-btn" to={{ page: 'contact', id: k.id, step: 'intake' }}>Add One on Intake</Link></p>}
       </Section>
 
+      {/* v5.11: time is logged here, once for each service string, not on each piece of help */}
+      <TimeLog k={k} edit={edit} />
 
       <Section id="h-check" title="Before you close" icon="database">
         <ul className="asc-checks">
           {issues.map((i) => <li key={i.id} className={i.kind === 'warn' ? 'is-warn' : 'is-error'}><Icon name="alert" size={16} /><span><strong>{i.title}</strong> {i.text}</span><button type="button" className="btn-outline is-small" onClick={() => fix(i)}>{i.step === 'wrap-up' ? 'Show Me' : 'Go to Intake'}</button></li>)}
           {!issues.some((i) => i.kind !== 'warn') && <li className="is-good"><Icon name="check" size={16} /><span>{k.clientId ? 'Ready for state reporting.' : k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports. Reference number ' + k.ref + '.'}</span></li>}
         </ul>
-        {k.clientId && k.interactions.length > 0 && <StateTable k={k} />}
+        {k.clientId && timeRows(k).length > 0 && <StateTable k={k} />}
         <NotePreview k={k} staffName={staffName} />
       </Section>
 

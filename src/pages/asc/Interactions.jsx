@@ -9,7 +9,7 @@ import { useData } from '../../state/store.jsx';
 import { useMutations, useSession } from '../../state/data.js';
 import { isoToUS, todayISO } from '../../lib.js';
 import {
-  IX_TYPES, PLACES, HOWS, PRESETS, FOLLOW_HOWS, needForScreen, howFor, defaultPlace, unitsFor, missingFor,
+  SERVICES, PLACES, HOWS, PRESETS, FOLLOW_HOWS, needForScreen, howFor, defaultPlace, unitsFor, missingFor, timeTotals, timeUsedBy, timeMissing,
   followUpPlan, weekday, usDate, clockTime, shown, plural, effective, MIN_RANGES
 } from '../../data/asc.js';
 import { Options, Section, focusLater, removeWithUndo } from './parts.jsx';
@@ -80,38 +80,24 @@ function Reminders({ k, x, reminders }) {
 
 // One piece of help on Intake: what was given, who they were referred to, notes, reminders. No state fields here.
 // A draft (a blank card nobody has typed in yet) isn't saved until something is filled in.
-// The state's logging for one piece of help: time is the one thing to choose; the codes are one line until opened.
-function StateLine({ k, x, save }) {
-  const [codes, setCodes] = useState(false);
+// v5.11: a piece of help says which service string it falls under and how it was given, on one line until changed.
+// Time and place of service are logged in Wrap Up, once for each service string.
+function ServiceLine({ x, save }) {
+  const [open, setOpen] = useState(false);
   const set = (key) => (v) => save({ ...x, [key]: v }, true);
-  const units = unitsFor(x.min);
   const id = (s) => 'ix-' + x.id + '-' + s;
-  const noPlace = !x.place;
   return (
     <div className="asc-state-line">
-      <div className="asc-min-row">
-        <span className="field-label-text" id={id('time')}>Time</span>
-        <Options small labelId={id('time')} value={x.range || (Number(x.min) > 0 ? 'custom' : null)} required
-          options={Object.keys(MIN_RANGES).map((r) => ({ value: r, label: MIN_RANGES[r].label })).concat([{ value: 'custom', label: 'Custom' }])}
-          onChange={(v) => { save({ ...x, range: v, min: MIN_RANGES[v] ? String(MIN_RANGES[v].min) : x.range === 'custom' ? x.min : '' }, true); if (v === 'custom') focusLater(id('min')); }} />
-        <span className="asc-units" id={id('units')} aria-live="polite">{units ? plural(units, 'unit', 'units') : ''}</span>
-      </div>
-      {(x.range === 'custom' || (!x.range && Number(x.min) > 0)) && (
-        <div className="asc-min-custom"><label htmlFor={id('min')}>Minutes</label>
-          <input className="input" id={id('min')} type="number" min="1" inputMode="numeric" value={x.min} aria-describedby={id('units')} onChange={(e) => save({ ...x, range: 'custom', min: e.target.value })} /></div>
-      )}
       <div className="asc-codes">
-        <span className={noPlace ? 'is-missing' : ''}>{shown(x.type)} · {shown(x.how)} · {x.place ? shown(x.place) : 'No place of service'}</span>
-        <button type="button" className="btn-text is-small" aria-expanded={codes || noPlace} onClick={() => setCodes(!codes)}>{codes || noPlace ? 'Done' : 'Change'}<span className="sr-only"> type, how or place for {x.what || 'this help'}</span></button>
+        <span>{shown(x.type)} · {shown(x.how)}</span>
+        <button type="button" className="btn-text is-small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Change'}<span className="sr-only"> service or how for {x.what || 'this help'}</span></button>
       </div>
-      {(codes || noPlace) && (
-        <div className="asc-ix-grid">
-          <div className="field"><label htmlFor={id('type')}>Type</label>
-            <select className="select" id={id('type')} value={x.type} onChange={(e) => set('type')(e.target.value)}>{IX_TYPES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
+      {open && (
+        <div className="asc-ix-grid is-2">
+          <div className="field"><label htmlFor={id('type')}>Service</label>
+            <select className="select" id={id('type')} value={x.type} onChange={(e) => set('type')(e.target.value)}>{SERVICES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
           <div className="field"><label htmlFor={id('how')}>How</label>
             <select className="select" id={id('how')} value={x.how} onChange={(e) => set('how')(e.target.value)}>{HOWS.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
-          <div className="field"><label htmlFor={id('place')}>Place of service</label>
-            <select className="select" id={id('place')} value={x.place} onChange={(e) => set('place')(e.target.value)}><option value="">Choose one</option>{PLACES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
         </div>
       )}
     </div>
@@ -152,7 +138,7 @@ function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDr
       </div>
       <div className="field"><label htmlFor={id('notes')}>Notes</label>
         <textarea className="input is-block" id={id('notes')} rows={2} value={x.notes} placeholder="What you told them and what happens next" onChange={(e) => set('notes')(e.target.value)} /></div>
-      {!draft && <StateLine k={k} x={x} save={save} />}
+      {!draft && <ServiceLine x={x} save={save} />}
       {!draft && <div className="asc-ix-foot"><Reminders k={k} x={{ ...x, edit }} reminders={reminders} /></div>}
     </li>
   );
@@ -168,7 +154,7 @@ export function HelpGiven({ k, edit, need, open }) {
   const saved = new Set(k.interactions.map((x) => x.id));
   const pending = drafts.filter((d) => !saved.has(d.id) && d.need === need);
   const mine = k.interactions.filter((x) => (need === GENERAL ? !k.needs.some((n) => n.name === x.need) : x.need === need));
-  const blank = () => ({ id: uid('i'), what: '', need, type: IX_TYPES[0], how: howFor(k.channel, 'Number given'), range: '', min: '', place: defaultPlace(k.channel), notes: '', referral: null });
+  const blank = () => ({ id: uid('i'), what: '', need, type: SERVICES[0], how: howFor(k.channel, 'Number given'), range: '', min: '', place: '', notes: '', referral: null });
   const save = (y, now) => edit({ interactions: saved.has(y.id) ? k.interactions.map((z) => (z.id === y.id ? y : z)) : k.interactions.concat([y]) }, now ? { now: true } : undefined);
   const add = () => { const d = blank(); setDrafts(drafts.filter((x) => !saved.has(x.id)).concat([d])); setJustAdded(d.id); };
   const picked = (referral) => {
@@ -207,51 +193,72 @@ export function PresetList() {
   return <datalist id="asc-presets">{PRESETS.map((p) => <option key={p.label} value={p.label} />)}</datalist>;
 }
 
-// Wrap Up: the state's fields for one piece of help. Type and how start from what was given; place starts from how
-// they talked; time is a range, each a whole number of 15-minute units.
-function StateRow({ k, x, edit }) {
-  const save = (y, now) => edit({ interactions: k.interactions.map((z) => (z.id === y.id ? y : z)) }, now ? { now: true } : undefined);
-  const set = (key) => (v) => save({ ...x, [key]: v }, true);
-  const miss = missingFor(x);
-  const units = unitsFor(x.min);
-  const id = (s) => 'ix-' + x.id + '-' + s;
+// v5.11, Wrap Up: time for each service string. Time on several needs under the same string is one line, so it's
+// reported once, combined. Rows start from the services the help uses; others can be added.
+function TimeRow({ k, r, edit }) {
+  const used = timeUsedBy(k, r.service);
+  const save = (patch, now) => {
+    const next = { ...r, ...patch }; delete next.derived;
+    const list = (k.time || []).some((t) => t.service === r.service) ? k.time.map((t) => (t.service === r.service ? next : t)) : (k.time || []).concat([next]);
+    edit({ time: list }, now ? { now: true } : undefined);
+  };
+  const remove = () => { edit({ time: (k.time || []).filter((t) => t.service !== r.service) }, { now: true }); focusLater('asc-time-add'); };
+  const miss = timeMissing(r);
+  const units = unitsFor(r.min);
+  const id = (s) => r.id + '-' + s;
+  const needs = Array.from(new Set(used.map((x) => x.need || GENERAL)));
   return (
-    <li className={'asc-ix' + (miss.length ? ' is-incomplete' : '')}>
-      <div className="asc-ix-title"><strong>{x.what || 'Help with no description'}</strong><span>{x.need || GENERAL}{x.referral && x.referral.name ? ' · referred to ' + x.referral.name : ''}</span></div>
-      <div className="asc-ix-grid">
-        <div className="field"><div className="field-top"><label htmlFor={id('type')}>Type</label><span className="req">Required</span></div>
-          <select className="select" id={id('type')} value={x.type} onChange={(e) => set('type')(e.target.value)}>{IX_TYPES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
-        <div className="field"><label htmlFor={id('how')}>How</label>
-          <select className="select" id={id('how')} value={x.how} onChange={(e) => set('how')(e.target.value)}>{HOWS.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
-        <div className="field"><div className="field-top"><label htmlFor={id('place')}>Place of service</label><span className="req">Required</span></div>
-          <select className="select" id={id('place')} value={x.place} onChange={(e) => set('place')(e.target.value)}><option value="">Choose one</option>{PLACES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
+    <li className={'asc-ix asc-time' + (miss.length ? ' is-incomplete' : '')}>
+      <div className="asc-ix-title">
+        <strong id={id('name')}>{shown(r.service)}</strong>
+        <span>{used.length ? 'For ' + needs.join(', ') + ' · ' + plural(used.length, 'piece of help', 'pieces of help') : 'Not tied to help logged on Intake'}</span>
+        {!used.length && <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove time for ' + shown(r.service)} onClick={remove}><Icon name="trash" size={16} /></button>}
+      </div>
+      <div className="asc-ix-grid is-2">
         <div className="field asc-ix-time"><div className="field-top"><span className="field-label-text" id={id('time')}>Time spent</span><span className="req">Required</span></div>
           <div className="asc-min-row">
-            <Options small labelId={id('time')} value={x.range || (Number(x.min) > 0 ? 'custom' : null)} required
-              options={Object.keys(MIN_RANGES).map((r) => ({ value: r, label: MIN_RANGES[r].label })).concat([{ value: 'custom', label: 'Custom' }])}
-              onChange={(v) => { save({ ...x, range: v, min: MIN_RANGES[v] ? String(MIN_RANGES[v].min) : x.range === 'custom' ? x.min : '' }, true); if (v === 'custom') focusLater(id('min')); }} />
+            <Options small labelId={id('time')} value={r.range || (Number(r.min) > 0 ? 'custom' : null)} required
+              options={Object.keys(MIN_RANGES).map((v) => ({ value: v, label: MIN_RANGES[v].label })).concat([{ value: 'custom', label: 'Custom' }])}
+              onChange={(v) => { save({ range: v, min: MIN_RANGES[v] ? String(MIN_RANGES[v].min) : r.range === 'custom' ? r.min : '' }, true); if (v === 'custom') focusLater(id('min')); }} />
             <span className="asc-units" id={id('units')} aria-live="polite">{units ? plural(units, 'unit', 'units') : '15 min = 1 unit'}</span>
           </div>
-          {(x.range === 'custom' || (!x.range && Number(x.min) > 0)) && (
+          {(r.range === 'custom' || (!r.range && Number(r.min) > 0)) && (
             <div className="asc-min-custom"><label htmlFor={id('min')}>Minutes</label>
-              <input className="input" id={id('min')} type="number" min="1" inputMode="numeric" value={x.min} aria-describedby={id('units')} onChange={(e) => save({ ...x, range: 'custom', min: e.target.value })} /></div>
+              <input className="input" id={id('min')} type="number" min="1" inputMode="numeric" value={r.min} aria-describedby={id('units')} onChange={(e) => save({ range: 'custom', min: e.target.value })} /></div>
           )}
         </div>
+        <div className="field"><div className="field-top"><label htmlFor={id('place')}>Place of service</label><span className="req">Required</span></div>
+          <select className="select" id={id('place')} value={r.place} onChange={(e) => save({ place: e.target.value }, true)}><option value="">Choose one</option>{PLACES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
       </div>
       {miss.length > 0 && <p className="asc-ix-status"><Icon name="alert" size={15} />Missing: {miss.join(', ')}</p>}
     </li>
   );
 }
 
-export function StateLog({ k, edit }) {
-  const list = k.interactions;
-  const t = list.reduce((s, x) => ({ units: s.units + unitsFor(x.min), missing: s.missing + (missingFor(x).length ? 1 : 0) }), { units: 0, missing: 0 });
+export function TimeLog({ k, edit }) {
+  const t = timeTotals(k);
+  const left = SERVICES.filter((v) => !t.rows.some((r) => r.service === v));
+  const [pick, setPick] = useState('');
+  const add = () => {
+    const service = pick || left[0];
+    if (!service) return;
+    const id = 't-' + Date.now().toString(36);
+    edit({ time: (k.time || []).concat([{ id, service, range: '', min: '', place: defaultPlace(k.channel) }]) }, { now: true });
+    setPick('');
+    focusLater(id + '-name');
+  };
   return (
-    <Section id="h-state" title="Log it for the state" icon="database"
-      hint={list.length ? 'One line for each piece of help from Intake. Type and how are filled in from what you gave; add the time.' : undefined}
-      aside={list.length > 0 && <span className="asc-total" role="status">{plural(list.length, 'piece of help', 'pieces of help')} · {plural(t.units, 'unit', 'units')}{t.missing ? ' · ' + t.missing + ' missing something' : ''}</span>}>
-      {list.length ? <ol className="asc-ix-list">{list.map((x) => <StateRow key={x.id} k={k} x={x} edit={edit} />)}</ol>
-        : <p className="asc-empty">No help documented yet. Add what you did under each need on Intake.</p>}
+    <Section id="h-time" title="Time by service" icon="clock"
+      aside={t.count > 0 && <span className="asc-total" role="status">{plural(t.count, 'service', 'services')} · {plural(t.units, 'unit', 'units')}{t.incomplete ? ' · ' + t.incomplete + ' missing something' : ''}</span>}>
+      {t.count ? <ol className="asc-ix-list">{t.rows.map((r) => <TimeRow key={r.service} k={k} r={r} edit={edit} />)}</ol>
+        : <p className="asc-empty">No time logged yet. Services show here from the help you add on Intake, or add one.</p>}
+      {left.length > 0 && (
+        <div className="asc-inline-row asc-time-add">
+          <label className="sr-only" htmlFor="asc-time-pick">Service to add</label>
+          <select className="select" id="asc-time-pick" value={pick || left[0]} onChange={(e) => setPick(e.target.value)}>{left.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select>
+          <button type="button" className="btn-outline" id="asc-time-add" onClick={add}><Icon name="plus" size={16} />Add Time for a Service</button>
+        </div>
+      )}
     </Section>
   );
 }

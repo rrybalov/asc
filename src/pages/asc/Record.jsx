@@ -3,7 +3,7 @@
 import React from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { useSession } from '../../state/data.js';
-import { usDate, clockTime, minutesBetween, shown, CHANNELS, REACH_FIELDS, DEMO_FIELDS, callerName } from '../../data/asc.js';
+import { usDate, clockTime, minutesBetween, shown, CHANNELS, REACH_FIELDS, DEMO_FIELDS, callerName, minutesText, unitsFor, plural } from '../../data/asc.js';
 import { ScreeningSummary, Badge } from './parts.jsx';
 
 const IDENTITY = { matched: 'Matched in MCI and enrolled in ASC', new: 'Registered in MCI and enrolled in ASC', unverified: 'Name only, not verified' };
@@ -70,12 +70,18 @@ export function ContactRecord({ r }) {
       <Block id={p('needs')} title="Needs and outcomes" icon="layers">
         {r.needs.length ? <ul className="asc-record-list">{r.needs.map((n) => <li key={n.id}><Badge urg={n.urg} /> {n.name}: <strong>{n.outcome || 'no outcome'}</strong></li>)}</ul> : <p className="asc-hint">None recorded.</p>}
       </Block>
+      {r.time.length > 0 && (
+        <Block id={p('time')} title="Time by service" icon="clock">
+          <ul className="asc-record-list">{r.time.map((t) => <li key={t.id}>{shown(t.service)}: <strong>{minutesText(t) || 'no time'}</strong>{Number(t.min) > 0 ? ' (' + plural(unitsFor(t.min), 'unit', 'units') + ')' : ''}{t.place ? ', ' + shown(t.place) : ''}</li>)}</ul>
+        </Block>
+      )}
       {r.clientId && (
         <Block id={p('follow')} title="Follow-up" icon="calendar">
           <Pairs rows={[['Permission', r.followUp.ok === 'Yes' ? 'OK to follow up' : r.followUp.ok === 'No' ? 'Declined' : 'Not asked'], r.followUp.ok === 'Yes' && ['Best way', r.followUp.how], r.followUp.ok === 'Yes' && r.followUp.time && ['Best time', r.followUp.time]]} />
         </Block>
       )}
-      {r.channel === 'person' && (
+      {/* On-site steps are hidden for the MVP (v5.11); older visits that have them still show them. */}
+      {r.channel === 'person' && (r.onsite.idCheck || r.onsite.consentSigned || r.onsite.docs.length > 0) && (
         <Block id={p('onsite')} title="On-site steps" icon="door">
           <Pairs rows={[['ID check', or(r.onsite.idCheck)], ['Consent to share', r.onsite.consentSigned ? 'Signed ' + r.onsite.consentSigned : 'Not signed'], ['Documents', r.onsite.docs.length ? r.onsite.docs.join(', ') : 'None']]} />
         </Block>
