@@ -76,9 +76,6 @@ function FindPerson({ k, edit, onNew, openModal }) {
         <Field id="i-dob" label="Date of birth" value={form.dob} onChange={set('dob')} type="date" />
         <Field id="i-other" label="Phone or event ID" value={form.other} onChange={set('other')} autoComplete="off" placeholder="412-555-0142 or EV-26-000142" />
       </div>
-      <button type="button" className="btn-text is-icon asc-find-more" aria-expanded={more} aria-controls={more ? 'asc-find-more' : undefined} onClick={() => setMore(!more)}>
-        <Icon name="chevronDown" size={16} className={'chev' + (more ? ' is-open' : '')} />{more ? 'Fewer Fields' : 'More Fields'}
-      </button>
       {more && (
         <fieldset className="form-grid asc-find-grid" id="asc-find-more">
           <legend className="sr-only">More ways to find them</legend>
@@ -89,7 +86,13 @@ function FindPerson({ k, edit, onNew, openModal }) {
         </fieldset>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="asc-inline-row is-end"><button type="submit" className="btn-primary" id="i-search">Search</button></div>
+      {/* v5.10: More Fields and Search share a line; the extra fields open above it, and focus goes to the first */}
+      <div className="asc-find-actions">
+        <button type="button" className="btn-text is-icon asc-find-more" aria-expanded={more} aria-controls={more ? 'asc-find-more' : undefined} onClick={() => { if (!more) focusLater('i-mci'); setMore(!more); }}>
+          <Icon name="chevronDown" size={16} className={'chev' + (more ? ' is-open' : '')} />{more ? 'Fewer Fields' : 'More Fields'}
+        </button>
+        <button type="submit" className="btn-primary" id="i-search">Search</button>
+      </div>
       {run && (
         <div className="asc-results" aria-live="polite">
           {!ready ? <p className="asc-hint">Searching…</p> : anything ? (
