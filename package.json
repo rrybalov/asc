@@ -1,7 +1,7 @@
 {
   "name": "asc",
   "private": true,
-  "version": "5.6.0",
+  "version": "5.7.0",
   "description": "ASC (Administrative Service Coordination) prototype for Allegheny County DHS, built with React.",
   "scripts": {
     "build": "node tools/build-tokens.mjs && esbuild src/main.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --target=es2019 --outfile=app.js",

@@ -215,10 +215,13 @@ const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox', closeout: 
 
 // v5.4: next steps live on Home (Next Up is no longer its own page). Everything urgent, overdue or due today shows;
 // what's coming up later is folded to the first three. #asc/next and Alt+U open Home here.
+// v5.7: folded to the two most pressing items, with Show All; opening it is remembered. Arriving at next steps on
+// purpose (#asc/next, Alt+U, a count on Home) opens it.
+export const SHOWN = 2;
 export function NextSteps({ focus }) {
-  const [more, setMore] = useState(false);
+  const [opened, setOpened] = usePref('home.nextOpen', false);
   const head = useRef(null);
-  useEffect(() => { if (focus && head.current) { head.current.scrollIntoView({ block: 'start' }); head.current.focus({ preventScroll: true }); } }, [focus]);
+  useEffect(() => { if (focus) setOpened(true); if (focus && head.current) { head.current.scrollIntoView({ block: 'start' }); head.current.focus({ preventScroll: true }); } }, [focus]);
   const { user, me, staff } = useSession();
   const sup = user.role === SUPERVISOR;
   const [who, setWho] = usePref('asc.nextFor', '');
@@ -233,7 +236,11 @@ export function NextSteps({ focus }) {
   const items = all.concat(reviews); // v5.5: referrals waiting for intake show here, though their own page stays hidden
   const { actions } = useData();
   const coordinators = staff.filter((s) => s.role === 'ASC Coordinator' || s.role === SUPERVISOR).map((s) => [s.id, s.first + ' ' + s.last + (s.id === me ? ' (me)' : '')]);
-  const groups = [1, 2, 3, 3.5, 4, 4.5, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
+  const allGroups = [1, 2, 3, 3.5, 4, 4.5, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
+  const ordered = allGroups.flatMap(([, l]) => l);
+  const folds = ordered.length > SHOWN;
+  const keep = new Set((opened || !folds ? ordered : ordered.slice(0, SHOWN)).map((x) => x.key));
+  const groups = allGroups.map(([r, l]) => [r, l.filter((x) => keep.has(x.key))]).filter(([, l]) => l.length);
   return (
     <>
       <section className="panel-card asc-next-steps" id="next-steps" aria-labelledby="asc-next-h">
@@ -242,11 +249,11 @@ export function NextSteps({ focus }) {
           <Link className="link-btn is-small is-inline" to="#my-action-items">View All Action Items<Icon name="arrowRight" size={14} /></Link>
           {sup && <SelectBox id="asc-next-for" label="Coordinator" placeholder="Me" value={who} onChange={setWho} options={coordinators.filter((c) => c[0] !== me)} />}
         </div>
-        <Loaded query={query} what="next steps">{() => (groups.length ? groups.map(([r, list]) => (
+        <Loaded query={query} what="next steps">{() => (groups.length ? <div id="asc-next-body">{groups.map(([r, list]) => (
           <div key={r} className="asc-next-group">
             <h3 className="asc-next-label">{RANK_LABEL[r]} <span>({list.length})</span></h3>
             <ul className="asc-next-list">
-              {(r === 5 && !more ? list.slice(0, 3) : list).map((x) => {
+              {list.map((x) => {
                 const a = x.actionId ? actions[x.actionId] || { id: x.actionId, text: x.text, status: x.status, done: false, attempts: [] } : null;
                 return (
                   <li key={x.key} className={'asc-next is-' + x.kind}>
@@ -275,9 +282,10 @@ export function NextSteps({ focus }) {
                 );
               })}
             </ul>
-            {r === 5 && list.length > 3 && <button type="button" className="btn-text is-small asc-next-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : 'Show ' + (list.length - 3) + ' more coming up'}</button>}
           </div>
-        )) : <div className="empty-state is-calm"><Icon name="check" size={24} /><strong>You’re all caught up</strong><span>Follow-ups as they come due and needs left open will show here.</span></div>)}</Loaded>
+        ))}
+          {folds && <button type="button" className="btn-outline asc-next-toggle" aria-expanded={!!opened} aria-controls="asc-next-body" onClick={() => setOpened(!opened)}><Icon name="chevronDown" size={16} className={'chev' + (opened ? ' is-open' : '')} />{opened ? 'Show Fewer' : 'Show All ' + ordered.length + ' Next Steps'}</button>}
+        </div> : <div className="empty-state is-calm"><Icon name="check" size={24} /><strong>You’re all caught up</strong><span>Follow-ups as they come due and needs left open will show here.</span></div>)}</Loaded>
       </section>
     </>
   );

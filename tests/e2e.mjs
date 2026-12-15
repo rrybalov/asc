@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc56.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc57.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -87,6 +87,20 @@ async function run(mode) {
     check('next steps are built from your action items', int(await text('#asc-next-h')) >= myAsc && myAsc > 0, [myAsc, await text('#asc-next-h')]);
     check('Recent Action Items left Home; View All Action Items opens the full list', (await count('#recent-a-h')) === 0 && (await count('.asc-next-steps a[href="#my-action-items"]')) === 1);
     check('no explaining line under Next steps', (await count('.asc-next-how')) === 0);
+    // v5.7: next steps fold to the two most pressing, with one toggle that opens them all (and is remembered)
+    const total = int(await text('#asc-next-h'));
+    const toggle = pg.locator('.asc-next-toggle');
+    check('next steps show the two most pressing', (await count('.asc-next-steps .asc-next')) === Math.min(2, total) && total > 2, total);
+    check('the toggle says how many there are and that it’s closed', (await toggle.innerText()).includes('Show All ' + total) && (await toggle.getAttribute('aria-expanded')) === 'false' && (await toggle.getAttribute('aria-controls')) === 'asc-next-body');
+    const firstTwo = await pg.locator('.asc-next-steps .asc-next').allInnerTexts();
+    await toggle.click();
+    check('Show All opens every next step, the same two first', (await count('.asc-next-steps .asc-next')) === total && (await toggle.getAttribute('aria-expanded')) === 'true'
+      && JSON.stringify((await pg.locator('.asc-next-steps .asc-next').allInnerTexts()).slice(0, 2)) === JSON.stringify(firstTwo) && (await toggle.innerText()).includes('Show Fewer'));
+    check('no second fold inside Coming up', (await count('.asc-next-more')) === 0);
+    await pg.reload(); await pg.waitForSelector('.asc-next-steps .asc-next');
+    check('opening them is remembered', (await count('.asc-next-steps .asc-next')) === total);
+    await toggle.click();
+    check('Show Fewer folds them back to two', (await count('.asc-next-steps .asc-next')) === 2 && (await toggle.getAttribute('aria-expanded')) === 'false');
     const starred = db.clients.filter((c) => c.starred).length;
     check('starred count matches data', (await text('#starred-h')).includes(`(${starred})`), [starred, await text('#starred-h')]);
     // v5: starred clients as a table, with ASC status, last contact, last event and flags
@@ -430,7 +444,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc56.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc56.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc57.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc57.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -754,7 +768,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc56.db', JSON.stringify(old));
+        localStorage.setItem('asc57.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -772,7 +786,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc56.db', JSON.stringify(old));
+        localStorage.setItem('asc57.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -796,7 +810,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc56.db', JSON.stringify(old));
+        localStorage.setItem('asc57.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -813,7 +827,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc56.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc57.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -1730,6 +1744,16 @@ async function run(mode) {
     await pg.waitForTimeout(300);
     check('an old link to Identify opens Intake', pg.url().endsWith('/intake'));
     await pg.locator('.asc-add-row').getByRole('button', { name: 'Substance use treatment' }).click(); await pg.waitForTimeout(300);
+    // v5.7: Find a Provider by the Needs heading just shows the list, to look through; nothing is referred from it
+    const browseBtn = pg.locator('section[aria-labelledby="h-needs"] .asc-browse-providers');
+    check('Find a Provider sits by the Needs heading', (await browseBtn.count()) === 1 && (await browseBtn.innerText()).trim() === 'Find a Provider');
+    await browseBtn.click();
+    await pg.waitForSelector('.asc-pr-count');
+    check('it opens the directory near where they live, for their needs', /^\d{5}$/.test(await pg.inputValue('#pr-area')) && (await count('.asc-pr')) > 0 && (await text('.modal')).includes('Substance use treatment'));
+    check('only to look: no Refer buttons and no unlisted-name form', (await pg.locator('.modal').getByRole('button', { name: /^Refer/ }).count()) === 0 && (await count('#pr-other')) === 0);
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('.modal', { state: 'detached' });
+    check('closing it changes nothing and returns focus to the button', (await contactOf(id)).interactions.length === 0 && (await pg.evaluate(() => document.activeElement.classList.contains('asc-browse-providers'))));
     await pg.click('#help-add-0'); await pg.waitForTimeout(100);
     const first = await pg.locator('.asc-help.is-draft input[id$="-what"]').getAttribute('id');
     const fid = first.replace(/^ix-|-what$/g, '');

@@ -2,9 +2,26 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.6: Pending Close-Out as a grid, and Closed is back (the live version)
+## v5.7: Next steps fold to two, and Find a Provider to look (the live version)
 
-v5.6 is the live version at the site's root. v5.5 stays on `archive/v5.5` and at `/v5.5/`. Sample data is kept as `asc56.db` and `asc56.prefs`.
+v5.7 is the live version at the site's root. v5.6 stays on `archive/v5.6` and at `/v5.6/`. Sample data is kept as `asc57.db` and `asc57.prefs`.
+
+**Next steps on Home fold to the two most pressing.**
+- One button opens them all: "Show All N Next Steps". "Show Fewer" folds them back.
+  - The button has `aria-expanded` and `aria-controls`.
+  - Group labels stay with the items they head.
+- Opening them is remembered, per person, on this device.
+- Arriving at next steps on purpose opens them all: `#asc/next`, Alt+U, or a count on Home ("Urgent or overdue", "Due today").
+- The old "Show N more coming up" fold inside Coming up is gone. There's one fold now.
+
+**Find a Provider by the Needs heading on Intake** opens the provider directory just to look.
+- The search starts near where the person lives, for their needs.
+- There's nothing to refer from it: no Refer buttons, and no "isn't listed" name form. Its intro line says how to refer instead: use Find a Provider on what you did for a need.
+- Find a Provider on a need's card still refers, as before.
+
+## v5.6: Pending Close-Out as a grid, and Closed is back
+
+v5.6 is kept on `archive/v5.6` and at `/v5.6/`. Its sample data is `asc56.db` and `asc56.prefs`.
 
 **Contacts views:** In Progress, My Clients, Pending Close-Out, Closed, All Contacts.
 - **Pending Close-Out is a grid** like the other views. Its sortable columns are Client, Requested, Asked by, Reason (with the note) and Last contact, plus Still open and the actions.

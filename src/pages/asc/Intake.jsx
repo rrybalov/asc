@@ -15,6 +15,7 @@ import { Options, Section, StepHeading, focusLater, removeWithUndo, Badge } from
 import { ClientSection } from './Identify.jsx';
 import { PrivacyBanner } from './Summary.jsx';
 import { HelpGiven, PresetList, GENERAL, OnSite } from './Interactions.jsx';
+import { ProviderSearchModal } from './ProviderSearch.jsx';
 import { ProgressBar, NeedOutcome, CarryOver, useSuggest, jumpTo } from './Flow.jsx';
 import { useApi, usePref } from '../../state/store.jsx';
 
@@ -258,6 +259,7 @@ function Needs({ k, edit, openModal, open }) {
   const { toast } = useApi();
   const suggest = useSuggest(k);
   const [custom, setCustom] = useState('');
+  const [browsing, setBrowsing] = useState(false);
   const names = k.needs.map((n) => n.name);
   const setUrg = (n, u) => {
     edit({ needs: k.needs.map((x) => (x.id === n.id ? { ...x, urg: u } : x)) }, { now: true });
@@ -265,7 +267,10 @@ function Needs({ k, edit, openModal, open }) {
   };
   const add = (name) => { if (!name.trim() || names.indexOf(name.trim()) >= 0) return; edit({ needs: k.needs.concat([newNeed(name.trim())]) }, { now: true }); };
   return (
-    <Section id="h-needs" title="Needs and the help given" icon="layers" hint="Each need is finished on its card: what you did, the time it took, and how it ended.">
+    <Section id="h-needs" title="Needs and the help given" icon="layers" hint="Each need is finished on its card: what you did, the time it took, and how it ended."
+      aside={<button type="button" className="btn-outline is-small asc-browse-providers" onClick={() => setBrowsing(true)}><Icon name="search" size={14} />Find a Provider</button>}>
+      {/* v5.7: look through the provider directory any time; referring still happens on what you did for a need */}
+      {browsing && <ProviderSearchModal needs={names} intakeAge={k.intake.age} coverage={k.intake.coverage} near={effective(k.reach, k.known && k.known.reach, 'zip') || k.anon.zip} consent={k.intake.consent === 'Yes'} onClose={() => setBrowsing(false)} />}
       <CarryOver k={k} edit={edit} />
       {k.needs.length ? (
         <ul className="asc-needs is-cards">

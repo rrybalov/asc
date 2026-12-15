@@ -57,7 +57,7 @@ Errors and destructive actions use `--red-text` (#B4382C), a clear red at 5.9:1 
 | --- | --- | --- |
 | Page head | every main page | Title (and a line under it on Home) on the left. This page's tools, Search for Client and the start buttons on the right. Wraps below the title on narrow screens. |
 | Today tiles | Home | Four counts, different by role. Each leads somewhere. A count above zero takes its tone. |
-| Next steps | Home | Urgent needs, overdue, due today, close-outs to review (supervisors), coming up (first three, then Show more). `#asc/next` and Alt+U land here. |
+| Next steps | Home | Urgent needs, overdue, due today, close-outs to review (supervisors), referrals waiting, updates, coming up. Folds to the two most pressing with one Show All button (`aria-expanded`, remembered); `#asc/next`, Alt+U and the Home counts land here and open it all. |
 | Row actions | Contacts, starred clients | Show on hover or keyboard focus, and always on touch screens. They sit in the row's last cell so Tab reaches them. Preview comes first. |
 | Preview (peek) | row actions | A side sheet with what you'd look for first. Open goes to the full page. Escape returns focus to the row. |
 | Folding section | need cards on Intake | Folds to one summary line once finished and you move on. Folds only after a click lands, or on Tab, so the page never shifts under the pointer. Edit or a jump to a field inside opens it. Contents stay mounted. |

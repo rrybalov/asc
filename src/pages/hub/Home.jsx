@@ -138,7 +138,7 @@ function RecentNotes({ scope }) {
 // each lead somewhere, then your next steps (what used to be the Next Up page), then starred clients and recent work.
 const partOfDay = (d) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening');
 const longDate = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-const toSteps = () => { const h = document.getElementById('asc-next-h'); if (h) { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); h.focus({ preventScroll: true }); } };
+const toSteps = (open) => { open(true); const h = document.getElementById('asc-next-h'); if (h) { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); h.focus({ preventScroll: true }); } };
 
 function useDay() {
   const { user, me } = useSession();
@@ -167,6 +167,9 @@ function Tile({ n, label, tone, to, onClick, hint }) {
 }
 
 function TodayTiles({ day }) {
+  // A count that leads to next steps opens them all.
+  const [, setOpened] = usePref('home.nextOpen', false);
+  const go = () => toSteps(setOpened);
   return (
     <ul className="today-tiles" aria-label="Today at a glance">
       {day.sup ? (
@@ -174,12 +177,12 @@ function TodayTiles({ day }) {
           <Tile n={day.reviews} label="Close-outs to review" tone="warn" to="#asc/closeouts" />
           <Tile n={day.allOpen} label="Team contacts in progress" to="#asc/in-progress" />
           <Tile n={day.teamOverdue} label="Team items overdue" tone="danger" to="#asc/team" />
-          <Tile n={day.urgent + day.due} label="Your urgent, overdue and due today" tone="danger" onClick={toSteps} />
+          <Tile n={day.urgent + day.due} label="Your urgent, overdue and due today" tone="danger" onClick={go} />
         </>
       ) : (
         <>
-          <Tile n={day.urgent} label="Urgent or overdue" tone="danger" onClick={toSteps} />
-          <Tile n={day.due} label="Due today" tone="warn" onClick={toSteps} />
+          <Tile n={day.urgent} label="Urgent or overdue" tone="danger" onClick={go} />
+          <Tile n={day.due} label="Due today" tone="warn" onClick={go} />
           <Tile n={day.mineOpen} label="Your contacts in progress" tone="info" to="#asc/in-progress" />
           <Tile n={day.myCloseouts} label="Your close-outs pending" to="#asc/closeouts" />
         </>
