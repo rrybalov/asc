@@ -5,7 +5,7 @@
 // - Each slice has its own context, so changing a filter doesn't re-render components that only read records.
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useCallback } from 'react';
 
-const PREFS_KEY = 'asc57.prefs'; // v5.7: apart from v5.6 (asc56.prefs), v5.5 (asc55.prefs), the v5.4 and v5.3 previews (asc54.prefs, asc53.prefs), v5.2 (asc51.prefs) and older demos on the same site
+const PREFS_KEY = 'asc58.prefs'; // v5.8: apart from v5.7 (asc57.prefs), v5.6 (asc56.prefs), the v5.4 and v5.3 previews (asc54.prefs, asc53.prefs), v5.2 (asc51.prefs) and older demos on the same site
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
 const savePrefs = (p) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ } };
 
