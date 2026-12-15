@@ -18,6 +18,7 @@ import { ReferralPage } from './pages/ipv/Referral.jsx';
 import { Modals } from './modals/index.jsx';
 import { Toast, Loading, LoadError } from './ui/controls.jsx';
 import { fullName } from './lib.js';
+import { useShortcuts } from './ui/shortcuts.jsx';
 
 const HUB = { home: Home, 'my-action-items': MyActions, 'my-case-notes': MyNotes, 'starred-clients': Starred, asc: AscHome };
 const STEP_TITLES = { intake: 'Intake', 'wrap-up': 'Wrap Up' };
@@ -47,6 +48,7 @@ function App() {
   const route = useRoute();
   const session = useSessionQuery();
   useTitle(route);
+  useShortcuts();
   // The skip link focuses the page content directly; a plain #main link would be read as a route.
   const skip = (e) => { e.preventDefault(); const m = document.getElementById('main'); if (m) m.focus(); };
   if (!session.ready) {

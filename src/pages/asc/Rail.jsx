@@ -3,7 +3,7 @@ import React from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Link } from '../../router.jsx';
 
-const ITEMS = [['home', '#home', 'home', 'Home'], ['next', '#asc/next', 'list', 'Next Up'], ['contacts', '#asc', 'headset', 'Contacts'], ['actions', '#my-action-items', 'inbox', 'Action Items'], ['starred', '#starred-clients', 'star', 'Starred Clients']];
+const ITEMS = [['home', '#home', 'home', 'Home'], ['contacts', '#asc', 'headset', 'Contacts'], ['actions', '#my-action-items', 'inbox', 'Action Items'], ['starred', '#starred-clients', 'star', 'Starred Clients']];
 
 export function AscRail({ current, user, children }) {
   return (

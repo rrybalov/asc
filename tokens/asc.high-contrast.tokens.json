@@ -1,0 +1,155 @@
+{
+  "$description": "High contrast: semantic overrides. The app uses these when the device asks for more contrast (prefers-contrast: more).",
+  "color": {
+    "text": {
+      "muted": {
+        "$type": "color",
+        "$value": "{primitive.color.slate}"
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "{primitive.color.ink}"
+      }
+    },
+    "border": {
+      "subtle": {
+        "$type": "color",
+        "$value": "{primitive.color.outline}"
+      },
+      "default": {
+        "$type": "color",
+        "$value": "{primitive.color.stone}"
+      },
+      "control": {
+        "$type": "color",
+        "$value": "{primitive.color.slate}"
+      },
+      "selected": {
+        "$type": "color",
+        "$value": "{primitive.color.ink}"
+      }
+    },
+    "status": {
+      "success": {
+        "border": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.55,
+              0.09,
+              163
+            ]
+          }
+        },
+        "fg": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.32,
+              0.08,
+              163
+            ]
+          }
+        }
+      },
+      "warn": {
+        "border": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.55,
+              0.09,
+              75
+            ]
+          }
+        },
+        "fg": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.32,
+              0.08,
+              75
+            ]
+          }
+        }
+      },
+      "danger": {
+        "border": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.55,
+              0.09,
+              27
+            ]
+          }
+        },
+        "fg": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.32,
+              0.08,
+              27
+            ]
+          }
+        }
+      },
+      "info": {
+        "border": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.55,
+              0.09,
+              275
+            ]
+          }
+        },
+        "fg": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.32,
+              0.08,
+              275
+            ]
+          }
+        }
+      },
+      "neutral": {
+        "border": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.55,
+              0.02,
+              285
+            ]
+          }
+        },
+        "fg": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.32,
+              0.03,
+              285
+            ]
+          }
+        }
+      }
+    }
+  }
+}

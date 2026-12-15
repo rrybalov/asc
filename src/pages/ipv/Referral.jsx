@@ -112,7 +112,7 @@ function CaseInfo({ r, c }) {
           {others.length ? (
             <ul className="ipv-cases">{others.map((x) => <li key={x.otn}><strong>{x.charge}</strong>{x.dv && <span className="ipv-risk">DV</span>}<small>{x.date} · {x.agency} · {x.disp}</small></li>)}</ul>
           ) : <p className="asc-hint">No other cases on record.</p>}
-          <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'tab', tab: 'program-info' }}><Icon name="external" size={14} />Full justice history on the client profile</Link>
+          <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'tab', tab: 'program-info' }}>Full justice history on the client profile<Icon name="arrowRight" size={14} /></Link>
         </div>
       </div>
     </Section>

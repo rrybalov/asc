@@ -112,3 +112,9 @@ export function removeWithUndo(toast, edit, k, key, item, label) {
 export function focusLater(id) { setTimeout(() => { const el = document.getElementById(id); if (el) el.focus(); }, 30); }
 
 export const initials = (c) => ((c.first || '')[0] || '') + ((c.last || '')[0] || '');
+
+// v5.3: a row's quick actions. They show when the row is hovered or anything in it has keyboard focus, and always
+// on touch screens. They're in the row's last cell, so tabbing through the row reaches them.
+export function RowActions({ label, children }) {
+  return <span className="row-acts" role="group" aria-label={label}>{children}</span>;
+}

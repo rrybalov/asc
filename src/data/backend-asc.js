@@ -2,7 +2,7 @@
 // follow-ups, and contact history. Like backend.js, these run in the browser's sample-data source and in
 // tools/mock-api.mjs. docs/API.md describes the endpoints.
 import { NotFound, BadRequest, Forbidden, summary, fullRecord, newId, createNote } from './backend.js';
-import { followUpPlan, clientFlags, isConcern, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
+import { followUpPlan, clientFlags, isConcern, PH_V55, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
 const DISCHARGE_REASONS_SET = new Set(DISCHARGE_REASONS);
 import { describePatch, appendLog, backfillLog } from './asc-log.js';
 import { ASC_ENROLLMENT } from './asc-seed.js';
@@ -12,7 +12,40 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); };
+
+// v5.5: physical health is asked like mental health ("Any physical health concerns?" Yes/No/Skip), and every need
+// left open becomes an action item for the coordinator who handled it, so Next steps is made of action items.
+function migrateV55(db) {
+  db.ascV55 = 1;
+  (db.contacts || []).forEach((k) => { if (k.screening && PH_V55[k.screening.ph]) k.screening.ph = PH_V55[k.screening.ph]; });
+  const seen = new Set();
+  (db.contacts || []).filter((k) => k.status === 'closed' && k.closedKind !== 'abandoned').sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))
+    .forEach((k) => { needItems(db, k, seen); });
+}
+// One action item per need left Still open: "Follow up on open need: Housing", for the contact's coordinator, due the
+// next business day for an urgent or crisis need and in 7 business days otherwise. Not made twice for the same open
+// need of the same person. Resolving the need later marks it done.
+function needItems(db, k, seen = new Set()) {
+  const c = k.clientId ? db.clients.find((x) => x.id === k.clientId) : null;
+  const day = dayOf(k.endedAt || k.startedAt);
+  const made = [];
+  k.needs.filter((n) => n.outcome === OPEN && !n.resolvedAt).forEach((n) => {
+    const key = (k.clientId || k.id) + '|' + n.name;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const pool = c ? db.actions : k.actions;
+    if (pool.some((a) => a.need && a.need.name === n.name && !a.done && (c ? a.clientId === c.id : true))) return;
+    if (k.links.some((l) => l.auto === 'need' && pool.some((a) => a.id === l.actionId && a.need && a.need.needId === n.id))) return;
+    const urgent = n.urg === 'Urgent' || n.urg === 'Crisis';
+    const a = { id: newId('a'), tag: 'ASC', text: 'Follow up on open need: ' + n.name, assignee: k.staff, due: addBusinessDays(day, urgent ? 1 : 7),
+      done: false, edited: false, status: 'open', attempts: [], createdAt: new Date().toISOString(), need: { contactId: k.id, needId: n.id, name: n.name, urg: n.urg } };
+    if (c) { a.clientId = c.id; db.actions.unshift(a); } else k.actions.unshift(a);
+    k.links.push({ actionId: a.id, ixId: null, auto: 'need' });
+    made.push(a);
+  });
+  return made;
+}
 
 // v4.1 renamed outcomes, merged screening's "Not sure" and "Prefers not to say" into "Skip", shortened the safety
 // answer and added roles. Stored data is upgraded once, in place.
@@ -597,6 +630,12 @@ export function closeContact(db, id, body = {}) {
     k.links.push({ actionId: a.id, ixId: null, auto: null });
     appendLog(k, [{ key: 'callback', text: 'Callback reminder for today: ' + a.text }], k.staff);
   }
+  // v5.5: each need left open becomes an action item for this coordinator.
+  if (k.closedKind !== 'abandoned') {
+    const items = needItems(db, k);
+    items.forEach((a) => { if (k.clientId) changed.push(clone(a)); });
+    if (items.length) appendLog(k, [{ key: 'need.items', text: 'Follow-up action items for ' + plural(items.length, 'open need', 'open needs') + ': ' + items.map((a) => a.need.name).join(', ') }], k.staff);
+  }
   // The call an action item asked for happened, so the item is done. A call that ended early didn't finish it.
   if (k.closedKind === 'abandoned') return { contact: full(db, k), notes, actions: changed, client: k.clientId ? clientOut(db, findClient(db, k.clientId)) : undefined };
   if (k.purpose && k.purpose.actionId) {
@@ -772,15 +811,17 @@ export function reassign(db, body = {}) {
     if (k.staff === to.id) return;
     const from = staffLabel(db, k.staff);
     k.staff = to.id;
+    k.reassigned = { by: db.userId, at: new Date().toISOString() };
     appendLog(k, [{ key: 'reassign', text: 'Reassigned from ' + from + ' to ' + to.first + ' ' + to.last }], db.userId);
     contacts.push(full(db, k));
   });
   actionIds.forEach((id) => {
     const a = db.actions.find((x) => x.id === id);
-    if (a) { a.assignee = to.id; actions.push(clone(a)); return; }
+    const stamp = { by: db.userId, at: new Date().toISOString() };
+    if (a) { a.assignee = to.id; a.reassigned = stamp; actions.push(clone(a)); return; }
     const k = db.contacts.find((x) => x.actions.some((y) => y.id === id));
     if (!k) throw new NotFound('Action item');
-    k.actions.find((y) => y.id === id).assignee = to.id;
+    Object.assign(k.actions.find((y) => y.id === id), { assignee: to.id, reassigned: stamp });
     if (!contacts.some((c) => c.id === k.id)) contacts.push(full(db, k));
   });
   return { contacts, actions, moved: contacts.length + actions.length };
@@ -1042,42 +1083,58 @@ export function resolveNeed(db, contactId, body = {}) {
   if (!outcome || outcome === OPEN) throw new BadRequest('Choose how the need was resolved.');
   Object.assign(n, { resolvedAt: new Date().toISOString(), resolvedBy: db.userId, resolution: outcome, resolutionNote: String(body.note || '').trim().slice(0, 1000) });
   appendLog(k, [{ key: 'need.' + n.id + '.resolved', text: 'Need resolved later: ' + n.name + ', ' + outcome.toLowerCase() + (n.resolutionNote ? '. ' + n.resolutionNote : '') }], db.userId);
-  return { contact: full(db, k), notes: [], actions: [] };
+  // v5.5: its follow-up action item is done too.
+  const doneItems = [];
+  (k.clientId ? db.actions : k.actions).filter((a) => a.need && a.need.name === n.name && !a.done && (!k.clientId || a.clientId === k.clientId)).forEach((a) => { a.done = true; a.status = 'done'; doneItems.push(clone(a)); });
+  return { contact: full(db, k), notes: [], actions: k.clientId ? doneItems : [] };
 }
 
-// What to do next, for one coordinator, most pressing first:
-// 1 urgent or crisis needs still open, 2 overdue items, 3 items due today, 4 new referrals, 5 everything else by
-// due date. Within a group, items with more failed call attempts come later, so one person who can't be reached
-// doesn't hold up the rest.
+// What deserves this person's attention, most pressing first (v5.5: Next steps on Home). Built only from things
+// that already exist: their action items (reminders, follow-ups and open needs are all action items), referrals
+// waiting for intake, and updates from the last 7 days (work reassigned to them, new case notes others wrote on
+// their starred clients).
+// Ranks: 1 follow-ups on urgent or crisis needs, 2 overdue, 3 due today, 4 referrals waiting, 4.5 updates,
+// 5 everything else by due date. Within a group, items with more failed call attempts come later, so one person who
+// can't be reached doesn't hold up the rest.
 export function nextUp(db, q = {}) {
   ensure(db);
   const who = q.staff || db.userId;
   const today = isoToday();
   const name = (c) => (c ? c.first + ' ' + c.last : '');
   const phoneOf = (c) => (c ? c.phone || '' : '');
+  const recent = (iso) => !!iso && Date.now() - new Date(iso).getTime() < 7 * DAY;
   const items = [];
-  const latest = {};
-  db.contacts.filter((k) => k.clientId && k.status === 'closed').sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).forEach((k) => k.needs.forEach((n) => {
-    const key = k.clientId + '|' + n.name;
-    if (key in latest) return;
-    latest[key] = true;
-    if (n.outcome !== OPEN || n.resolvedAt || (n.urg !== 'Urgent' && n.urg !== 'Crisis') || k.staff !== who) return;
-    const c = db.clients.find((x) => x.id === k.clientId);
-    items.push({ key: 'n-' + k.id + '-' + n.id, kind: 'need', rank: 1, why: n.urg + ' need still open since ' + usOf(new Date(k.startedAt)), text: n.name, due: '', attempts: 0, lastAttempt: '', clientId: k.clientId, clientName: name(c), phone: phoneOf(c), contactId: k.id, needId: n.id, actionId: '', referralId: '', status: '' });
-  }));
+  const blank = { due: '', attempts: 0, lastAttempt: '', clientId: '', clientName: '', phone: '', contactId: '', needId: '', actionId: '', referralId: '', noteId: '', status: '' };
   const actionItem = (a, c, contactId) => {
     const days = a.due ? Math.round((new Date(today) - new Date(a.due)) / DAY) : null;
-    const rank = days == null ? 5 : days > 0 ? 2 : days === 0 ? 3 : 5;
-    const why = days == null ? 'No due date' : days > 0 ? 'Overdue ' + plural(days, 'day', 'days') : days === 0 ? 'Due today' : 'Due ' + weekday(a.due) + ' ' + a.due.slice(5, 7) + '/' + a.due.slice(8, 10);
+    const urgentNeed = a.need && (a.need.urg === 'Urgent' || a.need.urg === 'Crisis');
+    const rank = urgentNeed && (days == null || days >= 0) ? 1 : days == null ? 5 : days > 0 ? 2 : days === 0 ? 3 : 5;
+    let why = days == null ? 'No due date' : days > 0 ? 'Overdue ' + plural(days, 'day', 'days') : days === 0 ? 'Due today' : 'Due ' + weekday(a.due) + ' ' + a.due.slice(5, 7) + '/' + a.due.slice(8, 10);
+    if (urgentNeed) why = a.need.urg + ' need · ' + why.charAt(0).toLowerCase() + why.slice(1);
+    if (a.reassigned && recent(a.reassigned.at) && a.reassigned.by !== who) why += ' · reassigned to you by ' + staffLabel(db, a.reassigned.by);
     const tries = a.attempts || [];
-    items.push({ key: 'a-' + a.id, kind: 'action', rank, why, text: a.text, due: a.due, attempts: tries.length, lastAttempt: tries.length ? tries[tries.length - 1].result + ', ' + usOf(new Date(tries[tries.length - 1].at)) : '', clientId: c ? c.id : '', clientName: name(c), phone: phoneOf(c), contactId: contactId || '', needId: '', actionId: a.id, referralId: '', status: a.status || 'open' });
+    items.push({ ...blank, key: 'a-' + a.id, kind: a.need ? 'need' : 'action', rank, why, text: a.text, due: a.due, attempts: tries.length, lastAttempt: tries.length ? tries[tries.length - 1].result + ', ' + usOf(new Date(tries[tries.length - 1].at)) : '', clientId: c ? c.id : '', clientName: name(c), phone: phoneOf(c), contactId: contactId || (a.need ? a.need.contactId : ''), needId: a.need ? a.need.needId : '', actionId: a.id, status: a.status || 'open' });
   };
   db.actions.filter((a) => a.tag === 'ASC' && a.assignee === who && !a.done).forEach((a) => actionItem(a, db.clients.find((c) => c.id === a.clientId), ''));
   db.contacts.filter((k) => !k.clientId).forEach((k) => k.actions.filter((a) => !a.done && a.assignee === who).forEach((a) => actionItem(a, null, k.id)));
+  // Referrals from other programs, waiting for intake
   db.ascReferrals.filter((r) => r.status === 'new' && (r.assignee === who || !r.assignee)).forEach((r) => {
     const days = Math.round((Date.now() - new Date(r.receivedAt)) / DAY);
     const tries = r.attempts;
-    items.push({ key: 'r-' + r.id, kind: 'referral', rank: 4, why: 'New referral from ' + r.source + (days ? ', ' + plural(days, 'day', 'days') + ' ago' : ', today') + (r.assignee ? '' : ' · unassigned'), text: r.reason, due: '', attempts: tries.length, lastAttempt: tries.length ? tries[tries.length - 1].result + ', ' + usOf(new Date(tries[tries.length - 1].at)) : '', clientId: r.clientId, clientName: r.person.first + ' ' + r.person.last, phone: r.person.phone, contactId: '', needId: '', actionId: '', referralId: r.id, status: r.status });
+    items.push({ ...blank, key: 'r-' + r.id, kind: 'referral', rank: 4, why: 'Referral from ' + r.source + (days ? ', ' + plural(days, 'day', 'days') + ' ago' : ', today') + (r.assignee ? '' : ' · not assigned yet'), text: r.reason, attempts: tries.length, lastAttempt: tries.length ? tries[tries.length - 1].result + ', ' + usOf(new Date(tries[tries.length - 1].at)) : '', clientId: r.clientId, clientName: r.person.first + ' ' + r.person.last, phone: r.person.phone, referralId: r.id, status: r.status });
+  });
+  // Updates: a contact in progress reassigned to them
+  db.contacts.filter((k) => k.status === 'open' && k.staff === who && k.reassigned && recent(k.reassigned.at) && k.reassigned.by !== who).forEach((k) => {
+    const c = k.clientId ? db.clients.find((x) => x.id === k.clientId) : null;
+    items.push({ ...blank, key: 'k-' + k.id, kind: 'contact', rank: 4.5, why: 'Reassigned to you by ' + staffLabel(db, k.reassigned.by) + ', ' + usOf(new Date(k.reassigned.at)), text: 'Finish contact ' + k.ref, clientId: k.clientId || '', clientName: name(c), contactId: k.id, status: 'open' });
+  });
+  // Updates: new case notes someone else wrote on their starred clients
+  const usToIso = (d) => (/^\d{2}\/\d{2}\/\d{4}$/.test(d || '') ? d.slice(6) + '-' + d.slice(0, 2) + '-' + d.slice(3, 5) + 'T12:00:00Z' : '');
+  db.notes.filter((n) => n.author !== who && recent(usToIso(n.date))).forEach((n) => {
+    const c = db.clients.find((x) => x.id === n.clientId);
+    if (!c || !c.starred) return;
+    const first = String(n.text || '').split('\n')[0];
+    items.push({ ...blank, key: 'note-' + n.id, kind: 'note', rank: 4.5, why: 'New case note by ' + staffLabel(db, n.author) + ', ' + n.date, text: first.length > 110 ? first.slice(0, 107) + '…' : first, clientId: c.id, clientName: name(c), noteId: n.id });
   });
   const order = (x) => x.due || '9999';
   return items.sort((a, b) => a.rank - b.rank || a.attempts - b.attempts || (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0) || a.key.localeCompare(b.key));

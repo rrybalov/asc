@@ -23,7 +23,7 @@ function PanelNotes({ client: c, tag }) {
     <section className="panel-section" aria-labelledby="notes-h">
       <div className="panel-title-row">
         <h2 className="panel-title" id="notes-h"><Icon name="notes" size={20} />Case Notes {query.ready && <span>({shown.length} of {plural(notes.length, 'note', 'notes')})</span>}</h2>
-        <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'notes' }}><Icon name="external" size={14} />View All Case Notes</Link>
+        <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'notes' }}>View All Case Notes<Icon name="arrowRight" size={14} /></Link>
       </div>
       <Loaded query={query} what="case notes">{() => (
         <>
@@ -66,7 +66,7 @@ function PanelActions({ client: c, tag }) {
     <section className="panel-section" aria-labelledby="actions-h">
       <div className="panel-title-row">
         <h2 className="panel-title" id="actions-h"><Icon name="inbox" size={20} />Action Items {query.ready && <span>({shown.length} of {plural(actions.length, 'item', 'items')})</span>}</h2>
-        <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'actions' }}><Icon name="external" size={14} />View All Action Items</Link>
+        <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'actions' }}>View All Action Items<Icon name="arrowRight" size={14} /></Link>
       </div>
       <Loaded query={query} what="action items">{() => (
         <>

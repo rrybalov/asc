@@ -2,7 +2,7 @@
 // be called from wherever it shows. If they pick up, that's a new contact; if not, the attempt is logged on the
 // item. Also here: status on action items, the Next Up list, referrals from other programs, and a client's
 // ASC history at a glance.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Modal, Loaded, Table, SelectBox, ViewBar } from '../../ui/controls.jsx';
 import { CopyButton } from '../../ui/records.jsx';
@@ -209,10 +209,16 @@ function Head({ title, icon, children }) {
   return <PageHead icon={icon} title={title}>{children}</PageHead>;
 }
 // v5.2: a supervisor's close-out requests to review sit after what's due today (3.5).
-const RANK_LABEL = { 1: 'Urgent needs', 2: 'Overdue', 3: 'Due today', 3.5: 'Close-outs to review', 4: 'New referrals', 5: 'Coming up' };
-const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox', closeout: 'door' };
+// v5.5: built from action items, referrals waiting for intake and recent updates (see nextUp in backend-asc.js).
+const RANK_LABEL = { 1: 'Urgent needs', 2: 'Overdue', 3: 'Due today', 3.5: 'Close-outs to review', 4: 'Referrals waiting for intake', 4.5: 'Updates', 5: 'Coming up' };
+const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox', closeout: 'door', note: 'notes', contact: 'headset' };
 
-export function NextUpPage() {
+// v5.4: next steps live on Home (Next Up is no longer its own page). Everything urgent, overdue or due today shows;
+// what's coming up later is folded to the first three. #asc/next and Alt+U open Home here.
+export function NextSteps({ focus }) {
+  const [more, setMore] = useState(false);
+  const head = useRef(null);
+  useEffect(() => { if (focus && head.current) { head.current.scrollIntoView({ block: 'start' }); head.current.focus({ preventScroll: true }); } }, [focus]);
   const { user, me, staff } = useSession();
   const sup = user.role === SUPERVISOR;
   const [who, setWho] = usePref('asc.nextFor', '');
@@ -224,24 +230,23 @@ export function NextUpPage() {
     clientId: r.clientId, clientName: r.client.first + ' ' + r.client.last, closeoutId: r.id, attempts: 0
   })) : [];
   const { openModal } = useModalControls();
-  const items = (REFERRALS ? all : all.filter((x) => x.kind !== 'referral')).concat(reviews); // referrals are hidden for the MVP
+  const items = all.concat(reviews); // v5.5: referrals waiting for intake show here, though their own page stays hidden
   const { actions } = useData();
   const coordinators = staff.filter((s) => s.role === 'ASC Coordinator' || s.role === SUPERVISOR).map((s) => [s.id, s.first + ' ' + s.last + (s.id === me ? ' (me)' : '')]);
-  const groups = [1, 2, 3, 3.5, 4, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
+  const groups = [1, 2, 3, 3.5, 4, 4.5, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
   return (
     <>
-      <Head title="Next Up" icon="list" />
-      <section className="panel-card" aria-labelledby="asc-next-h">
+      <section className="panel-card asc-next-steps" id="next-steps" aria-labelledby="asc-next-h">
         <div className="card-head">
-          <h2 className="card-title" id="asc-next-h"><Icon name="list" size={22} />{forId === me ? 'Your next calls and tasks' : 'Next up for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
+          <h2 className="card-title" id="asc-next-h" tabIndex={-1} ref={head}><Icon name="list" size={22} />{forId === me ? 'Your next steps' : 'Next steps for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
+          <Link className="link-btn is-small is-inline" to="#my-action-items">View All Action Items<Icon name="arrowRight" size={14} /></Link>
           {sup && <SelectBox id="asc-next-for" label="Coordinator" placeholder="Me" value={who} onChange={setWho} options={coordinators.filter((c) => c[0] !== me)} />}
         </div>
-        <p className="asc-hint asc-next-how">Urgent needs first, then overdue, due today{sup && forId === me ? ', close-outs to review' : ''}{REFERRALS ? ', new referrals' : ''} and the rest by due date. People with more missed calls move down within each group.</p>
-        <Loaded query={query} what="next up">{() => (groups.length ? groups.map(([r, list]) => (
+        <Loaded query={query} what="next steps">{() => (groups.length ? groups.map(([r, list]) => (
           <div key={r} className="asc-next-group">
             <h3 className="asc-next-label">{RANK_LABEL[r]} <span>({list.length})</span></h3>
             <ul className="asc-next-list">
-              {list.map((x) => {
+              {(r === 5 && !more ? list.slice(0, 3) : list).map((x) => {
                 const a = x.actionId ? actions[x.actionId] || { id: x.actionId, text: x.text, status: x.status, done: false, attempts: [] } : null;
                 return (
                   <li key={x.key} className={'asc-next is-' + x.kind}>
@@ -258,18 +263,21 @@ export function NextUpPage() {
                       {/* An anonymous contact's items live on the contact, so their status changes there. */}
                       {a && (x.clientId || !x.contactId) && <ActionStatus a={a} id={'nx-' + x.actionId} small />}
                       {a && !x.clientId && x.contactId && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open Contact</Link>}
-                      {x.kind === 'referral' && <Link className="btn-text is-small" to="#asc/referrals">Referral</Link>}
-                      {x.kind === 'need' && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'wrap-up' }}>Contact</Link>}
+                      {x.kind === 'referral' && REFERRALS && <Link className="btn-text is-small" to="#asc/referrals">Referral</Link>}
+                      {x.kind === 'note' && <Link className="btn-outline is-small" to={{ page: 'client', id: x.clientId, sub: 'notes' }}>Read<span className="sr-only"> the note on {x.clientName}</span></Link>}
+                      {x.kind === 'contact' && <Link className="btn-outline is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open<span className="sr-only"> {x.text.replace('Finish contact ', '')}</span></Link>}
+                      {x.kind === 'need' && x.contactId && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'wrap-up' }}>Contact<span className="sr-only"> where {x.clientName || 'it'} was left open</span></Link>}
                       {x.kind === 'closeout' && <button type="button" className="btn-text is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'decline' })}>Decline<span className="sr-only"> the close-out for {x.clientName}</span></button>}
                       {x.kind === 'closeout' && <button type="button" className="btn-outline is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'discharge' })}>Review<span className="sr-only"> the close-out for {x.clientName}</span></button>}
-                      {x.kind !== 'closeout' && <CallButton small item={{ kind: x.kind, text: x.text, why: x.why, name: x.clientName, phone: x.phone, clientId: x.clientId, actionId: x.actionId, referralId: x.referralId, contactId: x.contactId, attempts: a ? a.attempts : [] }} />}
+                      {(x.kind === 'action' || x.kind === 'need' || x.kind === 'referral') && <CallButton small item={{ kind: x.kind, text: x.text, why: x.why, name: x.clientName, phone: x.phone, clientId: x.clientId, actionId: x.actionId, referralId: x.referralId, contactId: x.contactId, attempts: a ? a.attempts : [] }} />}
                     </div>
                   </li>
                 );
               })}
             </ul>
+            {r === 5 && list.length > 3 && <button type="button" className="btn-text is-small asc-next-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : 'Show ' + (list.length - 3) + ' more coming up'}</button>}
           </div>
-        )) : <div className="empty-box"><Icon name="check" size={24} /><p>Nothing waiting. Due follow-ups and open needs will show here.</p></div>)}</Loaded>
+        )) : <div className="empty-state is-calm"><Icon name="check" size={24} /><strong>You’re all caught up</strong><span>Follow-ups as they come due and needs left open will show here.</span></div>)}</Loaded>
       </section>
     </>
   );
@@ -341,7 +349,6 @@ export function ReferralsPage({ route }) {
           <h2 className="card-title" id="asc-ref-h"><Icon name="inbox" size={22} />{REFERRAL_VIEWS[view]} referrals {query.ready && <span>({list.length})</span>}</h2>
           <SelectBox id="asc-ref-source" label="Referred by" placeholder="All programs" value={source} onChange={setSource} options={Object.keys(REFERRAL_SOURCES).map((s) => [s, SOURCE_SHORT[s] || s])} />
         </div>
-        <p className="asc-hint asc-next-how">Referrals arrive from other programs’ systems. Call to reach the person: they’re marked Contacted once you talk, and Enrolled once they’re on an ASC record.{user.role === SUPERVISOR ? '' : ' Assign one to yourself to see it in Next Up.'}</p>
         <Loaded query={query} what="referrals">{() => (
           <Table label="Referrals" spec={RSPEC} empty={'No ' + REFERRAL_VIEWS[view].toLowerCase() + ' referrals' + (source ? ' from ' + source : '') + '.'}
             head={['Person', 'Reason and referrer', 'Coordinator', 'Status'].map((h) => <div key={h} className="th" role="columnheader">{h}</div>)}>

@@ -34,11 +34,13 @@ export function useAutoOutcomes(k, edit) {
 }
 
 // Jumps to a section, scrolls it under the pinned bar, and puts focus on it.
+// v5.3: a folded need opens first (asc-reveal), then the jump happens once it's shown.
 export function jumpTo(id) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ block: 'center' });
-  el.focus({ preventScroll: true });
+  const go = () => { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); };
+  if (el.closest('[hidden]')) { window.dispatchEvent(new CustomEvent('asc-reveal', { detail: id })); setTimeout(go, 30); return; }
+  go();
 }
 
 export function progressOf(k) {
@@ -96,7 +98,7 @@ export function NeedOutcome({ k, n, edit, suggest }) {
         </select>
       </div>
       <span className="asc-hint asc-suggested" id={'out-why-' + n.id}>
-        {n.outcomeAuto && s ? <><Icon name="link" size={14} />From the help given: {s.why}</> : !n.outcome ? 'Fills in once you add what you did, or choose one.' : ''}
+        {n.outcomeAuto && s ? <><Icon name="link" size={14} />From the help given: {s.why}</> : ''}
         {n.outcome === OPEN && (plan ? ' 7-day follow-up on ' + weekday(plan[0].due) + ' ' + usDate(plan[0].due) + '.' : k.clientId ? ' Set up a follow-up on Wrap Up.' : ' Stays open for their next contact.')}
       </span>
     </div>

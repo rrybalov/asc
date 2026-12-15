@@ -5,7 +5,7 @@
 // - Each slice has its own context, so changing a filter doesn't re-render components that only read records.
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useCallback } from 'react';
 
-const PREFS_KEY = 'asc51.prefs'; // v5: apart from the v4.7 demo's colab.prefs on the same site
+const PREFS_KEY = 'asc55.prefs'; // v5.5: apart from the v5.4 and v5.3 previews (asc54.prefs, asc53.prefs), v5.2 (asc51.prefs) and older demos on the same site
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
 const savePrefs = (p) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ } };
 
@@ -135,11 +135,19 @@ export function StoreProvider({ source, children }) {
         await source.switchUser(id);
         dispatchData({ type: 'clear' });
       },
+      // v5.3: no confirm step. It happens at once, with Undo (where the source can put the data back).
       async reset() {
-        await source.reset();
+        const prefsBefore = loadPrefs();
+        const before = await source.reset();
         setPrefsState(null);
         dispatchData({ type: 'clear' });
-        showToast('Sample data reset');
+        const undo = before && source.restore ? async () => {
+          await source.restore(before);
+          setPrefsState(prefsBefore);
+          dispatchData({ type: 'clear' });
+          showToast('Your changes are back');
+        } : null;
+        showToast('Sample data reset', { undo });
       }
     };
   }, [source]);

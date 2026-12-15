@@ -4,8 +4,12 @@ import { usePref } from '../../state/store.jsx';
 import { useStarred, useMyActions, useMyNotes, useClientsById, useSession } from '../../state/data.js';
 import { Link } from '../../router.jsx';
 import { Segmented, Loaded, Table } from '../../ui/controls.jsx';
-import { AscStatus, FlagChips, StatusPill } from '../asc/parts.jsx';
-import { usDate } from '../../data/asc.js';
+import { AscStatus, FlagChips, StatusPill, RowActions } from '../asc/parts.jsx';
+import { useStartContact } from '../asc/Start.jsx';
+import { useModalControls } from '../../state/modal.js';
+import { usDate, SUPERVISOR, plural } from '../../data/asc.js';
+import { useNextUp, useContacts, useCloseouts, useTeamWork } from '../../state/asc.js';
+import { NextSteps } from '../asc/Outreach.jsx';
 import { ActionRow, NoteRow, StarButton, CopyButton, clientRoute } from '../../ui/records.jsx';
 import { byDueAsc, displayName, fullName, isOverdue, sortKey } from '../../lib.js';
 import { PageHead, ALL, colabScope } from './HubShell.jsx';
@@ -15,7 +19,7 @@ const PER_PAGE = 10;
 // Starred clients as a table (v5): where each stands with ASC, when they were last contacted, their last event and
 // what's flagged. The star works as in ClientView.
 // Compact (v5.1): four to a page, one line each, so Recent Action Items and Recent Case Notes show without scrolling.
-const STAR_SPEC = { grid: '40px minmax(140px,1.3fr) minmax(130px,1fr) minmax(150px,1.1fr) minmax(190px,1.3fr) minmax(170px,1.6fr)', min: 860 };
+const STAR_SPEC = { grid: '36px minmax(120px,1fr) minmax(124px,.9fr) minmax(180px,1.2fr) minmax(184px,1.2fr) minmax(184px,1.4fr)', min: 860 };
 const STAR_PAGE = 4;
 function StarredTable({ scope }) {
   const { query, clients } = useStarred();
@@ -40,7 +44,7 @@ function StarredTable({ scope }) {
               <button type="button" className="icon-btn" aria-label="Next starred clients" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}><Icon name="chevronRight" size={18} /></button>
             </div>
           )}
-          <Link className="link-btn is-small is-inline" to="#starred-clients"><Icon name="external" size={14} />View All</Link>
+          <Link className="link-btn is-small is-inline" to="#starred-clients">View All<Icon name="arrowRight" size={14} /></Link>
         </div>
       </div>
       <Loaded query={query} what="starred clients">{() => (starred.length ? (
@@ -53,9 +57,10 @@ function StarredTable({ scope }) {
                 <div className="td is-tight" role="cell"><StarButton client={c} /></div>
                 <div className="td" role="cell"><Link className="link-btn" to={a ? { page: 'client', id: c.id, sub: 'tab', tab: 'asc' } : clientRoute(c.id)}>{displayName(c)}</Link></div>
                 <div className="td" role="cell"><AscStatus asc={a} plain /></div>
-                <div className="td" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
+                <div className="td is-nowrap" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
                 <div className="td star-event" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
-                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
+                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}
+                  <StarActions c={c} /></div>
               </div>
             );
           })}
@@ -64,6 +69,18 @@ function StarredTable({ scope }) {
         <div className="empty-state"><Icon name="star" size={28} /><strong>No starred clients yet</strong><span>Star a client from search or their profile to keep them here.</span></div>
       ))}</Loaded>
     </section>
+  );
+}
+// v5.3: start a contact with a starred client from their row.
+export function StarActions({ c }) {
+  const start = useStartContact(c.id);
+  const { openModal } = useModalControls();
+  return (
+    <RowActions label={'Actions for ' + fullName(c)}>
+      <button type="button" className="btn-outline is-small" onClick={() => openModal('peek', { clientId: c.id })}><Icon name="eye" size={14} />Preview<span className="sr-only"> {fullName(c)}</span></button>
+      <button type="button" className="btn-outline is-small" onClick={() => start('phone')}><Icon name="phone" size={14} />Call<span className="sr-only"> {fullName(c)}</span></button>
+      <button type="button" className="btn-outline is-small" onClick={() => start('person')}><Icon name="door" size={14} />In Person<span className="sr-only"> with {fullName(c)}</span></button>
+    </RowActions>
   );
 }
 const ago = (iso) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
@@ -79,7 +96,7 @@ function RecentActions({ scope }) {
     <section className="panel-card" aria-labelledby="recent-a-h">
       <div className="card-head">
         <h2 className="card-title" id="recent-a-h"><Icon name="inbox" size={22} />Recent Action Items {query.ready && <span>({list.length} of {mine.length})</span>}</h2>
-        <Link className="link-btn is-small is-inline" to="#my-action-items"><Icon name="external" size={14} />View All Action Items</Link>
+        <Link className="link-btn is-small is-inline" to="#my-action-items">View All Action Items<Icon name="arrowRight" size={14} /></Link>
       </div>
       <Loaded query={query} what="action items">{() => (
         <>
@@ -103,7 +120,7 @@ function RecentNotes({ scope }) {
     <section className="panel-card" aria-labelledby="recent-n-h">
       <div className="card-head">
         <h2 className="card-title" id="recent-n-h"><Icon name="notes" size={22} />Recent Case Notes {query.ready && <span>({recent.length} of {mine.length})</span>}</h2>
-        <Link className="link-btn is-small is-inline" to="#my-case-notes"><Icon name="external" size={14} />View All Case Notes</Link>
+        <Link className="link-btn is-small is-inline" to="#my-case-notes">View All Case Notes<Icon name="arrowRight" size={14} /></Link>
       </div>
       <Loaded query={query} what="case notes">{() => (
         <>
@@ -117,16 +134,73 @@ function RecentNotes({ scope }) {
   );
 }
 
-export function Home() {
+// v5.4: Home is the day's starting point, and different by role. A greeting with what's due, four counts that
+// each lead somewhere, then your next steps (what used to be the Next Up page), then starred clients and recent work.
+const partOfDay = (d) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening');
+const longDate = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const toSteps = () => { const h = document.getElementById('asc-next-h'); if (h) { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); h.focus({ preventScroll: true }); } };
+
+function useDay() {
+  const { user, me } = useSession();
+  const sup = user.role === SUPERVISOR;
+  const { query, items } = useNextUp('');
+  const { contacts } = useContacts({});
+  const { closeouts } = useCloseouts();
+  const { team } = useTeamWork(sup);
+  const today = new Date().toISOString().slice(0, 10);
+  const urgent = items.filter((x) => x.rank <= 2 && x.kind !== 'referral').length;
+  const due = items.filter((x) => x.rank === 3).length;
+  return {
+    sup, ready: query.ready, urgent, due,
+    mineOpen: contacts.filter((k) => k.status === 'open' && k.staff === me).length,
+    allOpen: contacts.filter((k) => k.status === 'open').length,
+    myCloseouts: closeouts.filter((r) => r.status === 'pending' && r.by === me).length,
+    reviews: closeouts.filter((r) => r.status === 'pending').length,
+    teamOverdue: team.staff.reduce((n, s) => n + s.actions.filter((a) => a.due && a.due < today).length, 0)
+  };
+}
+
+function Tile({ n, label, tone, to, onClick, hint }) {
+  const body = <><strong className="tile-n">{n}</strong><span className="tile-label">{label}</span>{hint && <span className="tile-hint">{hint}</span>}</>;
+  const cls = 'tile' + (n > 0 && tone ? ' is-' + tone : '');
+  return <li>{to ? <Link className={cls} to={to}>{body}</Link> : <button type="button" className={cls} onClick={onClick}>{body}</button>}</li>;
+}
+
+function TodayTiles({ day }) {
+  return (
+    <ul className="today-tiles" aria-label="Today at a glance">
+      {day.sup ? (
+        <>
+          <Tile n={day.reviews} label="Close-outs to review" tone="warn" to="#asc/closeouts" />
+          <Tile n={day.allOpen} label="Team contacts in progress" to="#asc/in-progress" />
+          <Tile n={day.teamOverdue} label="Team items overdue" tone="danger" to="#asc/team" />
+          <Tile n={day.urgent + day.due} label="Your urgent, overdue and due today" tone="danger" onClick={toSteps} />
+        </>
+      ) : (
+        <>
+          <Tile n={day.urgent} label="Urgent or overdue" tone="danger" onClick={toSteps} />
+          <Tile n={day.due} label="Due today" tone="warn" onClick={toSteps} />
+          <Tile n={day.mineOpen} label="Your contacts in progress" tone="info" to="#asc/in-progress" />
+          <Tile n={day.myCloseouts} label="Your close-outs pending" to="#asc/closeouts" />
+        </>
+      )}
+    </ul>
+  );
+}
+
+export function Home({ route }) {
   const { user } = useSession();
+  const day = useDay();
+  const now = new Date();
+  const lead = !day.ready ? longDate(now) : longDate(now) + ' · ' + (day.urgent + day.due ? [day.urgent && plural(day.urgent, 'thing', 'things') + ' urgent or overdue', day.due && day.due + ' due today'].filter(Boolean).join(', ') : 'Nothing due today');
   return (
     <>
-      <PageHead welcome title={<>Welcome, {user.first} <span aria-hidden="true">👋</span></>} />
+      <PageHead welcome title={partOfDay(now) + ', ' + user.first} after={<p className="page-lead">{lead}</p>} />
+      <TodayTiles day={day} />
+      <NextSteps focus={route && route.focus === 'next'} />
       <StarredTable scope={ALL} />
-      <div className="home-grid">
-        <RecentActions scope={ALL} />
-        <RecentNotes scope={ALL} />
-      </div>
+      {/* v5.5: action items are in Next steps (View All Action Items opens the full list), so only case notes here */}
+      <RecentNotes scope={ALL} />
     </>
   );
 }

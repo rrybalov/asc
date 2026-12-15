@@ -9,14 +9,19 @@ import { StarButton, clientRoute } from '../ui/records.jsx';
 import { displayName, dobText, plural } from '../lib.js';
 import { TABLES } from '../tables.js';
 
-const EMPTY = { first: '', last: '', phone: '', email: '', mci: '', dhs: '', ssn: '' };
+const EMPTY = { first: '', last: '', phone: '', email: '', mci: '', dhs: '', ssn: '', dob: '', street: '', city: '', zip: '', ref: '' };
+const ADVANCED = ['dob', 'street', 'city', 'zip', 'ref'];
 const HEAD = ['Starred', 'Client Details', 'IDs', 'Contact Info', 'Address'].map((h) => <div className="th" role="columnheader" key={h}>{h}</div>);
 const State = ({ icon, title, text }) => <div className="empty-state"><Icon name={icon} size={44} /><strong>{title}</strong><span>{text}</span></div>;
 
 export function SearchModal({ onClose, openModal }) {
-  const [form, setForm] = usePref('search.form', EMPTY);
+  const [saved, setForm] = usePref('search.form', EMPTY);
+  const form = { ...EMPTY, ...saved };
   const [run, setRun] = usePref('search.run', null);
   const [error, setError] = usePref('search.error', '');
+  // v5.5: advanced search, opened by default when one of its fields is in use
+  const [adv, setAdv] = usePref('search.advanced', false);
+  const advOpen = adv || ADVANCED.some((k) => String(form[k] || '').trim());
   const { query, total, results } = useSearch(run);
   const p = usePaged('search', results, [10, 25]);
   const set = (k) => (v) => { setForm({ ...form, [k]: v }); if (error) setError(''); };
@@ -72,6 +77,21 @@ export function SearchModal({ onClose, openModal }) {
           <Field id="s-dhs" label="MA ID or PA DHS ID" value={form.dhs} onChange={set('dhs')} placeholder="Enter PA DHS ID (10 digits)" inputMode="numeric" autoComplete="off" tip={<Tip label="About MA ID or PA DHS ID">This is the individual ID provided by PA DHS</Tip>} />
           <Field id="s-ssn" label="Social Security Number (SSN)" value={form.ssn} onChange={set('ssn')} placeholder="Enter last 4 digits of SSN" inputMode="numeric" maxLength={4} autoComplete="off" tip={<Tip label="About SSN">Unique value across all benefits and services</Tip>} />
         </div>
+        <button type="button" className="btn-text is-icon search-adv-toggle" aria-expanded={advOpen} aria-controls={advOpen ? 'search-adv' : undefined} onClick={() => setAdv(!advOpen)}>
+          <Icon name="chevronDown" size={16} className={'chev' + (advOpen ? ' is-open' : '')} />Advanced Search
+        </button>
+        {advOpen && (
+          <fieldset className="search-adv" id="search-adv">
+            <legend className="sr-only">Advanced search</legend>
+            <div className="form-grid is-3">
+              <Field id="s-dob" label="Date of birth" type="date" value={form.dob} onChange={set('dob')} />
+              <Field id="s-street" label="Street address" value={form.street} onChange={set('street')} placeholder="For example: 12 Federal St" autoComplete="off" />
+              <Field id="s-city" label="City" value={form.city} onChange={set('city')} placeholder="For example: Pittsburgh" autoComplete="off" />
+              <Field id="s-zip" label="ZIP code" value={form.zip} onChange={set('zip')} placeholder="5 digits" inputMode="numeric" maxLength={5} autoComplete="off" />
+              <Field id="s-ref" label="ASC event ID or Call Log ID" value={form.ref} onChange={set('ref')} placeholder="EV-26-000142 or CL-4417-2342" autoComplete="off" />
+            </div>
+          </fieldset>
+        )}
         <div className="modal-foot">
           {count ? <span className="result-count" role="status">{count}</span> : error ? <span className="field-error" role="alert">{error}</span> : <span />}
           <span style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

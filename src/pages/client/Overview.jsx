@@ -51,7 +51,7 @@ function AddressBlock({ client: c }) {
           <div className="addr-links">
             <button type="button" className="link-btn is-small" onClick={details}>View Address Details</button>
             <span className="addr-links-sep" aria-hidden="true" />
-            <Link className="link-btn is-small is-inline" to={historyRoute(c.id)}>View Full Address History<Icon name="external" size={13} /></Link>
+            <Link className="link-btn is-small is-inline" to={historyRoute(c.id)}>View Full Address History<Icon name="arrowRight" size={13} /></Link>
           </div>
         </>
       ) : <div className="kv-value is-missing">No current address on file</div>}

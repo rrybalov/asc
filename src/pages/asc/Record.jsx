@@ -39,7 +39,7 @@ export function ContactRecord({ r }) {
         <Pairs rows={[
           ['Type', CHANNELS[r.channel] + (r.site ? ' at ' + r.site : '') + (r.direction === 'out' ? ', outreach' : '')],
           r.purpose && ['Calling about', r.purpose.text],
-          ['When', usDate(r.startedAt) + ', ' + clockTime(r.startedAt) + (end ? '–' + clockTime(end) + ' (' + minutesBetween(r.startedAt, end) + ' min)' : ', still open')],
+          ['When', usDate(r.startedAt) + ', ' + clockTime(r.startedAt) + (end ? '' : ', still open')],
           ['Coordinator', staffName(r.staff)],
           ['Who', who]
         ]} />

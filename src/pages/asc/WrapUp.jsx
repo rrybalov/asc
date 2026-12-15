@@ -95,7 +95,7 @@ function Closed({ k }) {
       <div className={'success asc-closed' + (k.abandoned ? ' is-abandoned' : '')} role="status">
         <Icon name={k.abandoned ? 'phone' : 'check'} size={44} />
         <strong tabIndex={-1} ref={head}>{k.closedKind === 'urgent' ? 'Closed: sent to crisis' : k.abandoned ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Contact closed'}</strong>
-        <span>{usDate(k.startedAt)}, {clockTime(k.startedAt)}–{clockTime(k.endedAt)} · {minutesBetween(k.startedAt, k.endedAt)} min</span>
+        <span>{usDate(k.startedAt)}, {clockTime(k.startedAt)}</span>
       </div>
       <ul className="asc-summary">
         {k.abandoned && k.abandoned.note && <li><Icon name="notes" size={14} />{k.abandoned.note}</li>}
@@ -116,7 +116,7 @@ function Closed({ k }) {
       </div>
       <div className="asc-inline-row is-center">
         <EditClosed k={k} compact />
-        <Link className="btn-outline" to="#asc/next"><Icon name="list" />Back to Next Up</Link>
+        <Link className="btn-outline" to="#asc/next"><Icon name="list" />Back to Next Steps</Link>
         <Link className="btn-text" to="#asc">Contacts</Link>
       </div>
     </div>
@@ -159,7 +159,7 @@ export function WrapUpStep({ k, edit, flush }) {
                   <div className="asc-review-head">
                     <strong>{n.name}</strong><Badge urg={n.urg} />
                     <span className={'asc-review-out' + (n.outcome ? '' : ' is-missing')}>{n.outcome || 'No outcome yet'}</span>
-                    <button type="button" className="btn-text is-small" onClick={() => goFix(k, 'intake', n.outcome ? 'h-needs' : 'out-' + n.id)}>Change<span className="sr-only"> {n.name}</span></button>
+                    <button type="button" className="btn-text is-small" onClick={() => goFix(k, 'intake', 'out-' + n.id)}>Change<span className="sr-only"> {n.name}</span></button>
                   </div>
                   {help.length ? (
                     <ul className="asc-review-help">
