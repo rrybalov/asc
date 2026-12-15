@@ -39,6 +39,7 @@ const routes = [
   ['DELETE', /^\/action-items\/([^/]+)$/, (m) => { api.deleteAction(db, m[1]); return [204]; }],
   ['GET', /^\/me\/notes$/, () => api.myNotes(db)],
   ['GET', /^\/me\/action-items$/, () => api.myActions(db)],
+  ['GET', /^\/action-items$/, () => api.teamActions(db)],
   ['GET', /^\/providers\/([^/]+)$/, (m) => api.getProvider(db, m[1])],
   ['POST', /^\/reports$/, (m, q, body) => [201, api.createReport(db, body)]],
   ['GET', /^\/asc\/contacts$/, (m, q) => api.listContacts(db, Object.fromEntries(q))],

@@ -1994,3 +1994,17 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 .asc-find-actions .asc-find-more { margin-top: 0; }
 /* Once results show, Find them grows; the anonymous card keeps its own height rather than stretching empty. */
 .asc-choose:has(.asc-results) { align-items: start; }
+
+/* v5.11: time by service string in Wrap Up; Type and provider in the header; everyone's action items */
+.asc-ix-grid.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .asc-ix-grid.is-2 { grid-template-columns: minmax(0, 1fr); } }
+.asc-time .asc-ix-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.asc-time .asc-ix-title .asc-icon-btn { margin-left: auto; }
+.asc-time-add { margin-top: 12px; flex-wrap: wrap; }
+.asc-time-add .select { flex: 0 1 320px; min-width: 0; }
+.asc-type { height: 34px; padding: 4px 30px 4px 10px; font-size: 14px; width: auto; }
+.asc-out-tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+.asc-head-site .input { width: 240px; }
+.feed-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.feed-scope .select { width: auto; min-width: 200px; }
+.feed-take { white-space: nowrap; }

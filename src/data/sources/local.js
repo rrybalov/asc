@@ -6,7 +6,7 @@ import { seedAsc } from '../asc-seed.js';
 import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeProviderHistory, normalizePeople, normalizeClient as clientRecord, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
 
 // v5 keeps its own sample data, apart from the v4.7 demo on the same site.
-const KEY = 'asc510.db'; // v5.10: apart from v5.9 (asc59.db), v5.8 (asc58.db), the v5.4 and v5.3 previews (asc54.db, asc53.db), v5.2 (asc51.db), v5.0 (asc.db) and v4.7 (colab.db) on the same site
+const KEY = 'asc511.db'; // v5.11: apart from v5.10 (asc510.db), v5.9 (asc59.db), the v5.4 and v5.3 previews (asc54.db, asc53.db), v5.2 (asc51.db), v5.0 (asc.db) and v4.7 (colab.db) on the same site
 
 
 function read() {
@@ -73,6 +73,7 @@ export function createLocalSource() {
     getClientActions: (id) => run((d) => api.clientActions(d, id)).then((l) => l.map(normalizeAction)),
     getMyNotes: () => run((d) => api.myNotes(d)).then((r) => ({ notes: r.notes.map(normalizeNote), clients: r.clients.map(normalizeClientSummary) })),
     getMyActions: () => run((d) => api.myActions(d)).then((r) => ({ actionItems: r.actionItems.map(normalizeAction), clients: r.clients.map(normalizeClientSummary) })),
+    getTeamActions: () => run((d) => api.teamActions(d)).then((r) => ({ actionItems: r.actionItems.map(normalizeAction), clients: r.clients.map(normalizeClientSummary) })),
     createNote: (clientId, body) => run((d) => api.createNote(d, clientId, body), true).then(normalizeNote),
     updateNote: (id, patch) => run((d) => api.updateNote(d, id, patch), true).then(normalizeNote),
     deleteNote: (id) => run((d) => api.deleteNote(d, id), true).then(() => undefined),

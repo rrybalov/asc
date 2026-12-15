@@ -14,7 +14,8 @@ ASC uses no AI. It calls no AI service, and no trained model runs anywhere in it
 | Possible matches in MCI | Field matching on name, date of birth, SSN last 4, ZIP, street and Call Log ID. No guessing about likely spellings. | `searchClients` in `src/data/backend.js` |
 | Earlier anonymous contacts | Linked only when the coordinator picks the earlier reference number. | `possibleLinks` in `src/data/backend-asc.js` |
 | Provider search order | Filters (need, age, coverage), then distance from the ZIP's center point. | `src/pages/asc/ProviderSearch.jsx` |
-| Time units | Minutes rounded up to whole 15-minute units. | `unitsFor` in `src/data/asc.js` |
+| Time units | Minutes are logged once for each service string, combined across needs, then rounded up to whole 15-minute units. | `timeTotals` and `unitsFor` in `src/data/asc.js` |
+| Time rows in Wrap Up | One row for each service string the help uses, plus any the coordinator adds. Place of service starts from the contact's Type: Telephone for Phone, Office for In-person. | `timeRows` and `defaultPlace` in `src/data/asc.js` |
 | Screening skipped | Screened in the last 90 days, or an outreach call. | `needsScreening` in `src/data/asc.js` |
 
 ## Notes instead of summaries

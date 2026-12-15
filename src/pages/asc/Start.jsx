@@ -34,8 +34,8 @@ export function StartButtons({ clientId, compact, exclude, label }) {
   return (
     <div className={'asc-start' + (compact ? ' is-compact' : '')} role="group" aria-label={label || 'Start a contact'}>
       <InProgress exclude={exclude} />
-      <button type="button" className="btn-outline" disabled={busy} onClick={() => go('person')} data-shortcut="new-person" aria-keyshortcuts={ariaKeys('P')} title={'New In-Person (' + keyLabel('P') + ')'}><Icon name="door" />New In-Person</button>
-      <button type="button" className="btn-primary is-icon" disabled={busy} onClick={() => go('phone')} data-shortcut="new-phone" aria-keyshortcuts={ariaKeys('N')} title={'New Phone Call (' + keyLabel('N') + ')'}><Icon name="phone" />New Phone Call</button>
+      {/* v5.11: one way in. A contact starts as Phone; Type in its header switches it to In-person. */}
+      <button type="button" className="btn-primary is-icon" disabled={busy} onClick={() => go('phone')} data-shortcut="new-phone" aria-keyshortcuts={ariaKeys('N')} title={'New Contact (' + keyLabel('N') + ')'}><Icon name="plus" />New Contact</button>
     </div>
   );
 }

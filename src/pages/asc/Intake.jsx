@@ -349,6 +349,7 @@ function Screening({ k, edit }) {
 
 // In person, what happens at the desk comes first: where you're meeting, the ID check, the consent signature and
 // any documents. (A call's Call Log ID is in the contact's header.)
+const SHOW_DESK = false;
 function AtTheDesk({ k, edit }) {
   if (k.channel !== 'person') return null;
   return <><Where k={k} edit={edit} /><OnSite k={k} edit={edit} /></>;
@@ -372,7 +373,9 @@ export function IntakeStep({ k, edit, openModal, next }) {
         </div>
       )}
 
-      <AtTheDesk k={k} edit={edit} />
+      {/* v5.11: one flow for phone and in person. The desk steps (site, privacy, ID check, signature, scans) are hidden for
+          the MVP; the provider where it happened is typed in the contact's header. AtTheDesk is kept for later. */}
+      {SHOW_DESK && <AtTheDesk k={k} edit={edit} />}
       <Safety k={k} edit={edit} openModal={openModal} />
 
       {k.direction === 'out' && (

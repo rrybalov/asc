@@ -6,7 +6,7 @@ import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
 import { useSession } from '../../state/data.js';
-import { useContact, useContactEditor, useContactHistory } from '../../state/asc.js';
+import { useContact, useContactEditor, useContactHistory, useProviderDirectory } from '../../state/asc.js';
 import { useApi } from '../../state/store.jsx';
 import { useAutoOutcomes } from './Flow.jsx';
 import { ClientSummary } from './Summary.jsx';
@@ -45,8 +45,22 @@ function SavedNote({ status }) {
   return <span className={'asc-saved' + (busy ? ' is-busy' : '')}>{busy ? 'Saving…' : <><Icon name="checkSmall" size={13} />Saved</>}</span>;
 }
 
+// v5.11: where an in-person contact happened. Typed in, with the provider directory's names to pick from.
+function SitePicker({ k, edit }) {
+  const { directory } = useProviderDirectory();
+  const names = directory ? Array.from(new Set(directory.providers.filter((p) => p.status !== 'inactive').map((p) => p.name))).sort() : [];
+  return (
+    <>
+      <input className={'input' + (String(k.site || '').trim() ? '' : ' is-empty')} id="asc-site" value={k.site || ''} list="asc-site-list" autoComplete="off" placeholder="Where you met them" aria-describedby="asc-site-hint" onChange={(e) => edit({ site: e.target.value })} />
+      <datalist id="asc-site-list">{names.map((n) => <option key={n} value={n} />)}</datalist>
+      <span className="sr-only" id="asc-site-hint">The provider where this conversation took place. Needed to close.</span>
+    </>
+  );
+}
+
 function ContactHead({ k, status, retry, edit }) {
   const c = k.client;
+  const editable = k.status === 'open' || !!k.correction;
   const title = c ? c.first + ' ' + c.last : k.identity === 'unverified' ? k.unverifiedName || 'Unverified client' : k.path === 'anon' ? 'Anonymous contact' + (k.anon.name ? ': ' + k.anon.name : '') : 'New contact';
   const idTag = c ? (k.identity === 'new' ? 'NEW IN MCI' : 'MATCHED IN MCI') : k.identity === 'unverified' ? 'NAME ONLY' : 'ANONYMOUS';
   const es = k.eventStatus || 'progress';
@@ -61,15 +75,29 @@ function ContactHead({ k, status, retry, edit }) {
       </div>
       <dl className="ids">
         {/* v5.1: no "On call · Started" chip in the top bar. The contact type sits with the IDs, with Change while open. */}
-        <div className="asc-channel"><dt>Type</dt><dd>{k.channel === 'person' ? 'In person' : k.direction === 'out' ? 'Outreach call' : 'Phone call'}
-          {k.status === 'open' && <button type="button" className="link-btn is-small asc-live-change" onClick={() => edit(channelPatch(k, k.channel === 'person' ? 'phone' : 'person'), { now: true })}>Change<span className="sr-only"> to {k.channel === 'person' ? 'a phone call' : 'in person'}</span></button>}</dd></div>
+        {/* v5.11: one flow. Type is Phone or In-person; in person there's no Call Log ID, and the provider where it
+            happened is typed in its place. */}
+        <div className="asc-channel">
+          <dt>{editable ? <label htmlFor="asc-type">Type</label> : 'Type'}</dt>
+          <dd>{editable ? (
+            <select className="select asc-type" id="asc-type" value={k.channel} onChange={(e) => edit(channelPatch(k, e.target.value), { now: true })}>
+              <option value="phone">Phone</option><option value="person">In-person</option>
+            </select>
+          ) : k.channel === 'person' ? 'In-person' : 'Phone'}{k.direction === 'out' && <span className="asc-out-tag">Outreach</span>}</dd>
+        </div>
         <div><dt>Event ID</dt><dd>{k.ref}</dd></div>
+        {k.channel === 'person' ? (
+          (editable || !String(k.site || '').trim()) ? (
+            <div className="asc-head-log asc-head-site"><dt><label htmlFor="asc-site">Provider</label></dt>
+              <dd><SitePicker k={k} edit={edit} /></dd></div>
+          ) : <div><dt>Provider</dt><dd>{k.site}</dd></div>
+        ) : null}
         {/* A call's Call Log ID is copied from the phone system, so it's typed right here in the header. */}
-        {k.channel === 'phone' && (k.status === 'open' || !k.logId) ? (
+        {k.channel !== 'phone' ? null : (k.status === 'open' || !k.logId) ? (
           <div className="asc-head-log"><dt><label htmlFor="asc-logid">Call Log ID</label></dt>
             <dd><input className={'input' + (k.logId ? '' : ' is-empty')} id="asc-logid" value={k.logId} autoComplete="off" placeholder="From the phone system" aria-describedby="asc-logid-hint" onChange={(e) => edit({ logId: e.target.value })} />
               <span className="sr-only" id="asc-logid-hint">Every call has one, even if it drops. Needed to close.</span></dd></div>
-        ) : <div><dt>{k.channel === 'person' ? 'Visit ID' : 'Call Log ID'}</dt><dd>{k.logId}</dd></div>}
+        ) : <div><dt>Call Log ID</dt><dd>{k.logId}</dd></div>}
         {c && <div><dt>MCI ID</dt><dd>{c.mci}</dd></div>}
         <SaveState status={status} retry={retry} />
       </dl>

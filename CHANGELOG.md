@@ -2,9 +2,54 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.10: Who the client is lines up (the live version)
+## v5.11: Time by service string, one contact flow, everyone's action items (the live version)
 
-v5.10 is the live version at the site's root. v5.9 stays on `archive/v5.9` and at `/v5.9/`. Sample data is kept as `asc510.db` and `asc510.prefs`.
+v5.11 is the live version at the site's root. v5.10 stays on `archive/v5.10` and at `/v5.10/`. Sample data is kept as `asc511.db` and `asc511.prefs`.
+
+### Time is logged in Wrap Up, once for each service string
+
+The 15-minute time choice is no longer on each piece of help. A coordinator can spend time on several needs under the same service string, and the state should get one combined count.
+
+**Wrap Up has a new section, "Time by service":**
+- There's one row for each service string the help uses, with the needs it covered ("For Housing, Food or other benefits · 2 pieces of help").
+- Each row has time spent (a range, or Custom), its units, and place of service.
+- **Add Time for a Service** adds a service no help uses. Those rows can be removed.
+- Units come from the combined minutes: 50 minutes is 4 units, not 2 + 2.
+
+**Each piece of help on Intake now shows only "Service · How", with Change.** There's no time or place of service on it, and the Intake progress bar no longer tracks time.
+
+**Reporting follows the new rows:**
+- The state report and "Show What’s Sent" have one row for each service string.
+- The summary note has a line for each, for example "Time: Benefit Assistance (T1016BA), 30 min, 2 units, telephone."
+- History and the full record show "Time by service".
+
+**Older contacts are upgraded once:** the minutes on their help are added up for each service string.
+
+**The service strings are still the five placeholders.** They swap in from the state's list when it's in (`SERVICES` in `src/data/asc.js`).
+
+### One contact flow: Type is Phone or In-person
+
+- **One start button, New Contact.** New In-Person and Alt+P are gone.
+- **Type in the contact header is now a select: Phone or In-person.**
+  - In person, the Call Log ID goes away, and no Visit ID is made.
+  - A **Provider** field appears instead. You type where the conversation took place, with names from the provider directory to pick from.
+  - It's on the progress bar, and Wrap Up lists it if it's missing. Closing without it marks the contact incomplete. Like a missing Call Log ID, it can be added after closing.
+- **Hidden for the MVP:** the in-person desk steps on Intake (site, where you're talking, ID check, signature, scans). They're kept in the code behind `SHOW_DESK`, and older visits that have them still show them on the record.
+- Switching Type moves logged time between Telephone and Office.
+
+### Everyone's action items
+
+- **Action Items has Mine and Everyone’s.**
+  - Everyone’s is a shared feed of every ASC action item, filtered by who it's assigned to. A coordinator can cover a colleague who's out.
+  - Personal items and other CoLabs' items stay with their owner.
+- **Take It** makes an item yours.
+  - A toast says whose it was, with Undo to hand it back.
+  - The move is stamped `reassigned { by, at, from }`.
+  - You can also just mark it done where it is.
+
+## v5.10: Who the client is lines up
+
+v5.10 is kept on `archive/v5.10` and at `/v5.10/`. Its sample data is `asc510.db` and `asc510.prefs`.
 
 - **Find them and Or stay anonymous are the same height.** Widths are unchanged.
   - Once search results show, Find them grows on its own. The anonymous card doesn't stretch empty.

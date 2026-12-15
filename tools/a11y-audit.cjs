@@ -130,6 +130,7 @@ const FOCUS = async (p, max = 60) => {
   await audit('contacts all', () => go('#asc/all'));
   await audit('contacts pending close-out', () => go('#asc/closeouts'));
   await audit('action items', () => go('#my-action-items'));
+  await audit('action items, everyone’s', async () => { await p.locator('.feed-scope').getByRole('button', { name: 'Everyone’s' }).click(); await p.waitForSelector('.feed-take'); });
   await audit('case notes', () => go('#my-case-notes'));
   await audit('starred', () => go('#starred-clients'));
   await audit('client asc tab', () => go('#client/c65/asc'));
@@ -144,13 +145,15 @@ const FOCUS = async (p, max = 60) => {
     await p.click('#help-add-0'); await p.waitForTimeout(200);
     const id = await p.locator('.asc-help.is-draft input[id$="-what"]').last().getAttribute('id');
     await p.fill('#' + id, 'Gave the 211 number'); await p.waitForTimeout(300);
-    await p.locator('[aria-labelledby="' + id.replace('-what', '-time') + '"]').getByRole('button', { name: 'Under 15 min' }).click(); await p.waitForTimeout(300);
+    await p.locator('#help-' + id.slice(3).replace('-what', '')).getByRole('button', { name: /^Change/ }).click().catch(() => {}); await p.waitForTimeout(200);
     await p.locator('.asc-need-outcome select').first().selectOption('Info given'); await p.waitForTimeout(300);
     await p.locator('.asc-add-needs .opt.is-add').first().click(); await p.waitForTimeout(400);
   });
   await audit('intake find them, more fields', async () => { await p.click('text=More Fields'); await p.fill('#i-last', 'Graham'); await p.click('#i-search'); await p.waitForTimeout(600); });
   await audit('intake demographics open', async () => { await p.click('text=Show Demographics').catch(() => {}); });
-  await audit('wrap up', async () => { await p.keyboard.press('Alt+Digit2'); await p.waitForSelector('#h-wneeds'); });
+  await audit('intake in person', async () => { await p.selectOption('.client-head #asc-type', 'person'); await p.waitForSelector('#asc-site'); });
+  await audit('wrap up', async () => { await p.selectOption('.client-head #asc-type', 'phone'); await p.keyboard.press('Alt+Digit2'); await p.waitForSelector('#h-wneeds'); });
+  await audit('wrap up time by service', async () => { await p.locator('li.asc-time [role="group"]').first().getByRole('button', { name: 'Under 15 min' }).click(); await p.waitForTimeout(300); });
   await audit('call dropped dialog', async () => { await p.click('text=Call Dropped'); await p.waitForSelector('.modal'); await p.click('text=Close as Abandoned'); });
   await audit('urgent dialog', async () => { await p.keyboard.press('Escape'); await p.click('text=Urgent Routing'); await p.waitForSelector('.modal'); });
   await audit('closed contact', async () => { await p.keyboard.press('Escape'); await p.click('.asc-foot .btn-primary'); await p.waitForSelector('.asc-closed'); });

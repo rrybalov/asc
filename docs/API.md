@@ -195,6 +195,26 @@ A supervisor's close-out requests are added in the app from `GET /asc/closeouts`
 
 **No call length.** The summary note's first line has the start time only. Nothing measures a call's length yet: no Cisco connection, and the start and close times are only when the screen was opened and closed. Interaction time ranges, which the coordinator picks for state units, are unchanged.
 
+### ASC v5.11: time by service string, one contact flow, everyone's action items
+
+**`Contact.time`** is a list of `{ id, service, range, min, place }`, with one entry for each service string on the contact.
+- Time and place of service are logged here, in Wrap Up, not on each piece of help.
+- Minutes spent on several needs under the same service string are combined.
+- The state report has one row for each entry. Units come from the combined minutes, rounded up to 15-minute units.
+
+**`Interaction`** still has `type`, which is its service string, and `how`.
+- Its `range`, `min` and `place` are no longer written.
+- On older data they're read once, at upgrade: the minutes are added up into `Contact.time` for each service string, and the first place of service given is kept.
+
+**The Type of a contact** is `channel`: `phone` or `person`.
+- In person has no `logId`, and no Visit ID is made.
+- `site` is the provider where it took place. It's typed in, with no default.
+- Closing without it marks the contact incomplete ("Provider where it took place"). Like a missing Call Log ID, it can still be added after closing.
+
+**`PATCH /action-items/:id` with `assignee`** moves the item and stamps `reassigned: { by, at, from }`.
+- Any coordinator can do this. It's how Take It works in the shared feed, and Undo sends the earlier assignee back.
+- A change of assignee alone doesn't mark the item edited.
+
 ### ASC v5.2: closing incomplete, Pending Close-Out
 
 **Closing incomplete.** `POST /asc/contacts/:id/close` no longer refuses a contact for something missing. A phone call with no `logId`, a contact with no needs, or needs with no `outcome` close anyway: needs with no outcome become `Still open`, the log line says what it closed without, and the contact carries what's missing.
@@ -253,6 +273,7 @@ State Reporting is hidden in the app (`STATE_REPORTING` in `src/router.jsx`). It
 | `DELETE /action-items/:id` | 204 | |
 | `GET /me/notes` | `{ notes: Note[], clients: ClientSummary[] }` | Notes the signed-in person wrote, plus a summary of each client they mention. |
 | `GET /me/action-items` | `{ actionItems: ActionItem[], clients: ClientSummary[] }` | Action items assigned to the signed-in person, plus their clients. |
+| `GET /action-items` | `{ actionItems: ActionItem[], clients: ClientSummary[] }` | v5.11: every ASC action item, whoever it's assigned to, plus their clients. This is the shared feed for covering a colleague. Personal and other CoLabs' items aren't included. |
 | `GET /providers/:name` | `Provider` | Contact details for the provider details page. |
 | `POST /reports` | `{ id }` (201) | Report Missing Client (`kind: "missing"`) and Report an Issue (`kind: "issue"`). Stores the form fields and the page they came from (`page`). |
 | `GET /clients/search?…&dob=&zip=` | as above | ASC adds `dob` (`yyyy-mm-dd` or `mm/dd/yyyy`, exact) and `zip` (prefix). |

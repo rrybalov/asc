@@ -77,7 +77,7 @@
  *   group: string, priorRefs: string[], linkedPrior: 'linked'|'no'|null, unverifiedName: string,
  *   anon: { name: string, zip: string, county: string, language: string }, reach: Reach, demo: Demographics,
  *   known: { reach: Reach, demo: Demographics, source: string, asOf: string }|null, identifiedIn: 'profile'|'intake'|'identify'|null,
- *   intake: Object<string, string|null>, screening: Object<string, string|null>, needs: Need[], interactions: Interaction[],
+ *   intake: Object<string, string|null>, screening: Object<string, string|null>, needs: Need[], interactions: Interaction[], time: { id, service, range, min, place }[],
  *   followUp: { ok: 'Yes'|'No'|null, how: string, time: string }, onsite: { idCheck: string|null, consentSigned: string, docs: string[] },
  *   notes: Note[], actions: ActionItem[], links: { actionId: string, ixId: string|null, auto: 'd7'|'d90'|null }[],
  *   urgent: { dest: string, how: string, need: string, note: string, at: string }|null,
@@ -250,6 +250,8 @@ export function normalizeContact(k) {
     needs: arr(k.needs).map((n, i) => ({ id: str(n.id) || 'n' + i, name: str(n.name), urg: str(n.urg) || 'Routine', outcome: str(n.outcome), outcomeNote: str(n.outcomeNote), outcomeAuto: n.outcomeAuto === true ? true : n.outcomeAuto === false ? false : null,
       resolvedAt: str(n.resolvedAt), resolvedBy: str(n.resolvedBy), resolution: str(n.resolution), resolutionNote: str(n.resolutionNote) })),
     interactions: arr(k.interactions).map((x, i) => ({ id: str(x.id) || 'i' + i, what: str(x.what), need: str(x.need), type: str(x.type), how: str(x.how), range: str(x.range), min: str(x.min), place: str(x.place), notes: str(x.notes), referral: normalizeIxReferral(x.referral) })),
+    // v5.11: time for each service string
+    time: arr(k.time).map((t, j) => ({ id: str(t.id) || 't' + j, service: str(t.service), range: str(t.range), min: str(t.min), place: str(t.place) })),
     followUp: { ok: f.ok === 'Yes' || f.ok === 'No' ? f.ok : null, how: str(f.how) || 'Phone call', time: str(f.time) },
     onsite: { idCheck: strOrNull(o.idCheck), consentSigned: str(o.consentSigned), docs: arr(o.docs).map(str) },
     notes: arr(k.notes).map((n) => ({ id: str(n.id), text: str(n.text), restricted: bool(n.restricted), date: str(n.date), author: str(n.author), edited: bool(n.edited) })),

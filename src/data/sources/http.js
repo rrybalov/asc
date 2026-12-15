@@ -42,6 +42,7 @@ export function createHttpSource({ baseUrl, headers = {}, credentials = 'same-or
     getClientNotes: (id) => request('GET', '/clients/' + enc(id) + '/notes').then((l) => l.map(normalizeNote)),
     getClientActions: (id) => request('GET', '/clients/' + enc(id) + '/action-items').then((l) => l.map(normalizeAction)),
     getMyNotes: () => request('GET', '/me/notes').then((r) => ({ notes: (r.notes || []).map(normalizeNote), clients: (r.clients || []).map(normalizeClientSummary) })),
+    getTeamActions: () => request('GET', '/action-items').then((r) => ({ actionItems: (r.actionItems || []).map(normalizeAction), clients: (r.clients || []).map(normalizeClientSummary) })),
     getMyActions: () => request('GET', '/me/action-items').then((r) => ({ actionItems: (r.actionItems || []).map(normalizeAction), clients: (r.clients || []).map(normalizeClientSummary) })),
     createNote: (clientId, body) => request('POST', '/clients/' + enc(clientId) + '/notes', body).then(normalizeNote),
     updateNote: (id, patch) => request('PATCH', '/notes/' + enc(id), patch).then(normalizeNote),

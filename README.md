@@ -2,7 +2,7 @@
 
 A clickable prototype of **ASC** (Administrative Service Coordination) for Allegheny County DHS: calls and in-person visits from intake to wrap-up, clients and their ASC status, action items, case notes, starred clients, Next Up, supervisor tools and the behavioral health provider directory.
 
-This is **v5.10**, the live version at https://rrybalov.github.io/asc/. Earlier versions are kept on `archive/` branches. These can still be used: **v5.9** at https://rrybalov.github.io/asc/v5.9/, **v5.8** at https://rrybalov.github.io/asc/v5.8/, **v5.7** at https://rrybalov.github.io/asc/v5.7/, **v5.6** at https://rrybalov.github.io/asc/v5.6/, **v5.5** at https://rrybalov.github.io/asc/v5.5/, **v5.4** at https://rrybalov.github.io/asc/v5.4/, **v5.3** at https://rrybalov.github.io/asc/v5.3/, **v5.2** at https://rrybalov.github.io/asc/v5.2/ and **v5.0** at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc510.db` for v5.10, `asc59.db` for v5.9, `asc58.db` for v5.8, `asc57.db` for v5.7, `asc56.db` for v5.6, `asc55.db` for v5.5, `asc54.db` and `asc53.db` for the previews, `asc51.db` for v5.2, `asc.db` for v5.0, `colab.db` for v4.7).
+This is **v5.11**, the live version at https://rrybalov.github.io/asc/. Earlier versions are kept on `archive/` branches. These can still be used: **v5.10** at https://rrybalov.github.io/asc/v5.10/, **v5.9** at https://rrybalov.github.io/asc/v5.9/, **v5.8** at https://rrybalov.github.io/asc/v5.8/, **v5.7** at https://rrybalov.github.io/asc/v5.7/, **v5.6** at https://rrybalov.github.io/asc/v5.6/, **v5.5** at https://rrybalov.github.io/asc/v5.5/, **v5.4** at https://rrybalov.github.io/asc/v5.4/, **v5.3** at https://rrybalov.github.io/asc/v5.3/, **v5.2** at https://rrybalov.github.io/asc/v5.2/ and **v5.0** at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc511.db` for v5.11, `asc510.db` for v5.10, `asc59.db` for v5.9, `asc58.db` for v5.8, `asc57.db` for v5.7, `asc56.db` for v5.6, `asc55.db` for v5.5, `asc54.db` and `asc53.db` for the previews, `asc51.db` for v5.2, `asc.db` for v5.0, `colab.db` for v4.7).
 
 It is built with React and bundled with esbuild into a single `app.js`, which is committed so GitHub Pages can serve the site with no build on its side.
 
@@ -93,7 +93,8 @@ Every release is kept on its own branch, so nothing is lost:
 | `archive/v5.3`, `v5.3` (preview at `/v5.3/`) | v5.3: lighter (Noto Sans, 32px controls, quiet buttons, tinted pills, open sidebar); need cards fold when done; row actions on hover and focus; Alt keyboard shortcuts; placeholder loading; quiet Saved; Undo on reset |
 | `archive/v5.4`, `v5.4` (preview at `/v5.4/`) | v5.4: design tokens (W3C format, OKLCH status tones, contrast-checked, high contrast); Home by role with today's counts and next steps (Next Up leaves the sidebar); dated details fixed; Preview sheets from rows; `docs/design-system.md` |
 | `archive/v5.5` (at `/v5.5/`) | v5.5: Next steps made of action items (open needs become action items; referrals waiting; updates); no call lengths; screening asks the concern first; demographics under client info; advanced search; WCAG 2.2 AA audit and fixes (`docs/accessibility-audit.md`) |
-| `archive/v5.10`, `v5.10`, `main` | v5.10: Find them and Or stay anonymous are the same height; More Fields and Search share a line; two hint lines removed |
+| `archive/v5.11`, `v5.11`, `main` | v5.11: time logged in Wrap Up once for each service string (combined across needs); one contact flow with Type Phone or In-person (provider instead of Call Log ID); everyone's action items with Take It |
+| `archive/v5.10`, `v5.10` | v5.10: Find them and Or stay anonymous are the same height; More Fields and Search share a line; two hint lines removed |
 | `archive/v5.9`, `v5.9` | v5.9: Call Notes at the top of the right panel on every step (replaces "What's going on"), with Add Time and Alt+J; no AI anywhere (see `docs/automation-rules.md`) |
 | `archive/v5.8`, `v5.8` | v5.8: each need card on Intake reads need and urgency, outcome, then what you did |
 | `archive/v5.7`, `v5.7` | v5.7: Next steps on Home fold to the two most pressing, with Show All (remembered); Find a Provider by the Needs heading on Intake opens the directory just to look |
@@ -175,7 +176,7 @@ Every page has its own address, so you can link straight to it and the browser's
 
 ### ASC
 
-ASC is a CoLab. Choose **ASC** under **All CoLabs** in the sidebar: Home gains an ASC card with **New Phone Contact** and **New In-Person Contact**, and the sidebar links to **ASC Contacts**. This is a convenient way in for now, not ASC's permanent home.
+ASC is a CoLab. Choose **ASC** under **All CoLabs** in the sidebar: Home gains an ASC card with **New Contact** (v5.11; earlier: **New Phone Contact** and **New In-Person Contact**), and the sidebar links to **ASC Contacts**. This is a convenient way in for now, not ASC's permanent home.
 
 A contact uses the client profile's frame: the top bar shows the running call or visit, with **Previous Interactions**, **Urgent Routing** and **Report Issue**; the steps are tabs; case notes and action items sit on the right.
 

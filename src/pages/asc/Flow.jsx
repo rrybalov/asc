@@ -45,16 +45,16 @@ export function jumpTo(id) {
 
 export function progressOf(k) {
   const i = k.intake;
-  const noTime = k.interactions.filter((x) => missingFor(x).length);
   const noOutcome = k.needs.filter((n) => !n.outcome);
   const items = [];
   if (k.channel === 'phone') items.push({ id: 'log', label: 'Call Log ID', done: !!k.logId, to: 'asc-logid', required: true });
+  else items.push({ id: 'site', label: 'Provider', done: !!String(k.site || '').trim(), to: 'asc-site', required: true });
   items.push({ id: 'safety', label: 'Safety', done: !!i.safety, to: 'h-safety', required: true });
   items.push({ id: 'caller', label: 'Caller', done: !!i.caller, to: 'h-who' });
   const who = k.clientId ? (k.client ? k.client.first : 'Client') : k.path === 'anon' ? 'Anonymous' : k.identity === 'unverified' ? 'Name only' : 'Client';
   items.push({ id: 'client', label: who, done: !!k.clientId || k.path === 'anon' || k.identity === 'unverified', to: 'h-client' });
   items.push({ id: 'needs', label: k.needs.length ? plural(k.needs.length, 'need', 'needs') : 'Needs', done: k.needs.length > 0, to: 'h-needs', required: true });
-  if (k.interactions.length) items.push({ id: 'time', label: noTime.length ? 'Time: ' + noTime.length + ' to log' : 'Time logged', done: !noTime.length, to: noTime.length ? 'help-' + noTime[0].id : 'h-needs', required: true });
+  // v5.11: time is logged in Wrap Up, for each service string, so it isn't tracked here.
   if (k.needs.length) items.push({ id: 'outcomes', label: noOutcome.length ? 'Outcomes: ' + noOutcome.length + ' to go' : 'Outcomes', done: !noOutcome.length, to: noOutcome.length ? 'out-' + noOutcome[0].id : 'h-needs', required: true });
   items.push({ id: 'consent', label: 'Consent', done: i.consent === 'Yes', to: 'h-consent' });
   return items;
