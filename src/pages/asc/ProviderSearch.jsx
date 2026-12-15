@@ -41,7 +41,7 @@ function Result({ r, labels, pops, onPick, idx }) {
               <span className="asc-pr-svcs">{services.map((s) => <span key={s.service + ages(s)} className="asc-pr-svc">{labels[s.service]}{ages(s) ? ' · ' + ages(s) : ''}</span>)}</span>
               {f.notes && <span className="asc-hint">{f.notes}</span>}
             </div>
-            <button type="button" className="btn-outline is-small" onClick={() => onPick(referralFrom(p, f))} aria-label={'Refer to ' + p.name + ', ' + f.name}>Refer Here</button>
+            {onPick && <button type="button" className="btn-outline is-small" onClick={() => onPick(referralFrom(p, f))} aria-label={'Refer to ' + p.name + ', ' + f.name}>Refer Here</button>}
           </li>
         ))}
         {r.unsited.length > 0 && (
@@ -52,7 +52,7 @@ function Result({ r, labels, pops, onPick, idx }) {
               <span className="asc-hint">{r.unsited.map((s) => s.notes).filter(Boolean)[0] || 'Offered, but no source says where. Call to ask which site.'}</span>
               {mainPhone && <span className="asc-pr-phone"><Icon name="phone" size={13} />{mainPhone}<CopyButton value={mainPhone} label={'phone number for ' + p.name} size={13} /></span>}
             </div>
-            <button type="button" className="btn-outline is-small" onClick={() => onPick(referralFrom(p, null))} aria-label={'Refer to ' + p.name + ', site to be confirmed'}>Refer Here</button>
+            {onPick && <button type="button" className="btn-outline is-small" onClick={() => onPick(referralFrom(p, null))} aria-label={'Refer to ' + p.name + ', site to be confirmed'}>Refer Here</button>}
           </li>
         )}
       </ul>
@@ -81,10 +81,12 @@ export function ProviderSearchModal({ need, intakeAge, coverage, needs, near, co
   const sites = results.reduce((n, r) => n + r.sites.length, 0);
   const place = dir ? placeFor(dir.zips, f.area) : null;
   const sortNote = place ? ', nearest to ' + place.label + ' first' : f.area.trim() ? ' with “' + f.area.trim() + '” in the address. Enter a ZIP to sort by distance instead' : '';
+  // v5.7: without onPick it's for looking only (Find a Provider at the top of Needs on Intake): no Refer Here.
+  const browse = !onPick;
   const pick = (ref) => { onPick(ref, forNeed); onClose(); };
   const crisis = dir ? dir.hotlines.filter((h) => ['resolve-line', '988', 'pathway-line'].indexOf(h.id) >= 0) : [];
   return (
-    <Modal id="asc-providers" sheet title="Find a Provider" icon="search" intro="Behavioral health providers in and around Allegheny County. Confirm openings and eligibility with the provider before you refer." onClose={onClose}>
+    <Modal id="asc-providers" sheet title="Find a Provider" icon="search" intro={browse ? 'Behavioral health providers in and around Allegheny County. To refer someone, use Find a Provider on what you did for their need.' : 'Behavioral health providers in and around Allegheny County. Confirm openings and eligibility with the provider before you refer.'} onClose={onClose}>
       <Loaded query={query} what="the provider directory">{() => (
         <div className="asc-pr-wrap">
           {crisis.length > 0 && <p className="asc-pr-crisis"><Icon name="alert" size={15} /><span><strong>In crisis?</strong> {crisis.map((h) => (h.id === '988' ? 'Call or text 988' : h.name + ' ' + h.phone)).join(' · ')}</span></p>}
@@ -125,14 +127,14 @@ export function ProviderSearchModal({ need, intakeAge, coverage, needs, near, co
           {place && <p className="asc-hint">Distances are straight-line, from the middle of the ZIP or town. The trip will be longer.</p>}
           {results.length > 0 && (
             <ul className="asc-pr-list" aria-label="Providers">
-              {results.slice(0, shown).map((r, i) => <Result key={r.provider.id} r={r} idx={i} labels={meta.labels} pops={meta.pops} onPick={pick} />)}
+              {results.slice(0, shown).map((r, i) => <Result key={r.provider.id} r={r} idx={i} labels={meta.labels} pops={meta.pops} onPick={browse ? null : pick} />)}
             </ul>
           )}
           {results.length > shown && <button type="button" className="btn-outline asc-pr-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, results.length - shown)} More</button>}
-          <form className="asc-pr-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) pick({ providerId: '', facilityId: '', name: other.trim(), site: '', phone: '', address: '' }); }}>
+          {!browse && <form className="asc-pr-other" onSubmit={(e) => { e.preventDefault(); if (other.trim()) pick({ providerId: '', facilityId: '', name: other.trim(), site: '', phone: '', address: '' }); }}>
             <label className="field-label" htmlFor="pr-other">Referring somewhere that isn’t listed?</label>
             <div className="asc-inline-row"><input className="input" id="pr-other" value={other} onChange={(e) => setOther(e.target.value)} placeholder="Provider name" /><button type="submit" className="btn-outline" disabled={!other.trim()}>Use This Name</button></div>
-          </form>
+          </form>}
           <p className="asc-hint">Directory compiled {dir.meta.compiledOn} from the county’s Where to Call booklet and provider websites.</p>
         </div>
       )}</Loaded>
