@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc58.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc59.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -444,7 +444,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc58.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc58.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc59.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc59.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -768,7 +768,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc58.db', JSON.stringify(old));
+        localStorage.setItem('asc59.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -786,7 +786,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc58.db', JSON.stringify(old));
+        localStorage.setItem('asc59.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -810,7 +810,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc58.db', JSON.stringify(old));
+        localStorage.setItem('asc59.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -827,7 +827,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc58.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc59.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -1179,7 +1179,7 @@ async function run(mode) {
     check('the full record opens on request, with the screening', (await text('.asc-record')).includes('Sometimes') && (await text('.asc-record')).includes('Mental health'));
     const log = await pg.locator('.asc-record .asc-log li').allInnerTexts();
     check('and a step-by-step log of the call', log[0].includes('Started a phone call') && log.some((l) => l.includes('Call Log ID: CL-')) && log.some((l) => l.includes('Matched Jayden Ruiz in MCI')) && log.some((l) => l.includes('Interaction added') && l.includes('IBHS')) && log.some((l) => l.includes('Closed the contact')));
-    check('typing is one line, not one per keystroke', log.filter((l) => l.includes('In their words')).length === 1);
+    check('typing is one line, not one per keystroke', log.filter((l) => l.includes('Call notes')).length === 1);
     await go('#client/c65/services');
     check('ASC shows on the Services tab', (await text('.table[aria-label="Services"]')).includes('Administrative Service Coordination'));
     await go('#client/c2/overview');
@@ -1914,7 +1914,7 @@ async function run(mode) {
     // Closed contacts show their answers read-only.
     await go(`#asc/contact/${kid}/intake`);
     await pg.waitForSelector('.asc-locked');
-    check('a closed contact is read-only', (await pg.locator('fieldset.asc-locked[disabled]').count()) === 1 && (await pg.locator('#asc-story').isDisabled()) && (await text('.asc-locked-note')).includes('This contact is closed'));
+    check('a closed contact is read-only', (await pg.locator('fieldset.asc-locked[disabled]').count()) === 1 && (await pg.locator('fieldset.asc-locked textarea, fieldset.asc-locked input').first().isDisabled()) && (await count('#asc-story')) === 0 && (await text('.asc-locked-note')).includes('This contact is closed'));
 
     // Focus moves where the work is.
     await go('#asc');
@@ -1989,7 +1989,7 @@ async function run(mode) {
     await pg.keyboard.press('Alt+KeyC'); await pg.waitForTimeout(300);
     check('Alt+C opens Contacts', /#asc(\/[a-z-]+)?$/.test(pg.url()) && (await text('h1')) === 'Contacts');
     await pg.keyboard.press('Alt+Slash'); await pg.waitForSelector('.modal .kbd-list');
-    check('Alt+/ lists every shortcut', (await count('.kbd-list > div')) === 10 && (await text('.modal')).includes('Call Log ID'));
+    check('Alt+/ lists every shortcut', (await count('.kbd-list > div')) === 11 && (await text('.modal')).includes('Call Log ID'));
     await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
     await pg.keyboard.press('Alt+KeyK'); await pg.waitForSelector('.modal');
     check('Alt+K opens client search', (await count('#search-modal, .modal [type="search"], .modal input')) > 0);
@@ -2118,6 +2118,41 @@ async function run(mode) {
     check('and by ZIP with a last name', (await text('.modal .table')).includes(kc.last));
     await btn('Clear', true).click();
     await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+  });
+
+  await part('v5.9: call notes in the panel', async () => {
+    await go('#asc');
+    await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/); await pg.waitForSelector('.asc-safety');
+    const id = pg.url().split('/').slice(-2)[0];
+    check('no What’s going on section in the form', (await count('#h-story')) === 0 && (await count('main #asc-story')) === 0);
+    const head = await pg.locator('aside.panel .panel-section').first().getAttribute('aria-labelledby');
+    check('Call Notes are first in the right panel', head === 'asc-callnotes-h' && (await text('#asc-callnotes-h')) === 'Call Notes' && (await count('aside.panel #asc-story')) === 1);
+    await pg.fill('#asc-story', 'Mom says the school called twice.'); await pg.waitForTimeout(900);
+    check('typing saves with the contact', (await contactOf(id)).intake.story === 'Mom says the school called twice.');
+    await pg.click('.asc-stamp'); await pg.waitForTimeout(500);
+    const v = await pg.inputValue('#asc-story');
+    check('Add Time starts a new line with the time, and keeps focus in the notes', /\n\d{1,2}:\d\d [AP]M — $/.test(v) && (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
+    await pg.keyboard.type('Needs a ride Thursday.'); await pg.waitForTimeout(900);
+    await pg.click('.asc-step[href$="/wrap-up"]'); await pg.waitForSelector('#h-wneeds');
+    check('the notes stay on screen on Wrap Up', (await pg.inputValue('#asc-story')).endsWith('Needs a ride Thursday.'));
+    await pg.locator('#h-wneeds').focus();
+    await pg.keyboard.press('Alt+KeyJ'); await pg.waitForTimeout(200);
+    check('Alt+J goes to the notes', (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
+    await pg.click('aside.panel .panel-head .rail-btn'); await pg.waitForSelector('.panel-rail');
+    check('a folded panel keeps a Call notes button', (await pg.locator('.panel-rail [data-shortcut="notes"]').getAttribute('aria-label')) === 'Open call notes');
+    await pg.keyboard.press('Alt+KeyJ'); await pg.waitForTimeout(250);
+    check('Alt+J opens the panel and goes to the notes', (await count('aside.panel')) === 1 && (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
+    const preview = await pg.locator('.asc-note-preview').count() ? await text('.asc-note-preview') : '';
+    const note = (await import('../src/data/asc.js')).summaryNote(await contactOf(id), 'Test');
+    check('the summary note carries them, as typed', /Notes from the call:\nMom says the school called twice\.\n\d{1,2}:\d\d [AP]M — Needs a ride Thursday\./.test(note) && !note.includes('In their words') && (preview === '' || preview.includes('Notes from the call')));
+    await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(200);
+    const jump = pg.locator('.asc-notes-jump');
+    check('at phone width a pinned button brings the notes back', await jump.isVisible());
+    await jump.click(); await pg.waitForTimeout(300);
+    check('and goes to them', (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
+    await pg.setViewportSize({ width: 1440, height: 1000 });
+    await pg.goto(BASE + '#asc/contact/' + id + '/wrap-up'); await pg.waitForSelector('#h-wneeds');
+    check('desktop has no pinned button', !(await jump.isVisible()));
   });
 
   await part('Accessibility', async () => {

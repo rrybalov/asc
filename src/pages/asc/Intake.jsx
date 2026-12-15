@@ -403,11 +403,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
       {/* v5.5: contact info and demographics sit with who the client is, so their details are in one place */}
       <Reach k={k} edit={edit} />
 
-      <Section id="h-story" title="What's going on" icon="notes">
-        <label className="sr-only" htmlFor="asc-story">What's going on, in their words</label>
-        <textarea className="input is-block" id="asc-story" rows={4} value={i.story} onChange={(e) => set('story')(e.target.value)} placeholder="In their words" />
-      </Section>
-
+      {/* v5.9: "What's going on" moved to Call Notes, at the top of the right panel on every step */}
       <Screening k={k} edit={edit} />
       <Needs k={k} edit={edit} openModal={openModal} open={open} />
 

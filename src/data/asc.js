@@ -340,7 +340,8 @@ export function summaryNote(k, staffName) {
   if (i.age) lines.push('Age group: ' + lower(i.age) + '.');
   const reason = k.intake.reason === 'Something else' ? k.intake.reasonText || 'something else' : k.intake.reason;
   if (reason) lines.push('Reason: ' + lower(reason) + '.');
-  if (k.intake.story) lines.push('In their words: ' + k.intake.story.trim());
+  // v5.9: the call notes, as typed (they used to be "In their words")
+  if (k.intake.story) lines.push('Notes from the ' + (k.channel === 'person' ? 'visit' : 'call') + ':\n' + k.intake.story.trim());
   if (k.urgent) lines.push('Urgent: ' + lower(k.urgent.how.split(':')[0]) + ' to ' + plain(k.urgent.dest) + (k.urgent.need ? ' for ' + lower(k.urgent.need) : '') + '.' + (k.urgent.note ? ' ' + k.urgent.note.trim() : ''));
   const asked = SCREENING.filter((q) => k.screening[q.key]);
   const concerns = SCREENING.filter((q) => isConcern(q, k.screening[q.key])).map((q) => lower(q.short));

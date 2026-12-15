@@ -95,11 +95,13 @@ function PanelActions({ client: c, tag }) {
   );
 }
 
-export function Panel({ client, open, setOpen, tag, top, label }) {
+// v5.9: `notes` (Call Notes on an open contact) goes first, above everything else, and keeps a button on the folded rail.
+export function Panel({ client, open, setOpen, tag, top, label, notes, notesLabel = 'Call notes' }) {
   if (!open) {
     return (
       <aside className="panel-rail" aria-label="Case notes and action items">
         <button type="button" className="rail-btn" aria-label="Expand case notes and action items" aria-expanded="false" style={{ color: 'var(--slate)' }} onClick={() => setOpen(true)}><Icon name="chevronLeft" size={18} /></button>
+        {notes && <button type="button" className="rail-btn" aria-label={'Open ' + notesLabel.toLowerCase()} data-shortcut="notes" style={{ color: 'var(--slate)' }} onClick={() => { setOpen(true); setTimeout(() => { const el = document.getElementById('asc-story'); if (el) el.focus(); }, 30); }}><Icon name="edit" size={20} /></button>}
         <button type="button" className="rail-btn" aria-label="Open case notes" style={{ color: 'var(--slate)' }} onClick={() => setOpen(true)}><Icon name="notes" size={20} /></button>
         <button type="button" className="rail-btn" aria-label="Open action items" style={{ color: 'var(--slate)' }} onClick={() => setOpen(true)}><Icon name="inbox" size={20} /></button>
       </aside>
@@ -111,6 +113,7 @@ export function Panel({ client, open, setOpen, tag, top, label }) {
         <button type="button" className="rail-btn" aria-label="Collapse case notes and action items" aria-expanded="true" onClick={() => setOpen(false)}><Icon name="chevronRight" size={18} /></button>
         {!tag && <span className="private-pill">Only visible to you</span>}
       </div>
+      {notes}
       {top}
       <PanelNotes client={client} tag={tag} />
       <PanelActions client={client} tag={tag} />

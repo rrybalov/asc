@@ -1,6 +1,7 @@
 // One ASC contact (a call or an in-person visit), in the same frame as the client profile: top bar, left rail,
 // the two tabs (Intake, Wrap Up), and the case notes and action items panel on the right. No running clock (v5):
 // the start time is shown, and a contact that ends early closes from the top bar.
+import { CallNotes, NotesJump, notesTitle, takesNotes } from './CallNotes.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
@@ -151,6 +152,7 @@ export function ContactPage({ route }) {
   }
 
   const open = k && k.status === 'open';
+  const notes = takesNotes(k) ? <CallNotes k={k} edit={editor.edit} /> : null;
   return (
     <div className="app"><div className="shell">
       <header className="topbar">
@@ -169,8 +171,9 @@ export function ContactPage({ route }) {
         <div className={'work' + (k && !panelOpen ? ' is-panel-closed' : '')}>
           <main className="main" id="main" tabIndex={-1}>{body}</main>
           {k && (k.clientId
-            ? <Panel client={{ id: k.clientId }} open={panelOpen} setOpen={setPanelOpen} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': summary, case notes and action items'} top={<ClientSummary k={k} />} />
-            : <ContactPanel k={k} edit={editor.edit} open={panelOpen} setOpen={setPanelOpen} />)}
+            ? <Panel client={{ id: k.clientId }} open={panelOpen} setOpen={setPanelOpen} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'summary, case notes and action items'} top={<ClientSummary k={k} />} notes={notes} notesLabel={k && notesTitle(k)} />
+            : <ContactPanel k={k} edit={editor.edit} open={panelOpen} setOpen={setPanelOpen} notes={notes} notesLabel={k && notesTitle(k)} />)}
+          {notes && <NotesJump k={k} />}
         </div>
       </div>
     </div></div>
