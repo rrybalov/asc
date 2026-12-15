@@ -195,8 +195,9 @@ export function useSupervisorMutations() {
   const fail = useCallback((e) => { toast((e && e.message ? e.message + ' ' : '') + 'Nothing was changed.', { error: true }); throw e; }, [toast]);
   const statusChanged = useCallback((clientId) => ['client:' + clientId, 'starred', 'asc-people:'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })), [dispatch]);
   const discharged = useCallback((r) => {
-    dispatch({ type: 'records', records: { clients: r.client ? [r.client] : undefined, notes: r.notes, removeActions: r.removeActions } });
+    dispatch({ type: 'records', records: { clients: r.client ? [r.client] : undefined, notes: r.notes, removeActions: r.removeActions, actions: r.actions && r.actions.length ? r.actions : undefined } });
     refresh();
+    dispatch({ type: 'invalidate', prefix: 'asc-next:' });
     ['notes:', 'actions:', 'myNotes', 'myActions'].forEach((prefix) => dispatch({ type: 'invalidate', prefix }));
     return r;
   }, [dispatch, refresh]);

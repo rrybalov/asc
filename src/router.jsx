@@ -22,8 +22,9 @@ export const ASC_PAGES = { team: 'Team', ...(STATE_REPORTING ? { reporting: 'Sta
 export const REFERRAL_VIEWS = { new: 'New', contacted: 'Contacted', enrolled: 'Enrolled', closed: 'Declined or Unreachable', all: 'All' };
 // ASC Contacts views, and IPV's referral views. Each is its own address, so the sidebar and the page's status bar agree.
 // v5.2: Close-Outs is a Contacts view (Pending Close-Out), not its own page. Old addresses still work.
-export const ASC_VIEWS = { 'in-progress': 'In Progress', 'my-clients': 'My Clients', closeouts: 'Pending Close-Out', all: 'All Contacts' };
-export const OLD_VIEWS = { mine: 'my-clients', closed: 'all' };
+// v5.6: Closed is back, between Pending Close-Out and All Contacts.
+export const ASC_VIEWS = { 'in-progress': 'In Progress', 'my-clients': 'My Clients', closeouts: 'Pending Close-Out', closed: 'Closed', all: 'All Contacts' };
+export const OLD_VIEWS = { mine: 'my-clients' };
 export const IPV_VIEWS = { all: 'All Referrals', intake: 'Intake', review: 'For Review', reviewed: 'Reviewed' };
 
 export function parse(hash) {

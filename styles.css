@@ -1961,3 +1961,9 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 .task input[type="checkbox"], .feed-item input[type="checkbox"], .ipv-list .tr input[type="checkbox"] { width: 20px; height: 20px; margin: 2px; }
 .asc-head-log .input.is-empty { border-color: var(--status-warn-dot); background: var(--status-warn-bg); }
 .modal:focus { outline: none; } .modal:focus-visible { outline: 2px solid var(--action-default); outline-offset: -2px; }
+
+/* v5.6: Pending Close-Out as a grid */
+.td.asc-co-open { display: flex; align-items: flex-start; gap: 6px; color: var(--status-warn-fg); }
+.td.asc-co-open .icon { flex: 0 0 auto; margin-top: 3px; }
+.td.asc-co-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 6px; }
+.pager .select { min-width: 60px; padding-left: 8px; padding-right: 24px; background-position: right 6px center; }

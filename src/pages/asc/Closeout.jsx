@@ -8,7 +8,7 @@ import { useCloseouts, useContacts, useContactHistory, useSupervisorMutations } 
 import { DISCHARGE_REASONS, usDate, plural } from '../../data/asc.js';
 
 export const CLOSEOUT_STATUS = {
-  pending: ['is-ending', 'Waiting for a supervisor'], discharged: ['is-inactive', 'Discharged'],
+  pending: ['is-ending', 'Pending Close-Out'], discharged: ['is-inactive', 'Discharged'],
   declined: ['is-presumed', 'Declined'], withdrawn: ['is-presumed', 'Withdrawn']
 };
 export function CloseoutStatus({ status }) {

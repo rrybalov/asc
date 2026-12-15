@@ -322,7 +322,7 @@ export const normalizeCloseout = (r) => ({
   client: r.client ? normalizeClientSummary(r.client) : null, openContacts: num(r.openContacts), openActions: num(r.openActions), openNeeds: arr(r.openNeeds).map(str), lastContact: str(r.lastContact)
 });
 export const normalizeDischarge = (r) => ({
-  client: r.client ? normalizeClient(r.client) : null, removeActions: arr(r.removeActions).map(str), notes: arr(r.notes).map(normalizeNote), closeout: r.closeout ? normalizeCloseout(r.closeout) : null
+  client: r.client ? normalizeClient(r.client) : null, removeActions: arr(r.removeActions).map(str), notes: arr(r.notes).map(normalizeNote), closeout: r.closeout ? normalizeCloseout(r.closeout) : null, actions: arr(r.actions).map(normalizeAction)
 });
 export const normalizeReport = (r) => ({
   period: str(r.period),

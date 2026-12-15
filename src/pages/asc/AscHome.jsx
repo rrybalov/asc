@@ -57,7 +57,7 @@ export function AscHome({ route }) {
 }
 
 // v5.2: In Progress, My Clients, Pending Close-Out (close-out requests, not contacts) and All Contacts.
-const VIEW_LIST = { 'in-progress': 'open', 'my-clients': 'mine', closeouts: 'closeouts', all: 'all' };
+const VIEW_LIST = { 'in-progress': 'open', 'my-clients': 'mine', closeouts: 'closeouts', closed: 'closed', all: 'all' };
 // Closed contacts are found with the Status filter now that Closed isn't its own view.
 const STATUS_FILTER = Object.entries(EVENT_STATUS).concat([['incomplete', 'Closed incomplete']]);
 
@@ -75,7 +75,7 @@ function Contacts({ route }) {
   const [sort, onSort] = useSort('asc', { key: 'startedTs', dir: 'desc' });
   const contacts = raw.map((k) => ({ ...k, startedTs: new Date(k.startedAt).getTime(), person: k.clientId ? k.clientName : personLabel(k), typeLabel: channelLabel(k.channel), staffLabel: staffName(k.staff), statusLabel: STATUS[k.eventStatus] }));
   const mine = contacts.filter((k) => k.staff === me);
-  const lists = { open: contacts.filter((k) => k.status === 'open'), mine, all: contacts };
+  const lists = { open: contacts.filter((k) => k.status === 'open'), mine, closed: contacts.filter((k) => k.status === 'closed'), all: contacts };
   // Starts on contacts in progress, or on all of them when none are. The view is in the address (#asc/all).
   const view = route.view || (ASC_VIEWS[saved] ? saved : OLD_VIEWS[saved]) || (lists.open.length ? 'in-progress' : 'all');
   const filter = VIEW_LIST[view];

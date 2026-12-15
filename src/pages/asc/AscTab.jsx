@@ -59,7 +59,7 @@ export function AscTab({ client: c }) {
               <div className="info-card asc-enroll-card">
                 <h3 className="asc-card-title"><Icon name="check" size={18} />Enrollment</h3>
                 <dl className="pairs is-small">
-                  <dt>Status</dt><dd><AscStatus asc={c.asc} plain />{pending && <span className="status is-ending">Close-out requested</span>}{c.asc && <small className="asc-sub">{c.asc.why}</small>}</dd>
+                  <dt>Status</dt><dd><AscStatus asc={c.asc} plain />{c.asc && <small className="asc-sub">{c.asc.why}</small>}</dd>
                   <dt>Opted in</dt><dd>{c.asc && c.asc.optInAt ? usDate(c.asc.optInAt) : 'Not yet'}</dd>
                   <dt>In ASC since</dt><dd>{enrollment ? enrollment.start : '—'}</dd>
                   {!enrolled && <><dt>Ended</dt><dd>{enrollment ? enrollment.end : '—'}</dd></>}
