@@ -156,11 +156,14 @@ export function useDismiss(open, close) {
 export function Toast() {
   const t = useToastState();
   const { toast } = useApi();
+  // v5.5 (WCAG 2.2.1): a toast waits while the pointer or keyboard focus is on it, and one with Undo stays 10 seconds.
+  // Alt+Z presses its Undo from anywhere (see ui/shortcuts.jsx).
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!t) return undefined;
-    const timer = setTimeout(() => toast(null), t.undo || t.error ? 6000 : 2600);
+    if (!t || held) return undefined;
+    const timer = setTimeout(() => toast(null), t.undo ? 10000 : t.error ? 8000 : 3000);
     return () => clearTimeout(timer);
-  }, [t && t.id]);
+  }, [t && t.id, held]);
   // A toast never covers what has keyboard focus: when focus lands under it, it moves to the top of the screen.
   const root = useRef(null);
   const [top, setTop] = useState(false);
@@ -179,9 +182,9 @@ export function Toast() {
   return (
     <div className={'toast-root' + (top ? ' is-top' : '')} role="status" aria-live="polite" ref={root}>
       {t && (
-        <div className={'toast' + (t.error ? ' is-error' : '')}>
+        <div className={'toast' + (t.error ? ' is-error' : '')} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
           <span>{t.text}</span>
-          {t.undo && <button type="button" onClick={() => { const undo = t.undo; toast(null); undo().catch(() => {}); }}>Undo</button>}
+          {t.undo && <button type="button" data-shortcut="undo" aria-keyshortcuts="Alt+Z" onClick={() => { const undo = t.undo; setHeld(false); toast(null); undo().catch(() => {}); }}>Undo</button>}
         </div>
       )}
     </div>
@@ -224,7 +227,8 @@ export function Modal({ id, title, intro, icon, narrow, sheet, children, onClose
     const el = ref.current;
     if (!el) return;
     const first = el.querySelector('[data-autofocus]') || el.querySelector('input, textarea') || el.querySelector('.choice, .btn-primary, button:not(.modal-close)');
-    if (first) first.focus({ preventScroll: true });
+    // v5.5: with nothing to focus yet (still loading), focus goes to the dialog itself, never stays behind it.
+    if (first) first.focus({ preventScroll: true }); else el.focus({ preventScroll: true });
   }, [focusKey]);
   useEffect(() => {
     const el = ref.current;
@@ -250,7 +254,7 @@ export function Modal({ id, title, intro, icon, narrow, sheet, children, onClose
   }, []);
   return (
     <div className={'modal-backdrop' + (sheet ? ' is-sheet' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'modal' + (narrow ? ' is-narrow' : '') + (sheet ? ' is-sheet' : '')} role="dialog" aria-modal="true" aria-labelledby={id + '-title'} ref={ref}>
+      <div className={'modal' + (narrow ? ' is-narrow' : '') + (sheet ? ' is-sheet' : '')} role="dialog" aria-modal="true" aria-labelledby={id + '-title'} tabIndex={-1} ref={ref}>
         <div className="modal-head">
           <div><h2 id={id + '-title'}>{icon && <Icon name={icon} size={22} />}{title}</h2>{intro && <p>{intro}</p>}</div>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Close"><Icon name="x" size={22} /></button>

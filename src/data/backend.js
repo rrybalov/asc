@@ -53,7 +53,11 @@ export function searchClients(db, q) {
   const phone = digits(q.phone), dhs = digits(q.dhs), ssn = digits(q.ssn).slice(-4), zip = digits(q.zip);
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(q.dob || '').trim());
   const dob = iso ? iso[2] + iso[3] + iso[1] : digits(q.dob);
-  if (!(first || last || email || mci || phone || dhs || ssn || dob)) throw new BadRequest('Enter at least one field to search.');
+  // v5.5 advanced search: address, city, ZIP, and an ASC event ID or Call Log ID (which finds the client on that contact)
+  const street = lc(q.street), city = lc(q.city), ref = lc(q.ref);
+  // Call Log IDs are typed in by hand, so more than one contact can carry the same one: any of their clients match.
+  const refClients = ref ? new Set((db.contacts || []).filter((k) => k.clientId && (lc(k.ref) === ref || (k.logId && lc(k.logId) === ref))).map((k) => k.clientId)) : null;
+  if (!(first || last || email || mci || phone || dhs || ssn || dob || zip || street || city || ref)) throw new BadRequest('Enter at least one field to search.');
   const hits = db.clients.filter((c) => {
     if (first && !lc(c.first).includes(first) && !lc((c.members || []).join(' ')).includes(first)) return false;
     if (last && !lc(c.last).includes(last) && !(c.household && lc(c.first).includes(last))) return false;
@@ -64,6 +68,9 @@ export function searchClients(db, q) {
     if (ssn && c.ssn4 !== ssn) return false;
     if (dob && digits(c.dob) !== dob) return false;
     if (zip && !digits(c.address && c.address.zip).startsWith(zip)) return false;
+    if (street && !lc(c.address && c.address.street).includes(street)) return false;
+    if (city && !lc(c.address && c.address.city).includes(city)) return false;
+    if (ref && !refClients.has(c.id)) return false;
     return true;
   }).sort((a, b) => displayName(a).localeCompare(displayName(b)));
   // Like a real search service: past the limit, report how many matched but send none of them.

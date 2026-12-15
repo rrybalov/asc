@@ -38,7 +38,7 @@ function blankContact(id, n, t) {
     clientId: null, identity: null, candidateId: null, possibleClientId: null, path: null, group: '', priorRefs: [], linkedPrior: null,
     anon: { name: '', zip: '', county: 'Allegheny', language: 'English' }, unverifiedName: '', identifiedIn: null,
     intake: { safety: 'Asked: no danger now', caller: 'The client', callerDetail: '', clientFirst: '', clientLast: '', age: 'Adult, 26–59', story: '', reason: 'Find services', reasonText: '', coverage: 'Medical Assistance or HealthChoices', coverageDetail: '', found: 'On their own', foundDetail: '', privacy: null, callerConfirmed: null, coverageConfirmed: null },
-    screening: { mh: 'No', ph: 'Yes, OK', house: 'Yes, stable', food: 'Yes', su: 'No' },
+    screening: { mh: 'No', ph: 'No', house: 'Yes, stable', food: 'Yes', su: 'No' },
     needs: [], interactions: [], followUp: { ok: null, how: 'Phone call', time: '' }, onsite: { idCheck: null, consentSigned: '', docs: [] },
     notes: [], actions: [], links: [], urgent: null, createdAt: t.toISOString()
   };
@@ -52,7 +52,7 @@ const ENROLLED = [
   { id: 'c8', days: -61, staff: 'u1', channel: 'person', need: 'Substance use treatment', urg: 'Urgent', screen: { su: 'Yes' }, what: 'Steel Valley Recovery Center intake', how: 'Walked them to the provider', min: 34, note: 'Came in at the Steel Valley site. Walked over to intake the same afternoon; assessment scheduled.', open: '' },
   { id: 'c14', days: -12, staff: 'u1', channel: 'phone', need: 'Food or other benefits', urg: 'Routine', screen: { food: 'Sometimes' }, what: '211', how: 'Warm transfer', min: 11, note: 'SNAP ran out mid-month. Connected to 211 for pantries near Wilkinsburg and explained how to report the income change.', open: 'Check whether the SNAP change was reported' },
   { id: 'c21', days: -96, staff: 'u1', channel: 'phone', need: 'Health coverage (MA or HealthChoices)', urg: 'Routine', screen: {}, what: 'CCBH Member Services', how: 'Number given', min: 9, note: 'Coverage question about a new psychiatrist. Gave CCBH Member Services; the provider is in network.', open: '' },
-  { id: 'c33', days: -24, staff: 'u6', channel: 'person', need: 'Mental health, adult', urg: 'Urgent', screen: { mh: 'Yes', ph: 'Concern' }, what: 'Mercy outpatient walk-in hours', how: 'Explained in person', min: 26, note: 'Met at Mercy. Wants counseling closer to home; explained walk-in hours and the bus route. Asked for a call in a week.', open: '7-day follow-up call' },
+  { id: 'c33', days: -24, staff: 'u6', channel: 'person', need: 'Mental health, adult', urg: 'Urgent', screen: { mh: 'Yes', ph: 'Yes' }, what: 'Mercy outpatient walk-in hours', how: 'Explained in person', min: 26, note: 'Met at Mercy. Wants counseling closer to home; explained walk-in hours and the bus route. Asked for a call in a week.', open: '7-day follow-up call' },
   { id: 'c47', days: -150, staff: 'u2', channel: 'phone', need: 'Rides to care (MATP)', urg: 'Routine', screen: {}, what: 'MATP, rides to medical appointments', how: 'Number given', min: 8, note: 'Needs rides to dialysis three times a week. Gave the MATP number and explained the 48-hour booking rule.', open: '' }
 ];
 
@@ -119,7 +119,7 @@ export function seedAsc(db, t) {
     x.anon = { name: 'Maria', zip: '15210', county: 'Allegheny', language: 'English' };
     x.reach = { street: null, city: null, state: null, zip: '15210', phone: '(412) 555-0142', email: null }; // her callback number
     Object.assign(x.intake, { caller: 'Parent or guardian', callerDetail: 'Maria, his mother', age: 'Child, 0–17', story: note, coverage: 'Medical Assistance or HealthChoices', found: 'School' });
-    x.screening = { mh: 'Yes', ph: 'Yes, OK', house: 'Yes, stable', food: null, su: null };
+    x.screening = { mh: 'Yes', ph: 'No', house: 'Yes, stable', food: null, su: null };
     x.needs = [{ id: 'n1', name: need, urg, outcome, outcomeNote: '' }];
     x.interactions = list;
     x.notes = [{ id: 'kn' + n, text: note, restricted: false, date: toUS(addDays(t, days)), author: staff }];

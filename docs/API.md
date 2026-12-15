@@ -168,6 +168,33 @@ A **Contact** is one phone call or in-person visit. It starts anonymous. `client
 
 The contact has two steps now, `intake` and `wrap-up`. The help given (`interactions`) is entered on Intake: `what`, `need`, `referral` and `notes`. Its state fields (`type`, `how`, `place`, `range`/`min`) are filled in on Wrap Up. The record is the same.
 
+### ASC v5.5: Next steps made of action items
+
+**Open needs become action items.** When a contact closes (not one that ended early), each need left `Still open` gets an ASC action item: `Follow up on open need: <need>`, assigned to the contact's coordinator. It's due the next business day for an `Urgent` or `Crisis` need and in 7 business days otherwise. It isn't made twice for the same open need of the same person. Resolving the need (`POST /asc/contacts/:id/resolve-need`) marks it done and returns it in `actions`. The contact links it with `auto: "need"`. Existing data gets these items once, on upgrade.
+
+**Action** gains:
+
+| Field | Meaning |
+| --- | --- |
+| `need` | `{ contactId, needId, name, urg } \| null`: the open need this item follows up on. |
+| `reassigned` | `{ by, at } \| null`: set when a supervisor reassigns it (`POST /asc/reassign`). A reassigned contact carries the same as `reassigned`. |
+
+**NextUpItem** (`GET /asc/next-up`) is built only from what already exists:
+
+| `kind` | `rank` | What it is |
+| --- | --- | --- |
+| `need` | 1, or by due date | A follow-up on an urgent or crisis need (rank 1 until it's overdue), otherwise by its due date. Has `actionId`. |
+| `action` | 2 overdue, 3 due today, 5 later | Any other ASC action item assigned to them: reminders, the 7-day and 90-day follow-ups, call-backs. `why` adds "reassigned to you by …" for 7 days. |
+| `referral` | 4 | A referral from another program waiting for intake, theirs or not assigned yet. The Referrals page stays hidden; these show here. |
+| `contact` | 4.5 | An update: a contact in progress reassigned to them in the last 7 days. |
+| `note` | 4.5 | An update: a case note someone else wrote on one of their starred clients in the last 7 days. Has `noteId`. |
+
+A supervisor's close-out requests are added in the app from `GET /asc/closeouts` (rank 3.5).
+
+**Screening.** Physical health is asked like mental health: `Any physical health concerns?`, with `Yes`, `No` or `Skip`, where `Yes` is the concern. Stored answers convert: `Yes, OK` becomes `No`, and `Concern` becomes `Yes`. Every question lists the concern first.
+
+**No call length.** The summary note's first line has the start time only. Nothing measures a call's length yet: no Cisco connection, and the start and close times are only when the screen was opened and closed. Interaction time ranges, which the coordinator picks for state units, are unchanged.
+
 ### ASC v5.2: closing incomplete, Pending Close-Out
 
 **Closing incomplete.** `POST /asc/contacts/:id/close` no longer refuses a contact for something missing. A phone call with no `logId`, a contact with no needs, or needs with no `outcome` close anyway: needs with no outcome become `Still open`, the log line says what it closed without, and the contact carries what's missing.
@@ -212,7 +239,7 @@ State Reporting is hidden in the app (`STATE_REPORTING` in `src/router.jsx`). It
 | `GET /session` | `{ user: Staff, staff: Staff[], colabs: CoLab[], switchUsers?: string[] }` | The signed-in person, everyone who can be assigned work, and the CoLabs. Loaded once at start. `switchUsers` is prototype only. |
 | `PUT /session` | `{ ok }` | Prototype only. Body `{ userId }`, one of `switchUsers`: sign in as that demo user (a coordinator or a supervisor). A real deployment takes the user from sign-in instead. |
 | `GET /clients?starred=true` | `ClientSummary[]` | Every client this person has starred. |
-| `GET /clients/search?first=&last=&phone=&email=&mci=&dhs=&ssn=` | `{ total, results: ClientSummary[] }` | Any combination of fields; empty ones are left out. Matching: first and last names are case-insensitive substrings, and a household matches on a member's name. Phone and DHS ID compare digits only. `ssn` is the last 4. When more than 15 match, return the `total` and an empty `results`: the app asks the person to narrow the search. With no fields, return `400`. |
+| `GET /clients/search?first=&last=&phone=&email=&mci=&dhs=&ssn=` (v5.5 advanced: `&dob=&street=&city=&zip=&ref=`) | `{ total, results: ClientSummary[] }` | Any combination of fields; empty ones are left out. `dob` is yyyy-mm-dd; `street` and `city` are case-insensitive substrings; `zip` matches from the start; `ref` is an ASC event ID or Call Log ID and finds the client on that contact. Matching: first and last names are case-insensitive substrings, and a household matches on a member's name. Phone and DHS ID compare digits only. `ssn` is the last 4. When more than 15 match, return the `total` and an empty `results`: the app asks the person to narrow the search. With no fields, return `400`. |
 | `GET /clients/:id` | `Client` | `404` if the client doesn't exist or this person can't see them. |
 | `GET /clients/:id/ssn` | `{ ssn: "123-45-6789" }` | Called only when someone clicks Show SSN or Copy SSN. Log it. |
 | `PUT /clients/:id/star` | `ClientSummary` | Body `{ starred: "private", favorited?: "mm/dd/yyyy" }` to star, or `{ starred: null }` to unstar. |
@@ -245,7 +272,7 @@ State Reporting is hidden in the app (`STATE_REPORTING` in `src/router.jsx`). It
 | `GET /asc/providers/:id/history` | `ProviderHistory` | v5. Empty `versions` for a provider never edited. |
 | `PUT /asc/providers/:id` | `{ provider, history }` | v5, supervisors only. Body `{ provider, note?, base?, baseAt?, restoredFrom? }`. `:id` is `new` to add one. The first edit to a published provider sends `base` (the published version), kept as version 0. `400` if nothing changed, or if the provider or a site has no name. |
 | `POST /asc/contacts/:id/discard` | `{ discarded, id? }` | v5.1. Removes a contact that is still `fresh`, open, the caller's own, and has no notes or action items; otherwise `{ discarded: false }`. The app calls it when someone leaves a contact they never touched. |
-| `GET /asc/next-up?staff=` | `NextUpItem[]` | One coordinator's list (the signed-in user unless `staff`), most pressing first; within a rank, fewer call attempts first, then by due date. |
+| `GET /asc/next-up?staff=` | `NextUpItem[]` | One coordinator's list (the signed-in user unless `staff`), most pressing first; within a rank, fewer call attempts first, then by due date. v5.5: see **Next steps** below. |
 | `GET /asc/referrals` | `AscReferral[]` | Newest first. |
 | `PATCH /asc/referrals/:id` | `AscReferral` | Body: any of `{ status, statusNote, assignee }`. Each change is logged on the referral. |
 | `POST /asc/referrals/simulate` | `AscReferral` (201) | Prototype only: one more referral arrives. |

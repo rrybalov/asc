@@ -22,7 +22,7 @@ function ClientPeek({ id, onClose }) {
   if (!c) return <Modal id="peek" title="Client" icon="user" sheet onClose={onClose}><div className="skeleton"><span className="sk-line" style={{ width: '70%' }} /><span className="sk-line" style={{ width: '50%' }} /></div></Modal>;
   const a = c.asc;
   return (
-    <Modal id="peek" title={c.first + ' ' + c.last} icon="user" sheet onClose={onClose}>
+    <Modal id="peek" title={c.first + ' ' + c.last} icon="user" sheet onClose={onClose} focusKey="ready">
       <div className="peek">
         <p className="peek-meta">MCI {c.mci}{c.dob ? ' · Born ' + c.dob : ''}</p>
         {a ? (
@@ -64,15 +64,14 @@ function ContactPeek({ id, onClose }) {
   const { staffName } = useSession();
   if (!k) return <Modal id="peek" title="Contact" icon="headset" sheet onClose={onClose}><div className="skeleton"><span className="sk-line" style={{ width: '70%' }} /><span className="sk-line" style={{ width: '50%' }} /></div></Modal>;
   const who = k.client ? k.client.first + ' ' + k.client.last : personLabel(k);
-  const min = k.interactions.reduce((t, x) => t + (Number(x.min) || 0), 0);
   return (
-    <Modal id="peek" title={k.ref} icon="headset" sheet onClose={onClose}>
+    <Modal id="peek" title={k.ref} icon="headset" sheet onClose={onClose} focusKey="ready">
       <div className="peek">
         <p className="peek-line"><StatusPill k={k} /><span>{channelLabel(k.channel)} with {who}</span></p>
-        <p className="peek-meta">{usDate(k.startedAt)}, {clockTime(k.startedAt)}{k.endedAt ? '–' + clockTime(k.endedAt) : ''} · {staffName(k.staff)}{k.logId ? ' · ' + (k.channel === 'person' ? 'Visit ' : 'Call Log ') + k.logId : ''}</p>
+        <p className="peek-meta">{usDate(k.startedAt)}, {clockTime(k.startedAt)} · {staffName(k.staff)}{k.logId ? ' · ' + (k.channel === 'person' ? 'Visit ' : 'Call Log ') + k.logId : ''}</p>
         {k.incomplete.length > 0 && <p className="notice is-warn"><Icon name="alert" size={16} /><span><strong>Closed incomplete.</strong> Missing: {k.incomplete.join('; ')}.</span></p>}
         <section className="peek-sec" aria-labelledby="pk-needs">
-          <h3 className="peek-h" id="pk-needs">Needs {k.interactions.length > 0 && <span className="asc-muted">· {plural(k.interactions.length, 'piece of help', 'pieces of help')}{min ? ', ' + min + ' min' : ''}</span>}</h3>
+          <h3 className="peek-h" id="pk-needs">Needs {k.interactions.length > 0 && <span className="asc-muted">· {plural(k.interactions.length, 'piece of help', 'pieces of help')}</span>}</h3>
           {k.needs.length ? (
             <ul className="peek-list">
               {k.needs.map((n) => {

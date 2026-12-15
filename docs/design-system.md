@@ -39,7 +39,7 @@ Each tone has a tint background, a border, a dot and dark text.
 | info | Screening flags, in progress |
 | neutral | Inactive, Discharged, Abandoned, tags |
 
-Errors and destructive actions use `--red-text` (#B4382C), a clear red at 5.6:1 on white. Danger text is darker.
+Errors and destructive actions use `--red-text` (#B4382C), a clear red at 5.9:1 on white. Danger text is darker.
 
 ## Rules
 

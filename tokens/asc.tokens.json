@@ -127,6 +127,13 @@
           "colorSpace": "srgb",
           "hex": "#ACD0FF"
         }
+      },
+      "control": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "hex": "#7A7D93"
+        }
       }
     },
     "font": {
@@ -304,7 +311,7 @@
       },
       "control": {
         "$type": "color",
-        "$value": "{primitive.color.outline}"
+        "$value": "{primitive.color.control}"
       },
       "selected": {
         "$type": "color",

@@ -19,6 +19,7 @@
   --c-yellow: #EDCA91;
   --c-red: #ED9489;
   --c-sky: #ACD0FF;
+  --c-control: #7A7D93;
   --font-family-sans: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
@@ -46,7 +47,7 @@
   --surface-track: var(--c-ash);
   --border-subtle: var(--c-line);
   --border-default: var(--c-line-strong);
-  --border-control: var(--c-outline);
+  --border-control: var(--c-control);
   --border-selected: var(--c-stone);
   --action-default: var(--c-blue);
   --action-strong: var(--c-dark-blue);

@@ -15,7 +15,8 @@ import { usDate } from '../../data/asc.js';
 import { useMountFocus, AscStatus, StatusPill, focusLater } from './parts.jsx';
 import { ClientLine } from './Flow.jsx';
 
-const BLANK = { first: '', last: '', dob: '', other: '' };
+const BLANK = { first: '', last: '', dob: '', other: '', mci: '', ssn: '', zip: '', street: '' };
+const MORE = ['mci', 'ssn', 'zip', 'street'];
 // The fourth box takes a phone number or an event ID: an event ID has letters or six digits or fewer.
 export function splitOther(v) {
   const t = String(v || '').trim();
@@ -30,9 +31,12 @@ function FindPerson({ k, edit, onNew, openModal }) {
   const [form, setForm] = useState(() => ({ ...BLANK, first: k.intake.clientFirst, last: k.intake.clientLast, dob: k.demo.dob || '', other: k.reach.phone || '' }));
   const [run, setRun] = useState(null);
   const [error, setError] = useState('');
+  // v5.5: more fields for a harder search (MCI, SSN last 4, ZIP, street)
+  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(null);
   const other = run ? splitOther(run.other) : {};
-  const mciQ = run && (run.first || run.last || run.dob || other.phone) ? { first: run.first, last: run.last, dob: run.dob, phone: other.phone || '' } : null;
+  const extra = run ? Object.fromEntries(MORE.filter((key) => run[key]).map((key) => [key, run[key]])) : {};
+  const mciQ = run && (run.first || run.last || run.dob || other.phone || Object.keys(extra).length) ? { first: run.first, last: run.last, dob: run.dob, phone: other.phone || '', ...extra } : null;
   const peopleQ = run && (run.first || run.last || other.phone || other.ref) ? { first: run.first, last: run.last, phone: other.phone || '', ref: other.ref || '', exclude: k.id } : null;
   const mci = useSearch(mciQ);
   const { query: pq, people } = useFindPeople(peopleQ);
@@ -45,11 +49,11 @@ function FindPerson({ k, edit, onNew, openModal }) {
   };
   const submit = (e) => {
     e.preventDefault();
-    if (!form.first.trim() && !form.last.trim() && !form.dob && !form.other.trim()) { setError('Enter a name, date of birth, phone number or event ID.'); focusLater('i-first'); return; }
+    if (!form.first.trim() && !form.last.trim() && !form.dob && !form.other.trim() && !MORE.some((key) => form[key].trim())) { setError('Enter a name, date of birth, phone number or event ID.'); focusLater('i-first'); return; }
     setError('');
-    setRun({ first: form.first.trim(), last: form.last.trim(), dob: form.dob, other: form.other.trim() });
+    setRun({ first: form.first.trim(), last: form.last.trim(), dob: form.dob, other: form.other.trim(), ...Object.fromEntries(MORE.map((key) => [key, form[key].trim()])) });
   };
-  const lastOnly = () => { const f = { ...BLANK, last: form.last }; setForm(f); setRun({ first: '', last: f.last, dob: '', other: '' }); };
+  const lastOnly = () => { const f = { ...BLANK, last: form.last }; setForm(f); setRun({ ...BLANK, last: f.last }); };
   // Someone already in ASC goes straight on the contact; someone new to ASC gets a look at their details first.
   const pick = (c) => {
     if (!c.asc) { edit({ candidateId: c.id, path: 'client' }, { now: true }); return; }
@@ -66,13 +70,24 @@ function FindPerson({ k, edit, onNew, openModal }) {
   return (
     <form className="asc-card is-primary asc-find" onSubmit={submit} noValidate aria-labelledby="h-lookup">
       <div className="asc-card-head"><h4 className="section-label" id="h-lookup"><Icon name="search" size={18} />Find them</h4></div>
-      <p className="asc-hint">Searches MCI and earlier calls. Use any of these; more narrows it.</p>
       <div className="form-grid asc-find-grid">
         <Field id="i-first" label="First name" value={form.first} onChange={set('first')} autoComplete="off" />
         <Field id="i-last" label="Last name" value={form.last} onChange={set('last')} autoComplete="off" />
         <Field id="i-dob" label="Date of birth" value={form.dob} onChange={set('dob')} type="date" />
         <Field id="i-other" label="Phone or event ID" value={form.other} onChange={set('other')} autoComplete="off" placeholder="412-555-0142 or EV-26-000142" />
       </div>
+      <button type="button" className="btn-text is-icon asc-find-more" aria-expanded={more} aria-controls={more ? 'asc-find-more' : undefined} onClick={() => setMore(!more)}>
+        <Icon name="chevronDown" size={16} className={'chev' + (more ? ' is-open' : '')} />{more ? 'Fewer Fields' : 'More Fields'}
+      </button>
+      {more && (
+        <fieldset className="form-grid asc-find-grid" id="asc-find-more">
+          <legend className="sr-only">More ways to find them</legend>
+          <Field id="i-mci" label="MCI ID" value={form.mci} onChange={set('mci')} autoComplete="off" />
+          <Field id="i-ssn" label="SSN, last 4" value={form.ssn} onChange={set('ssn')} inputMode="numeric" maxLength={4} autoComplete="off" />
+          <Field id="i-zip" label="ZIP code" value={form.zip} onChange={set('zip')} inputMode="numeric" maxLength={5} autoComplete="off" />
+          <Field id="i-street" label="Street address" value={form.street} onChange={set('street')} autoComplete="off" />
+        </fieldset>
+      )}
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="asc-inline-row is-end"><button type="submit" className="btn-primary" id="i-search">Search</button></div>
       {run && (
@@ -307,7 +322,6 @@ export function ClientSection({ k, edit, openModal, open }) {
       <FindPerson k={k} edit={edit} onNew={setNewFrom} openModal={openModal} />
       <section className="asc-card asc-stay" aria-labelledby="h-stay">
         <h4 className="section-label" id="h-stay"><Icon name="user" size={18} />Or stay anonymous</h4>
-        <p>Give information and resources. Nothing identifies them.</p>
         <div className="asc-ref"><span>Their reference number</span><strong className="mono">{k.ref}</strong></div>
         <button type="button" className="btn-outline" onClick={stay}>Stay Anonymous</button>
       </section>

@@ -234,7 +234,6 @@ function NeedCard({ k, n, children }) {
     return () => window.removeEventListener('asc-reveal', reveal);
   }, []);
   const help = k.interactions.filter((x) => x.need === n.name);
-  const min = help.reduce((t, x) => t + (Number(x.min) || 0), 0);
   const open = () => { setActive(true); requestAnimationFrame(() => { const f = ref.current && ref.current.querySelector('.asc-need-body button, .asc-need-body select, .asc-need-body input'); if (f) f.focus(); }); };
   return (
     <li ref={ref} className={'asc-need-card' + (folded ? ' is-folded' : '')}
@@ -246,7 +245,7 @@ function NeedCard({ k, n, children }) {
           <strong>{n.name}</strong>
           <Badge urg={n.urg} />
           <span className="asc-fold-out">{n.outcome}</span>
-          <span className="asc-fold-help">{help.length ? (help.length === 1 ? help[0].what || '1 thing done' : help.length + ' things done') + (min ? ' · ' + min + ' min' : '') : 'No help logged'}</span>
+          <span className="asc-fold-help">{help.length ? (help.length === 1 ? help[0].what || '1 thing done' : help.length + ' things done') : 'No help logged'}</span>
           <button type="button" className="btn-text is-small asc-fold-edit" aria-expanded="false" onClick={open}>Edit<span className="sr-only"> {n.name}</span></button>
         </div>
       )}
@@ -395,6 +394,8 @@ export function IntakeStep({ k, edit, openModal, next }) {
       <Section id="h-client" title="Who the client is" icon="user">
         <ClientSection k={k} edit={edit} openModal={openModal} open={open} />
       </Section>
+      {/* v5.5: contact info and demographics sit with who the client is, so their details are in one place */}
+      <Reach k={k} edit={edit} />
 
       <Section id="h-story" title="What's going on" icon="notes">
         <label className="sr-only" htmlFor="asc-story">What's going on, in their words</label>
@@ -423,7 +424,6 @@ export function IntakeStep({ k, edit, openModal, next }) {
         </Section>
       )}
 
-      <Reach k={k} edit={edit} />
       <Consent k={k} edit={edit} />
 
       {next && <div className="asc-foot"><span /><button type="button" className="btn-primary is-icon" onClick={() => navigate({ page: 'contact', id: k.id, step: next[0] })}>Next: {next[1]}<Icon name="arrowRight" /></button></div>}

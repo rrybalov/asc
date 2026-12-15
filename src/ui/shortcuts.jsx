@@ -19,6 +19,7 @@ export const SHORTCUTS = [
   { code: 'Digit1', key: '1', label: 'Intake, on a contact', press: '.asc-step[href$="/intake"]' },
   { code: 'Digit2', key: '2', label: 'Wrap Up, on a contact', press: '.asc-step[href$="/wrap-up"]' },
   { code: 'KeyL', key: 'L', label: 'Call Log ID, on a call', focus: '#asc-logid' },
+  { code: 'KeyZ', key: 'Z', label: 'Undo, while its message shows', press: '[data-shortcut="undo"]', always: true },
   { code: 'Slash', key: '/', label: 'Show these shortcuts', modal: 'shortcuts' }
 ];
 
@@ -32,7 +33,7 @@ export function useShortcuts() {
       const s = SHORTCUTS.find((x) => x.code === e.code);
       if (!s) return;
       // An open dialog keeps the keyboard, except for the list itself.
-      if (document.querySelector('.modal') && !s.modal) return;
+      if (document.querySelector('.modal') && !s.modal && !s.always) return;
       e.preventDefault();
       if (s.go) navigate(s.go);
       else if (s.modal) openModal(s.modal);

@@ -199,10 +199,8 @@ export function Home({ route }) {
       <TodayTiles day={day} />
       <NextSteps focus={route && route.focus === 'next'} />
       <StarredTable scope={ALL} />
-      <div className="home-grid">
-        <RecentActions scope={ALL} />
-        <RecentNotes scope={ALL} />
-      </div>
+      {/* v5.5: action items are in Next steps (View All Action Items opens the full list), so only case notes here */}
+      <RecentNotes scope={ALL} />
     </>
   );
 }

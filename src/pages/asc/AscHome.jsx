@@ -21,7 +21,7 @@ const COLS = [
   { key: 'startedTs', label: 'Started', type: 'num' }, { key: 'ref', label: 'Event ID', type: 'text' }, { key: 'person', label: 'Person', type: 'text' },
   { key: 'typeLabel', label: 'Contact type', type: 'text' }, { key: 'staffLabel', label: 'Coordinator', type: 'text' }, { key: 'statusLabel', label: 'Status', type: 'text' }
 ];
-const SPEC = { grid: 'minmax(84px,.9fr) 98px minmax(104px,1.2fr) 100px minmax(96px,1fr) 96px minmax(110px,1.4fr)', min: 690 };
+const SPEC = { grid: 'minmax(84px,.8fr) 118px minmax(104px,1.2fr) 92px minmax(96px,1fr) 100px minmax(100px,1.4fr)', min: 700 };
 const STATUS = EVENT_STATUS;
 
 export { useStartContact, StartButtons } from './Start.jsx';
@@ -38,7 +38,7 @@ function Row({ k }) {
       <div className="td asc-cell-icon" role="cell"><Icon name={channelIcon(k.channel)} size={15} />{k.typeLabel}</div>
       <div className="td" role="cell">{k.staffLabel}</div>
       <div className="td" role="cell"><StatusPill k={k} />{k.incomplete.length > 0 && <small className="asc-incomplete" title={k.incomplete.join('; ')}><Icon name="alert" size={12} />Closed incomplete<span className="sr-only">: {k.incomplete.join('; ')}</span></small>}</div>
-      <div className="td" role="cell">{k.needs.length ? k.needs.map((n) => n.name).join(', ') : '—'}<small>{k.ixCount ? plural(k.ixCount, 'interaction', 'interactions') + ' · ' + k.ixMin + ' min' : ''}</small>
+      <div className="td" role="cell">{k.needs.length ? k.needs.map((n) => n.name).join(', ') : '—'}<small>{k.ixCount ? plural(k.ixCount, 'interaction', 'interactions') : ''}</small>
         <RowActions label={'Actions for ' + k.ref}>
           <button type="button" className="btn-outline is-small" onClick={() => openModal('peek', { contactId: k.id })}><Icon name="eye" size={14} />Preview<span className="sr-only"> {k.ref}</span></button>
           <Link className="btn-outline is-small" to={to}>{k.status === 'open' ? 'Continue' : 'Open'}<span className="sr-only"> {k.ref}</span></Link>

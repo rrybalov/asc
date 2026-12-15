@@ -98,7 +98,7 @@ export function NeedOutcome({ k, n, edit, suggest }) {
         </select>
       </div>
       <span className="asc-hint asc-suggested" id={'out-why-' + n.id}>
-        {n.outcomeAuto && s ? <><Icon name="link" size={14} />From the help given: {s.why}</> : !n.outcome ? 'Fills in once you add what you did, or choose one.' : ''}
+        {n.outcomeAuto && s ? <><Icon name="link" size={14} />From the help given: {s.why}</> : ''}
         {n.outcome === OPEN && (plan ? ' 7-day follow-up on ' + weekday(plan[0].due) + ' ' + usDate(plan[0].due) + '.' : k.clientId ? ' Set up a follow-up on Wrap Up.' : ' Stays open for their next contact.')}
       </span>
     </div>

@@ -87,7 +87,7 @@ const LEGACY = {
   '--black': 'var(--text-default)', '--slate': 'var(--text-secondary)', '--stone': 'var(--text-muted)',
   '--blue': 'var(--action-default)', '--dark-blue': 'var(--action-strong)', '--light-blue': 'var(--action-icon)',
   '--green': 'var(--c-green)', '--yellow': 'var(--c-yellow)', '--red': 'var(--c-red)', '--sky': 'var(--c-sky)',
-  '--red-text': '#B4382C', /* errors and destructive actions: a clear red, 5.6:1 on white */ '--green-text': 'var(--status-success-fg)',
+  '--red-text': '#B4382C', /* errors and destructive actions: a clear red, 5.9:1 on white */ '--green-text': 'var(--status-success-fg)',
   '--hairline': 'var(--c-hairline)', '--outline': 'var(--border-control)', '--disabled': 'var(--c-disabled)',
   '--line': 'var(--border-subtle)', '--line-strong': 'var(--border-default)',
   '--font': 'var(--font-family-sans)',
@@ -128,6 +128,7 @@ const white = hexOf('primitive.color.white', L);
 need('muted text on white', hexOf('color.text.muted', L), white, 4.5);
 need('muted text on the page', hexOf('color.text.muted', L), hexOf('color.surface.sunken', L), 4.5);
 need('a control\'s border on white', hexOf('color.border.control', L), white, 3);
+need('a control\'s border on the page', hexOf('color.border.control', L), hexOf('color.surface.sunken', L), 3);
 need('a selected segment\'s ring on the track', hexOf('color.border.selected', L), hexOf('color.surface.track', L), 3);
 need('dark: text on surface', hexOf('color.text.default', D), hexOf('color.surface.default', D), 4.5);
 need('dark: muted text on surface', hexOf('color.text.muted', D), hexOf('color.surface.default', D), 4.5);

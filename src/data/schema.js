@@ -197,7 +197,10 @@ export function normalizeAction(a) {
   const done = bool(a.done);
   return {
     id: str(a.id), clientId: str(a.clientId), tag: str(a.tag) || 'PERSONAL', text: str(a.text), assignee: str(a.assignee), due: str(a.due), done, edited: bool(a.edited),
-    status: STATUSES.indexOf(a.status) >= 0 ? a.status : done ? 'done' : 'open', attempts: Array.isArray(a.attempts) ? a.attempts.map(normalizeAttempt) : []
+    status: STATUSES.indexOf(a.status) >= 0 ? a.status : done ? 'done' : 'open', attempts: Array.isArray(a.attempts) ? a.attempts.map(normalizeAttempt) : [],
+    // v5.5: a follow-up on a need left open, and who last reassigned it
+    need: a.need ? { contactId: str(a.need.contactId), needId: str(a.need.needId), name: str(a.need.name), urg: str(a.need.urg) } : null,
+    reassigned: a.reassigned ? { by: str(a.reassigned.by), at: str(a.reassigned.at) } : null
   };
 }
 /** @returns {Provider} */
@@ -303,7 +306,7 @@ export const normalizeAscReferral = (r) => {
 // One row of a coordinator's Next Up list.
 export const normalizeNextUp = (x) => ({
   key: str(x.key), kind: str(x.kind), rank: num(x.rank), why: str(x.why), text: str(x.text), due: str(x.due), attempts: num(x.attempts), lastAttempt: str(x.lastAttempt),
-  clientId: str(x.clientId), clientName: str(x.clientName), phone: str(x.phone), contactId: str(x.contactId), needId: str(x.needId), actionId: str(x.actionId), referralId: str(x.referralId), status: str(x.status)
+  clientId: str(x.clientId), clientName: str(x.clientName), phone: str(x.phone), contactId: str(x.contactId), needId: str(x.needId), actionId: str(x.actionId), referralId: str(x.referralId), noteId: str(x.noteId), status: str(x.status)
 });
 export const normalizeAttemptResult = (r) => ({ referral: r && r.referral ? normalizeAscReferral(r.referral) : null, action: r && r.action ? normalizeAction(r.action) : null, contact: r && r.contact ? normalizeContact(r.contact) : null });
 

@@ -99,11 +99,14 @@ export const URGENCY = ['Routine', 'Urgent', 'Crisis'];
 export const NEED_OPTIONS = ['Mental health services for a child', 'Mental health, adult', 'Substance use treatment', 'Health coverage (MA or HealthChoices)', 'Housing', 'Food or other benefits', 'Physical health care', 'Rides to care (MATP)'];
 
 // The screening asked on every contact. A concern answer offers to add the matching need.
+// v5.5: every question lists the concern first, so the same place means the same thing (a Yes isn't always good).
+// Physical health asks like mental health does ("Any … concerns?"); older answers are converted (PH_V55).
+export const PH_V55 = { 'Yes, OK': 'No', Concern: 'Yes' };
 export const SCREENING = [
   { key: 'mh', label: 'Mental health', short: 'mental health', question: 'Any mental health concerns?', options: ['Yes', 'No', 'Skip'], concern: ['Yes'], need: 'MH' },
-  { key: 'ph', label: 'Physical health', short: 'physical health', question: 'Is everything OK with their physical health?', options: ['Yes, OK', 'Concern', 'Skip'], concern: ['Concern'], need: 'Physical health care' },
-  { key: 'house', label: 'Housing', short: 'housing', question: 'Do they have housing?', options: ['Yes, stable', 'At risk of losing it', 'No housing', 'Skip'], concern: ['At risk of losing it', 'No housing'], need: 'Housing' },
-  { key: 'food', label: 'Access to food', short: 'food', question: 'Do they have access to food?', options: ['Yes', 'Sometimes', 'No', 'Skip'], concern: ['Sometimes', 'No'], need: 'Food or other benefits' },
+  { key: 'ph', label: 'Physical health', short: 'physical health', question: 'Any physical health concerns?', options: ['Yes', 'No', 'Skip'], concern: ['Yes'], need: 'Physical health care' },
+  { key: 'house', label: 'Housing', short: 'housing', question: 'Do they have housing?', options: ['No housing', 'At risk of losing it', 'Yes, stable', 'Skip'], concern: ['At risk of losing it', 'No housing'], need: 'Housing' },
+  { key: 'food', label: 'Access to food', short: 'food', question: 'Do they have access to food?', options: ['No', 'Sometimes', 'Yes', 'Skip'], concern: ['Sometimes', 'No'], need: 'Food or other benefits' },
   { key: 'su', label: 'Substance use', short: 'substance use', question: 'Is there a substance use concern?', options: ['Yes', 'No', 'Skip'], concern: ['Yes'], need: 'Substance use treatment' }
 ];
 // "Skip" replaced "Not sure" and "Prefers not to say" (v4.1). Older answers keep their meaning.
@@ -325,7 +328,7 @@ export const isSummaryNote = (text) => /^ASC (phone call|in person) summary, /.t
 export function summaryNote(k, staffName) {
   const end = k.endedAt || new Date().toISOString();
   const lines = [];
-  lines.push('ASC ' + lower(CHANNELS[k.channel] || CHANNELS.phone) + ' summary, ' + usDate(k.startedAt) + ', ' + clockTime(k.startedAt) + '–' + clockTime(end) + ' (' + minutesBetween(k.startedAt, end) + ' min), ' + staffName + '.');
+  lines.push('ASC ' + lower(CHANNELS[k.channel] || CHANNELS.phone) + ' summary, ' + usDate(k.startedAt) + ', ' + clockTime(k.startedAt) + ', ' + staffName + '.'); // v5.5: no call length; nothing measures it yet
   if (k.abandoned) lines.push('Ended early: ' + lower(k.abandoned.reason) + '.' + (k.abandoned.note ? ' ' + k.abandoned.note.trim() : '') + (k.abandoned.callback ? ' Callback reminder set for today.' : ''));
   const i = k.intake;
   if (k.direction === 'out') lines.push('Outreach call' + (k.purpose && k.purpose.text ? ': ' + k.purpose.text.trim() : '') + '.');

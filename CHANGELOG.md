@@ -2,6 +2,51 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
+## v5.5: Next steps made of action items, and an accessibility pass (the live version)
+
+v5.5 is the live version at the site's root. It includes everything from the v5.3 and v5.4 previews. v5.2 stays on `archive/v5.2` and at `/v5.2/`. Sample data is kept as `asc55.db` and `asc55.prefs`.
+
+**Next steps is built only from things that already exist.**
+- **Open needs become action items.** Every need left Still open when a contact closes becomes an action item ("Follow up on open need: Housing") for the coordinator who handled it. It's due the next business day if urgent or crisis, and in 7 business days otherwise. Resolving the need marks it done. Existing open needs got their items once, on upgrade.
+- **What's in Next steps:**
+  - your action items: reminders, follow-ups, open needs, call-backs
+  - referrals waiting for intake (the Referrals page itself stays hidden)
+  - updates from the last 7 days: work reassigned to you ("reassigned to you by Priya"), and new case notes others wrote on your starred clients
+  - supervisors also see close-outs to review
+- **Seeing everything.** **View All Action Items** in Next steps opens the Action Items page, which has every action item, including the open-need follow-ups.
+- **Home:** the line under Next steps is gone, and so is Recent Action Items, since it repeated Next steps.
+
+**Contacts.** The Event ID has room for its column. Contacts in the list show "1 interaction" with no minutes.
+
+**No call lengths.** Durations are gone from the contact list, the closed screen, the preview, folded needs, the full record, History and the summary note. Nothing measures a call's length yet. The time ranges a coordinator picks for each piece of help stay, because the state's units come from them.
+
+**Screening asks the concern first, every time.**
+- Physical health asks like mental health: "Any physical health concerns?" Yes / No / Skip. Old answers convert: "Yes, OK" becomes No, and "Concern" becomes Yes.
+- Housing: No housing / At risk of losing it / Yes, stable / Skip.
+- Food: No / Sometimes / Yes / Skip.
+
+**Intake.**
+- Contact info and demographics sit right under who the client is.
+- Removed three lines: "Use any of these; more narrows it.", "Give information and resources. Nothing identifies them." and "Fills in once you add what you did, or choose one."
+
+**Advanced search.**
+- **Search for Client** has **Advanced Search**: date of birth, street address, city, ZIP, and ASC event ID or Call Log ID. The Call Log ID finds every client a Call Log ID was typed on.
+- **Find them** on Intake has **More Fields**: MCI ID, SSN last 4, ZIP and street.
+
+**Accessibility (WCAG 2.2 AA).** The audit is in `docs/accessibility-audit.md`; the scripts that ran it are `tools/a11y-audit.cjs` and `tools/a11y-manual.cjs`. All 11 findings are fixed:
+- Windows contrast themes: selected and current states, buttons and cards keep visible edges.
+- Field borders are 3:1 or more on every surface, and the token build checks it.
+- Status menus and the empty Call Log ID field have 3:1 edges.
+- Toasts wait while hovered or focused. Undo lasts 10 seconds, and **Alt+Z** presses it.
+- A preview that's still loading takes focus.
+- Date fields show focus.
+- Checkboxes have 24px targets.
+- Tags are cased in the text, so "ASC" stays ASC.
+- Truncated dates wrap.
+- "More Fields" no longer points at a missing section.
+
+**Tests:** 594 checks on the sample data and 588 against the mock API, all passing.
+
 ## v5.4: a design system, and Home as the day's start (preview at `/v5.4/`)
 
 v5.4 keeps its sample data apart from v5.3 and v5.2 (`asc54.db`, `asc54.prefs`).
@@ -88,7 +133,7 @@ The search box shows its shortcut. The buttons name theirs on hover and to scree
 
 **Tests:** 566 checks on the sample data and 560 against the mock API. A timing flake in the reminder test (an action made in the same millisecond a contact started) is fixed.
 
-## v5.2: one header, close-outs in Contacts, close anyway (the live version)
+## v5.2: one header, close-outs in Contacts, close anyway (branch `archive/v5.2`, at `/v5.2/`)
 
 **One header row on every main page.** The title is on the left. Search for Client, New In-Person and New Phone Call sit together on the right, in line with it. On a narrow window they drop under the title. The Provider Directory's Add Provider moved into its list's header.
 

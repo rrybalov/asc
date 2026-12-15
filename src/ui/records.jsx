@@ -29,7 +29,9 @@ export function CopyButton({ value, label, size = 14, className = 'icon-btn is-a
   return <button type="button" className={className} onClick={() => copyText(toast, value, label)} aria-label={'Copy ' + label}><Icon name="copy" size={size} /></button>;
 }
 
-const TagChip = ({ tag }) => <span className={'chip-tag' + (tag === 'PERSONAL' ? ' is-personal' : '')}>{tag}</span>;
+// v5.5: shown in sentence case in the page itself (not by CSS), so screen readers say a word, and acronyms stay acronyms.
+const tagText = (tag) => (/^[A-Z]{2,4}$/.test(tag) ? tag : tag.charAt(0) + tag.slice(1).toLowerCase());
+const TagChip = ({ tag }) => <span className={'chip-tag' + (tag === 'PERSONAL' ? ' is-personal' : '')}>{tagText(tag)}</span>;
 export const clientRoute = (id, tab = 'overview') => ({ page: 'client', id, sub: 'tab', tab });
 function ClientRef({ client }) {
   if (!client) return null;

@@ -95,7 +95,7 @@ function Closed({ k }) {
       <div className={'success asc-closed' + (k.abandoned ? ' is-abandoned' : '')} role="status">
         <Icon name={k.abandoned ? 'phone' : 'check'} size={44} />
         <strong tabIndex={-1} ref={head}>{k.closedKind === 'urgent' ? 'Closed: sent to crisis' : k.abandoned ? 'Ended early: ' + k.abandoned.reason.toLowerCase() : 'Contact closed'}</strong>
-        <span>{usDate(k.startedAt)}, {clockTime(k.startedAt)}–{clockTime(k.endedAt)} · {minutesBetween(k.startedAt, k.endedAt)} min</span>
+        <span>{usDate(k.startedAt)}, {clockTime(k.startedAt)}</span>
       </div>
       <ul className="asc-summary">
         {k.abandoned && k.abandoned.note && <li><Icon name="notes" size={14} />{k.abandoned.note}</li>}

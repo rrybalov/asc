@@ -1928,3 +1928,36 @@ textarea.input { padding: 8px 10px; }
 /* A small, earned moment: the check on a closed contact settles in (none with reduced motion) */
 .asc-closed:not(.is-abandoned) > .icon { animation: settle-in 360ms cubic-bezier(.2, .9, .3, 1.25) both; }
 @keyframes settle-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* v5.5: advanced search */
+.search-adv-toggle, .asc-find-more { align-self: flex-start; }
+.search-adv, fieldset.asc-find-grid { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* ================================================================== v5.5: accessibility fixes from the audit */
+/* Item status pills: a 3:1 edge (1.4.11) */
+.asc-status-pick.is-open .select, .asc-status-pick.is-new .select { border-color: var(--status-neutral-dot); }
+.asc-status-pick.is-progress .select, .asc-status-pick.is-contacted .select { border-color: var(--status-info-dot); }
+.asc-status-pick.is-waiting .select { border-color: var(--status-warn-dot); }
+.asc-status-pick.is-done .select, .asc-status-pick.is-enrolled .select { border-color: var(--status-success-dot); }
+.asc-status-pick.is-unreachable .select, .asc-status-pick.is-cant .select, .asc-status-pick.is-declined .select { border-color: var(--status-danger-dot); }
+/* Checkboxes and radios: 20px, spaced to a 24px target (2.5.8) */
+input[type=checkbox], input[type=radio] { width: 20px; height: 20px; margin: 2px; accent-color: var(--action-strong); flex: 0 0 auto; }
+/* Date inputs show focus like other fields (2.4.7) */
+input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(--action-default); outline-offset: 1px; }
+/* Tags: plain text casing (set in the page, not by CSS) */
+.chip-tag, .chip-tag.is-personal { text-transform: none; }
+.chip-tag::first-letter { text-transform: none; }
+/* Truncated text: let the last-contacted cell wrap instead of cutting it off (1.4.10) */
+.td.is-nowrap { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Windows contrast themes (forced colors): selected and current states, buttons and cards keep a visible edge */
+@media (forced-colors: active) {
+  .seg[aria-pressed="true"], .view-seg[aria-current="page"], .side-link[aria-current="page"], .side-link.is-open,
+  .side-sublink[aria-current], .rail-btn[aria-current="page"], .opt[aria-pressed="true"], .tab[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .btn-primary, .btn-outline, .tile, .panel-card, .card, .asc-prog, .status, .chip-tag, .asc-flag-chips li, .row-acts .btn-outline { border: 1px solid CanvasText; }
+  .btn-primary, .btn-outline, .tile { border-color: ButtonText; }
+  .row-acts { background: Canvas; }
+  .sk-line { background: GrayText; }
+}
+.task input[type="checkbox"], .feed-item input[type="checkbox"], .ipv-list .tr input[type="checkbox"] { width: 20px; height: 20px; margin: 2px; }
+.asc-head-log .input.is-empty { border-color: var(--status-warn-dot); background: var(--status-warn-bg); }
+.modal:focus { outline: none; } .modal:focus-visible { outline: 2px solid var(--action-default); outline-offset: -2px; }

@@ -29,7 +29,7 @@ function ContactEvent({ c, defaultOpen }) {
           <span className="event-body">
             <span className="event-title">{usDate(c.startedAt)} · <span className="mono">{c.ref}</span></span>
             <span className="event-meta">
-              <span><Icon name={channelIcon(c.channel)} size={14} />{channelLabel(c.channel)}{c.minutes ? ', ' + c.minutes + ' min' : ''}</span>
+              <span><Icon name={channelIcon(c.channel)} size={14} />{channelLabel(c.channel)}</span>
               <span><Icon name="user" size={14} />{c.staffName}</span>
               <span className="event-tag">{c.clientName ? 'On ' + c.clientName + '’s record' : 'Anonymous' + (c.anonName ? ': “' + c.anonName + '”' : '')}{c.possible ? ' · possible match' : ''}</span>
             </span>
