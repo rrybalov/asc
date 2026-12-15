@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc55.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc56.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -430,7 +430,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc55.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc55.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc56.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc56.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -754,7 +754,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc55.db', JSON.stringify(old));
+        localStorage.setItem('asc56.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -772,7 +772,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc55.db', JSON.stringify(old));
+        localStorage.setItem('asc56.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -796,7 +796,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc55.db', JSON.stringify(old));
+        localStorage.setItem('asc56.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -813,7 +813,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc55.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc56.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -1491,20 +1491,22 @@ async function run(mode) {
     let db = await source();
     const mine = db.closeouts.find((r) => r.clientId === 'c14');
     check('the request waits for a supervisor', mine && mine.status === 'pending' && mine.by === 'u1' && db.clients.find((c) => c.id === 'c14').colabs.includes('ASC'));
-    check('the tab says a close-out was requested', (await text('.asc-enroll-card')).includes('Close-out requested'));
+    check('the tab says who asked for the close-out, and why', (await text('.asc-enroll-card')).includes('asked to close out'));
     check('their status is Pending Close-Out until a supervisor decides', (await text('.asc-tab-cards')).includes('Pending Close-Out'));
     await go('#asc/closeouts');
-    check('Close-Outs is a Contacts view, Pending Close-Out, between My Clients and All Contacts', (await pg.locator('.view-seg').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'In Progress|My Clients|Pending Close-Out|All Contacts'
+    check('Contacts views: In Progress, My Clients, Pending Close-Out, Closed, All Contacts', (await pg.locator('.view-seg').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'In Progress|My Clients|Pending Close-Out|Closed|All Contacts'
       && (await text('.view-seg[aria-current="page"]')).startsWith('Pending Close-Out') && (await text('h1')) === 'Contacts');
-    check('coordinators see their own requests, with Withdraw', (await pg.locator('.asc-co').allInnerTexts()).every((t) => !t.includes('Asked by') || t.includes('Logan Bialik')) && (await pg.locator('.asc-co', { hasText: 'Rosa Graham' }).getByRole('button', { name: 'Withdraw' }).count()) === 1);
+    const coRows = pg.locator('.table[aria-label="Pending close-outs"] .tr.is-row');
+    check('Pending Close-Out is a grid like the other views, with no status column', (await text('.table[aria-label="Pending close-outs"] .tr.is-head')).includes('Asked by') && !(await text('.table[aria-label="Pending close-outs"]')).includes('Waiting'));
+    check('coordinators see only their own pending requests, with Withdraw', (await coRows.allInnerTexts()).every((t) => t.includes('Logan Bialik')) && (await coRows.filter({ hasText: 'Rosa Graham' }).getByRole('button', { name: /^Withdraw/ }).count()) === 1);
 
     // A supervisor discharges one and declines another
     await go('#home');
     await pg.selectOption('#switch-user', 'u4');
     await pg.waitForSelector('.side-user:has-text("Priya")');
     await go('#asc/closeouts');
-    await pg.waitForSelector('.asc-co');
-    check('supervisors see every request waiting, counted on the tab', (await count('.asc-co')) === 2 && (await text('.sidebar .side-count')) === '2');
+    await pg.waitForSelector('.table[aria-label="Pending close-outs"] .tr.is-row');
+    check('supervisors see every pending request, counted on the tab', (await coRows.count()) === 2 && (await text('.sidebar .side-count')) === '2');
     check('supervisors don’t see State Reporting while it’s hidden', (await pg.locator('.sidebar .side-nav > .side-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Contacts|Action Items|Case Notes|Starred Clients|Team|Provider Directory');
     // v5.2: the same requests are tasks in the supervisor's Next Up
     await go('#asc/next');
@@ -1516,9 +1518,9 @@ async function run(mode) {
     check('Review opens the decision', (await text('.modal')).includes('Review Close-Out') && (await pg.locator('.modal .opt[aria-pressed="true"]').innerText()) === 'Discharge');
     await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
     await go('#asc/closeouts');
-    await pg.waitForSelector('.asc-co');
+    await pg.waitForSelector('.table[aria-label="Pending close-outs"] .tr.is-row');
     const before = (await source()).actions.filter((a) => a.clientId === 'c14' && !a.done && /^k[ab]/.test(a.id)).length;
-    await pg.locator('.asc-co', { hasText: 'Rosa Graham' }).getByRole('button', { name: 'Discharge' }).click();
+    await coRows.filter({ hasText: 'Rosa Graham' }).getByRole('button', { name: /^Discharge/ }).click();
     await pg.waitForSelector('.modal');
     await pg.locator('.modal').getByRole('button', { name: 'Discharge from ASC' }).click();
     await pg.waitForSelector('.modal', { state: 'detached' });
@@ -1530,15 +1532,21 @@ async function run(mode) {
     check('removes the scheduled follow-ups', before > 0 && db.actions.filter((a) => a.clientId === 'c14' && !a.done && /^k[ab]/.test(a.id)).length === 0);
     check('marks the request and writes a case note', db.closeouts.find((r) => r.id === mine.id).status === 'discharged' && db.notes.some((n) => n.clientId === 'c14' && n.text.startsWith('Discharged from ASC')));
     check('the Services row runs to the discharge date', rosa.services.find((s) => s.id === 'asc').last === e.end);
-    await pg.locator('.asc-co', { hasText: 'Destiny Dixon' }).getByRole('button', { name: 'Decline' }).click();
+    await coRows.filter({ hasText: 'Destiny Dixon' }).getByRole('button', { name: /^Decline/ }).click();
     await pg.waitForSelector('.modal');
     await pg.locator('.modal').getByRole('button', { name: 'Decline Request' }).click();
     check('declining asks why', (await text('.modal')).includes('Say why'));
     await pg.fill('#co-note', 'Wait for the 90-day check-in first.');
     await pg.locator('.modal').getByRole('button', { name: 'Decline Request' }).click();
     await pg.waitForSelector('.modal', { state: 'detached' });
-    await btn(/^Decided/).click();
-    check('decided requests are listed with the outcome', (await text('.asc-co-list')).includes('Declined by Priya Natarajan') && (await text('.asc-co-list')).includes('Discharged'));
+    await pg.waitForTimeout(300);
+    check('decided requests leave Pending Close-Out', (await coRows.count()) === 0);
+    db = await source();
+    const destiny = db.clients.find((c) => c.last === 'Dixon' && c.first === 'Destiny');
+    const told = db.actions.find((a) => a.clientId === destiny.id && /^Close-out for Destiny Dixon declined by Priya Natarajan: Wait for the 90-day check-in first\./.test(a.text));
+    check('a decline becomes an action item for the coordinator who asked, due today', !!told && told.assignee === db.closeouts.find((r) => r.clientId === destiny.id).by && told.due === today() && !told.done);
+    await go('#asc/closed');
+    check('Closed lists closed contacts, the discharged client’s among them', (await pg.locator('.table[aria-label="ASC contacts"] .tr.is-row').count()) > 0 && (await pg.locator('.table[aria-label="ASC contacts"] .tr.is-row').allInnerTexts()).every((t) => !t.includes('In progress')) && (await text('.table[aria-label="ASC contacts"]')).includes('Rosa Graham'));
 
     // The discharged client's tab, and coming back
     await go('#client/c14/asc');

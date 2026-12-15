@@ -7,12 +7,11 @@ import { useSession } from '../../state/data.js';
 import { useModalControls } from '../../state/modal.js';
 import { useCloseouts, useTeamWork, useStateReport, useSupervisorMutations } from '../../state/asc.js';
 import { Link } from '../../router.jsx';
-import { Loaded, Table, FilterCards, Segmented, SelectBox, usePaged, Pager } from '../../ui/controls.jsx';
+import { Loaded, Table, FilterCards, Segmented, SelectBox, usePaged, Pager, SortHead, useSort } from '../../ui/controls.jsx';
 import { SUPERVISOR, usDate, plural, reportPeriods, periodLabel } from '../../data/asc.js';
-import { isOverdue } from '../../lib.js';
+import { isOverdue, sortRows } from '../../lib.js';
 import { PageHead } from '../hub/HubShell.jsx';
 import { whenText, personLabel } from './parts.jsx';
-import { CloseoutStatus } from './Closeout.jsx';
 
 function Head({ title, icon, sub }) {
   return (
@@ -34,62 +33,55 @@ function SupervisorsOnly({ title, icon, sub }) {
 const clientLink = (id, name) => <Link className="link-btn" to={{ page: 'client', id, sub: 'tab', tab: 'asc' }}>{name}</Link>;
 
 // ------------------------------------------------------------------ close-outs
-// v5.2: the Pending Close-Out view of Contacts. Supervisors discharge or decline here (and from Next Up);
-// coordinators see their own requests and can withdraw them.
+// v5.6: the Pending Close-Out view of Contacts, a grid like the other views. Everything in it is pending; once
+// decided or withdrawn it leaves. A discharge shows on the client (Discharged) and their contacts are under Closed;
+// a decline becomes an action item for the coordinator who asked, with the reason.
+const CO_COLS = [
+  { key: 'clientName', label: 'Client', type: 'text' }, { key: 'atTs', label: 'Requested', type: 'num' }, { key: 'byName', label: 'Asked by', type: 'text' },
+  { key: 'reason', label: 'Reason', type: 'text' }, { key: 'lastTs', label: 'Last contact', type: 'num' }
+];
+const CO_SPEC = { grid: 'minmax(130px,1.2fr) minmax(92px,.8fr) minmax(104px,1fr) minmax(150px,1.6fr) minmax(92px,.8fr) minmax(130px,1.1fr) minmax(150px,auto)', min: 900 };
 export function CloseoutList() {
   const { user, me } = useSession();
   const sup = user.role === SUPERVISOR;
   const { openModal } = useModalControls();
   const { withdrawCloseout } = useSupervisorMutations();
   const { query, closeouts } = useCloseouts();
-  const [tab, setTab] = usePref('asc.closeouts.tab', 'pending');
-  const mine = sup ? closeouts : closeouts.filter((r) => r.by === me);
-  const pending = mine.filter((r) => r.status === 'pending');
-  const decided = mine.filter((r) => r.status !== 'pending');
-  const list = tab === 'pending' ? pending : decided;
+  const [sort, onSort] = useSort('closeouts', { key: 'atTs', dir: 'asc' });
+  const rows = sortRows(closeouts.filter((r) => r.status === 'pending' && (sup || r.by === me)).map((r) => ({
+    ...r, clientName: r.client.first + ' ' + r.client.last, atTs: new Date(r.at).getTime(), lastTs: r.lastContact ? new Date(r.lastContact).getTime() : 0
+  })), sort, CO_COLS);
+  const p = usePaged('asc.closeouts', rows, [10, 25, 50]);
   return (
-    <>
-      <section className="panel-card" aria-labelledby="co-h">
-        <div className="card-head">
-          <h2 className="card-title" id="co-h"><Icon name="door" size={22} />{sup ? 'Close-out requests' : 'Your close-out requests'}</h2>
-        </div>
-        <p className="asc-hint">{sup ? 'Coordinators ask to close out a client when their work is done. Discharge ends the client’s ASC enrollment; decline keeps them enrolled and tells the coordinator why.'
-          : 'To ask for a close-out, open the client’s ASC tab and choose Request Close-Out. A supervisor reviews it.'}</p>
-        <Loaded query={query} what="close-out requests">{() => (
-          <>
-            <Segmented small label="Show requests" value={tab} onChange={setTab}
-              options={[{ id: 'pending', label: 'Waiting (' + pending.length + ')' }, { id: 'decided', label: 'Decided (' + decided.length + ')' }]} />
-            {list.length ? (
-              <ul className="asc-co-list">
-                {list.map((r) => (
-                  <li key={r.id} className="asc-co">
-                    <div className="asc-co-main">
-                      <div className="asc-co-top">
-                        {clientLink(r.clientId, r.client.first + ' ' + r.client.last)}
-                        <CloseoutStatus status={r.status} />
-                      </div>
-                      <p><strong>{r.reason}</strong>{r.note ? ': ' + r.note : ''}</p>
-                      <p className="asc-hint">Asked by {r.byName}, {whenText(r.at)}{r.lastContact ? ' · Last contact ' + usDate(r.lastContact) : ''}</p>
-                      {r.status === 'pending' && (r.openContacts || r.openActions || r.openNeeds.length) ? (
-                        <p className="asc-co-open"><Icon name="alert" size={14} />Still open: {[r.openContacts && plural(r.openContacts, 'contact in progress', 'contacts in progress'), r.openActions && plural(r.openActions, 'action item', 'action items'), r.openNeeds.length && plural(r.openNeeds.length, 'need kept open', 'needs kept open')].filter(Boolean).join(', ')}</p>
-                      ) : null}
-                      {r.status !== 'pending' && r.decidedAt && <p className="asc-hint">{r.status === 'withdrawn' ? 'Withdrawn' : r.status === 'declined' ? 'Declined' : 'Discharged'} by {r.decidedByName}, {usDate(r.decidedAt)}{r.decisionNote ? ': ' + r.decisionNote : ''}</p>}
-                    </div>
-                    {r.status === 'pending' && (
-                      <div className="asc-co-btns">
-                        {sup && <button type="button" className="btn-outline is-small" onClick={() => openModal('ascCloseout', { clientId: r.clientId, mode: 'decide', closeoutId: r.id, decision: 'decline' })}>Decline</button>}
-                        {sup && <button type="button" className="btn-primary is-small" onClick={() => openModal('ascCloseout', { clientId: r.clientId, mode: 'decide', closeoutId: r.id, decision: 'discharge' })}>Discharge</button>}
-                        {!sup && r.by === me && <button type="button" className="btn-text is-small" onClick={() => withdrawCloseout(r.id).catch(() => {})}>Withdraw</button>}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="empty">{tab === 'pending' ? 'Nothing waiting.' : 'No decided requests yet.'}</p>}
-          </>
-        )}</Loaded>
-      </section>
-    </>
+    <section className="panel-card" aria-labelledby="co-h">
+      <div className="card-head"><h2 className="card-title" id="co-h"><Icon name="door" size={22} />{sup ? 'Close-outs pending' : 'Your close-outs pending'} {query.ready && <span>({rows.length})</span>}</h2></div>
+      <Loaded query={query} what="close-out requests">{() => (
+        <>
+          <Table label="Pending close-outs" spec={CO_SPEC} empty={sup ? 'Nothing pending.' : 'Nothing pending. To ask for one, open the client’s ASC tab and choose Request Close-Out.'}
+            head={<><SortHead defs={CO_COLS} sort={sort} onSort={(d) => { onSort(d); p.reset(); }} /><div className="th" role="columnheader">Still open</div><div className="th" role="columnheader"><span className="sr-only">Actions</span></div></>}>
+            {p.items.map((r) => {
+              const open = [r.openContacts && plural(r.openContacts, 'contact in progress', 'contacts in progress'), r.openActions && plural(r.openActions, 'action item', 'action items'), r.openNeeds.length && plural(r.openNeeds.length, 'need', 'needs')].filter(Boolean);
+              return (
+                <div className="tr is-row is-ruled" role="row" key={r.id}>
+                  <div className="td" role="cell">{clientLink(r.clientId, r.clientName)}</div>
+                  <div className="td" role="cell">{usDate(r.at)}</div>
+                  <div className="td" role="cell">{r.byName}</div>
+                  <div className="td" role="cell">{r.reason}{r.note && <small>{r.note}</small>}</div>
+                  <div className="td" role="cell">{r.lastContact ? usDate(r.lastContact) : '—'}</div>
+                  <div className={'td' + (open.length ? ' asc-co-open' : '')} role="cell">{open.length ? <><Icon name="alert" size={14} />{open.join(', ')}</> : <span className="asc-muted">Nothing</span>}</div>
+                  <div className="td asc-co-btns" role="cell">
+                    {sup && <button type="button" className="btn-outline is-small" onClick={() => openModal('ascCloseout', { clientId: r.clientId, mode: 'decide', closeoutId: r.id, decision: 'decline' })}>Decline<span className="sr-only"> close-out for {r.clientName}</span></button>}
+                    {sup && <button type="button" className="btn-primary is-small" onClick={() => openModal('ascCloseout', { clientId: r.clientId, mode: 'decide', closeoutId: r.id, decision: 'discharge' })}>Discharge<span className="sr-only"> {r.clientName}</span></button>}
+                    {!sup && r.by === me && <button type="button" className="btn-outline is-small" onClick={() => withdrawCloseout(r.id).catch(() => {})}>Withdraw<span className="sr-only"> close-out for {r.clientName}</span></button>}
+                  </div>
+                </div>
+              );
+            })}
+          </Table>
+          <Pager p={p} />
+        </>
+      )}</Loaded>
+    </section>
   );
 }
 

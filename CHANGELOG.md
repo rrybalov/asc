@@ -2,7 +2,25 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.5: Next steps made of action items, and an accessibility pass (the live version)
+## v5.6: Pending Close-Out as a grid, and Closed is back (the live version)
+
+v5.6 is the live version at the site's root. v5.5 stays on `archive/v5.5` and at `/v5.5/`. Sample data is kept as `asc56.db` and `asc56.prefs`.
+
+**Contacts views:** In Progress, My Clients, Pending Close-Out, Closed, All Contacts.
+- **Pending Close-Out is a grid** like the other views. Its sortable columns are Client, Requested, Asked by, Reason (with the note) and Last contact, plus Still open and the actions.
+  - Supervisors: Decline and Discharge.
+  - Coordinators: Withdraw, on their own requests.
+- **No status inside it.** If it's there, it's pending. The Waiting / Decided switch and the "Waiting for a supervisor" label are gone. A decided or withdrawn request leaves the view.
+- **Closed is back.** It lists closed contacts, which includes the contacts of a client who has been discharged.
+- **The client's ASC tab** shows only their status, Pending Close-Out. The second "Close-out requested" pill is gone.
+
+**A declined close-out tells the coordinator.** There's no Decided list anymore, so declining creates an action item for the coordinator who asked: "Close-out for … declined by …: <reason>", due today. It shows in their Next steps.
+
+**Fix:** the rows-per-page menu's arrow no longer covers its number.
+
+**Tests:** 597 checks on the sample data and 589 against the mock API, all passing. The accessibility audit (`tools/a11y-audit.cjs`) is clean.
+
+## v5.5: Next steps made of action items, and an accessibility pass (branch `archive/v5.5`, at `/v5.5/`)
 
 v5.5 is the live version at the site's root. It includes everything from the v5.3 and v5.4 previews. v5.2 stays on `archive/v5.2` and at `/v5.2/`. Sample data is kept as `asc55.db` and `asc55.prefs`.
 

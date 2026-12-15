@@ -877,7 +877,12 @@ export function decideCloseout(db, id, body = {}) {
     const note = text(body.note, 2000).trim();
     if (!note) throw new BadRequest('Say why, so the coordinator knows what to do next.');
     Object.assign(r, { status: 'declined', decidedBy: db.userId, decidedAt: new Date().toISOString(), decisionNote: note });
-    return { closeout: closeoutView(db, r), client: clientOut(db, findClient(db, r.clientId)), removeActions: [] };
+    // v5.6: the coordinator who asked hears about it where they look: an action item, so it's in their Next steps.
+    const c = findClient(db, r.clientId);
+    const a = { id: newId('a'), tag: 'ASC', clientId: c.id, text: 'Close-out for ' + c.first + ' ' + c.last + ' declined by ' + staffLabel(db, db.userId) + ': ' + note, assignee: r.by,
+      due: isoToday(), done: false, edited: false, status: 'open', attempts: [], createdAt: new Date().toISOString() };
+    db.actions.unshift(a);
+    return { closeout: closeoutView(db, r), client: clientOut(db, c), removeActions: [], actions: [clone(a)] };
   }
   if (body.decision !== 'discharge') throw new BadRequest('Choose discharge or decline.');
   const out = dischargeClient(db, r.clientId, { reason: r.reason, note: body.note || r.note });
