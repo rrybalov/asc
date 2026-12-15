@@ -2,6 +2,46 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
+## v5.4: a design system, and Home as the day's start (preview at `/v5.4/`)
+
+v5.4 keeps its sample data apart from v5.3 and v5.2 (`asc54.db`, `asc54.prefs`).
+
+**Home is where the day starts, and it differs by role.**
+- **Greeting:** "Good afternoon, Logan" (no emoji), with the date and what's due.
+- **Four counts.** Each one leads somewhere and takes its tone when above zero.
+  - Coordinators: urgent or overdue, due today, your contacts in progress, your close-outs pending.
+  - Supervisors: close-outs to review, team contacts in progress, team items overdue, your own urgent and due.
+- **Next steps** come next. This was the Next Up page: urgent needs, overdue, due today, close-outs to review, then what's coming up (the first three, with Show more). Supervisors can still view any coordinator's next steps.
+- **Next Up is no longer in the sidebar or the left rail.** `#asc/next`, Alt+U and Back to Next Steps all open Home at next steps.
+
+**A design system in code.** `tokens/` holds the ACDHS tokens in the W3C format, in three layers: primitive, semantic and component.
+- **Colors and checks:** status colors are defined in OKLCH. `tools/build-tokens.mjs` turns the tokens into `tokens.css` and fails the build if a status tone misses contrast.
+- **Status tones:** five (success, warn, danger, info, neutral), each a tint, a border, a dot and dark text. Every status pill, flag, urgency badge, notice, progress chip and count uses them.
+- **Corners and shadows:** 6px for controls, 10px for cards, pills for status only; one hairline, one soft shadow.
+- **High contrast:** the app follows the device when it asks for more contrast.
+- **Dark mode:** defined in the tokens for Figma and later use. The app doesn't switch to it yet.
+- **Patterns:** `docs/design-system.md` documents the tokens, rules and patterns.
+
+**Dated details fixed.**
+- **Event IDs:** Noto Sans with even-width digits, not a typewriter font.
+- **CoLab tags:** quiet and in sentence case ("Personal", not a solid PERSONAL block).
+- **Names in lists:** no longer underlined.
+- **"View All" links:** in-app links get an arrow (→), not the "opens elsewhere" icon.
+- **Selects:** the same look in every browser, with our own chevron.
+- **Item status:** a tinted pill instead of a select with a colored edge.
+- **Next steps:** rows split by lines, not a box per item.
+- **Success color:** a deep green on a pale tint instead of the bright mint.
+
+**Preview before you open.** Row actions in Contacts and on starred clients start with **Preview**: a side sheet you can open without leaving the list.
+- **A client:** status and why, flags, what's still open, recent contacts. With Call, In Person and Open Profile.
+- **A contact:** status, who and when, needs with outcomes and the help given, and their own words. With Open Contact and Client Profile.
+
+**Small moments.**
+- **Closing a contact:** the check settles in (none with reduced motion).
+- **Next steps empty state:** says "You're all caught up".
+
+**Tests:** 577 checks on the sample data and 571 against the mock API, all passing. They include a token check: `tokens.css` is up to date and every tone passes contrast. The test that loads old saved data now opens Home first, since Home's reads save the data.
+
 ## v5.3: lighter and quicker (preview at `/v5.3/`)
 
 Same content and flow as v5.2, with less on the screen around it. v5.3 keeps its sample data apart from v5.2 (`asc53.db`, `asc53.prefs`).
