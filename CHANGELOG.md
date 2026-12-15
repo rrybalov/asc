@@ -2,9 +2,19 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.7: Next steps fold to two, and Find a Provider to look (the live version)
+## v5.8: A need card reads need, outcome, what you did (the live version)
 
-v5.7 is the live version at the site's root. v5.6 stays on `archive/v5.6` and at `/v5.6/`. Sample data is kept as `asc57.db` and `asc57.prefs`.
+v5.8 is the live version at the site's root. v5.7 stays on `archive/v5.7` and at `/v5.7/`. Sample data is kept as `asc58.db` and `asc58.prefs`.
+
+- **Each need card on Intake is now in this order:** the need and its urgency, then the outcome, then what you did ("+ Add What You Did" and the help list).
+  - The hairline sits under the outcome, before the help.
+  - Tab order follows the same order.
+- An outcome suggested from the help given still fills in. It now shows above the help it came from.
+- The section's line reads: "Each need is finished on its card: how it ended, what you did, and the time it took."
+
+## v5.7: Next steps fold to two, and Find a Provider to look
+
+v5.7 is kept on `archive/v5.7` and at `/v5.7/`. Its sample data is `asc57.db` and `asc57.prefs`.
 
 **Next steps on Home fold to the two most pressing.**
 - One button opens them all: "Show All N Next Steps". "Show Fewer" folds them back.

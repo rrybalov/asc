@@ -1970,3 +1970,6 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 
 /* v5.7: next steps fold to the two most pressing */
 .asc-next-toggle { align-self: flex-start; margin-top: 12px; }
+
+/* v5.8: the outcome sits right under the need and its urgency, with the hairline below it, before what you did */
+.asc-need-body .asc-need-outcome { padding-top: 0; border-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
