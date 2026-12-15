@@ -2,7 +2,7 @@
 
 A clickable prototype of **ASC** (Administrative Service Coordination) for Allegheny County DHS: calls and in-person visits from intake to wrap-up, clients and their ASC status, action items, case notes, starred clients, Next Up, supervisor tools and the behavioral health provider directory.
 
-This is **v5.2**, in its own repository. **v5.3** (lighter, with folding needs, row actions and keyboard shortcuts) is on the branch `v5.3`, with a preview at https://rrybalov.github.io/asc/v5.3/. Earlier versions are kept on `archive/` branches; **v5.0** can still be used at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc51.db` for v5.2, `asc53.db` for the v5.3 preview, `asc.db` for v5.0, `colab.db` for v4.7).
+This is **v5.2**, in its own repository. **v5.3** (lighter, with folding needs, row actions and keyboard shortcuts) is on the branch `v5.3`, with a preview at https://rrybalov.github.io/asc/v5.3/. **v5.4** (design tokens, Home with next steps, previews) is on the branch `v5.4`, with a preview at https://rrybalov.github.io/asc/v5.4/. Earlier versions are kept on `archive/` branches; **v5.0** can still be used at https://rrybalov.github.io/asc/v5.0/. v4.7 (ASC inside CoLab) stays as it was at https://rrybalov.github.io/dhs-asc/, on the branch `freeze/v4.7-final` of `rrybalov/dhs-asc`. Each keeps its sample data apart in the browser (`asc51.db` for v5.2, `asc53.db` for the v5.3 preview, `asc54.db` for the v5.4 preview, `asc.db` for v5.0, `colab.db` for v4.7).
 
 It is built with React and bundled with esbuild into a single `app.js`, which is committed so GitHub Pages can serve the site with no build on its side.
 
@@ -27,7 +27,7 @@ npm run build    # writes app.js
 npm run watch    # rebuilds on save and serves on http://localhost:8000
 ```
 
-Commit the rebuilt `app.js` with your source changes.
+Commit the rebuilt `app.js` and `tokens.css` with your source changes. Colors, sizes and corners come from `tokens/*.tokens.json`; `npm run build` turns them into `tokens.css` (see `docs/design-system.md`).
 
 ## Test it
 
@@ -91,6 +91,7 @@ Every release is kept on its own branch, so nothing is lost:
 | `archive/v5.1` | v5.1: one smooth pass through a contact; each need finished on its card; pinned progress bar; asks only what's missing; Wrap Up as a review; compact starred clients on Home |
 | `archive/v5.2`, `main` | v5.2: search and start buttons in the page header; Contacts views In Progress, My Clients, Pending Close-Out, All Contacts; Pending Close-Out client status; close-outs in a supervisor's Next Up; Close Contact never blocked (Closed incomplete); State Reporting hidden |
 | `archive/v5.3`, `v5.3` (preview at `/v5.3/`) | v5.3: lighter (Noto Sans, 32px controls, quiet buttons, tinted pills, open sidebar); need cards fold when done; row actions on hover and focus; Alt keyboard shortcuts; placeholder loading; quiet Saved; Undo on reset |
+| `archive/v5.4`, `v5.4` (preview at `/v5.4/`) | v5.4: design tokens (W3C format, OKLCH status tones, contrast-checked, high contrast); Home by role with today's counts and next steps (Next Up leaves the sidebar); dated details fixed; Preview sheets from rows; `docs/design-system.md` |
 
 v1.0 to v4.7 are archived in `rrybalov/dhs-asc`; this repository starts at v4.7 and carries its history.
 

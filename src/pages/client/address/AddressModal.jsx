@@ -50,7 +50,7 @@ function Body({ client, onClose }) {
       </div>
       <div className="modal-foot is-end">
         <button type="button" className="btn-text" onClick={onClose}>Close</button>
-        <button type="button" className="btn-primary is-icon" data-autofocus onClick={toHistory}>View Full Address History<Icon name="external" size={16} /></button>
+        <button type="button" className="btn-primary is-icon" data-autofocus onClick={toHistory}>View Full Address History<Icon name="arrowRight" size={16} /></button>
       </div>
     </>
   );

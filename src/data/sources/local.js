@@ -6,7 +6,7 @@ import { seedAsc } from '../asc-seed.js';
 import { normalizeSession, normalizeClient, normalizeClientSummary, normalizeNote, normalizeAction, normalizeProvider, normalizeContact, normalizeContactSummary, normalizeHistory, normalizeProviderHistory, normalizePeople, normalizeClient as clientRecord, normalizeContactChange as contactChange, normalizeTeam, normalizeReassign, normalizeCloseout, normalizeDischarge, normalizeReport, normalizeReferral, normalizeDirectory, normalizeAscReferral, normalizeNextUp, normalizeAttemptResult } from '../schema.js';
 
 // v5 keeps its own sample data, apart from the v4.7 demo on the same site.
-const KEY = 'asc53.db'; // v5.3 preview: apart from v5.2 (asc51.db), v5.0 (asc.db) and v4.7 (colab.db) on the same site
+const KEY = 'asc54.db'; // v5.4 preview: apart from v5.3 (asc53.db), v5.2 (asc51.db), v5.0 (asc.db) and v4.7 (colab.db) on the same site
 
 
 function read() {

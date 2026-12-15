@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc53.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc54.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -67,7 +67,7 @@ async function run(mode) {
     await pg.goto(BASE + '#home');
     await pg.evaluate(() => { localStorage.clear(); });
     await reload();
-    check('Home renders', (await text('h1')).startsWith('Welcome, Logan'));
+    check('Home renders, greeting by time of day', /^Good (morning|afternoon|evening), Logan$/.test(await text('h1')));
     check('address defaults to #home', pg.url().endsWith('#home'));
     check('page title', (await pg.title()) === 'Home · ASC');
     check('the brand is ASC, with no CoLab picker', (await text('.sidebar .brand')) === 'ASC' && (await count('#choose-colab')) === 0);
@@ -92,7 +92,11 @@ async function run(mode) {
     check('Overdue tab stays selected after reload', (await btn(/^Overdue \(/).getAttribute('aria-pressed')) === 'true');
     // v5: starred clients as a table, with ASC status, last contact, last event and flags
     const rows = pg.locator('[aria-label="Starred clients"] .tr.is-row');
-    check('starred clients in a compact table, 4 to a page, so the recent lists show without scrolling', (await rows.count()) === Math.min(4, starred) && await pg.evaluate(() => document.querySelector('#recent-a-h').getBoundingClientRect().top < 600));
+    check('starred clients in a compact table, 4 to a page', (await rows.count()) === Math.min(4, starred));
+    // v5.4: Home leads with the day: today's counts, then next steps, above starred clients
+    check('Home leads with today’s counts and next steps', (await count('.today-tiles .tile')) === 4 && (await count('.asc-next-steps')) === 1
+      && await pg.evaluate(() => document.querySelector('.today-tiles').getBoundingClientRect().top < document.querySelector('#asc-next-h').getBoundingClientRect().top && document.querySelector('#asc-next-h').getBoundingClientRect().top < document.querySelector('[aria-label="Starred clients"]').getBoundingClientRect().top));
+    check('the greeting says what’s due', /^[A-Z][a-z]+day, [A-Z][a-z]+ \d+ · /.test(await text('.page-lead')));
     const head = await text('[aria-label="Starred clients"] .tr.is-head');
     check('columns: client, status, last contacted, last event, flags', ['Client', 'Status', 'Last contacted', 'Last event', 'Flags'].every((h) => head.includes(h)), head);
     const zoe = rows.filter({ hasText: 'Tran, Zoe' });
@@ -119,7 +123,7 @@ async function run(mode) {
     await pg.waitForSelector('.asc-tabs');
     check('the last event ID opens the event', (await text('.crumb[aria-current="page"]')) === evText);
     await go('#home');
-    check('the sidebar: Home, Next Up, Contacts, Action Items, Case Notes, Starred Clients', (await pg.locator('.sidebar .side-link').allInnerTexts()).slice(0, 6).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Next Up|Contacts|Action Items|Case Notes|Starred Clients');
+    check('the sidebar: Home, Contacts, Action Items, Case Notes, Starred Clients (next steps are on Home)', (await pg.locator('.sidebar .side-link').allInnerTexts()).slice(0, 5).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Contacts|Action Items|Case Notes|Starred Clients');
     check('no Referrals for the MVP', !(await text('.sidebar')).includes('Referrals'));
     await go('#colab/ACGO');
     check('other CoLabs’ pages go Home', pg.url().endsWith('#colab/ACGO') && (await count('h1.is-welcome')) === 1);
@@ -155,7 +159,7 @@ async function run(mode) {
     db = await source();
     check('every action item of Logan\'s outside hidden CoLabs is counted', int(await pg.locator('.filter-card').first().innerText().then((t) => '(' + t.split('\n')[0] + ')')) === db.actions.filter((a) => a.assignee === db.userId && shownTag(a)).length);
     await pg.locator('.filter-card', { hasText: 'Personal' }).click();
-    check('Personal filter shows only PERSONAL', (await pg.locator('.feed .chip-tag').allInnerTexts()).every((t) => t === 'PERSONAL'));
+    check('Personal filter shows only PERSONAL', (await pg.locator('.feed .chip-tag').allTextContents()).every((t) => t === 'PERSONAL'));
     check('filters: all, personal and ASC (other CoLabs hidden)', (await count('.filter-card')) === 3);
     await pg.locator('.filter-card', { hasText: 'ASC' }).click();
     check('the ASC filter shows only its items', (await pg.locator('.feed .chip-tag').allInnerTexts()).every((t) => t === 'ASC'));
@@ -172,7 +176,7 @@ async function run(mode) {
     await reload();
     check('filter stays after reload', (await pg.locator('.filter-card', { hasText: 'Personal' }).getAttribute('aria-pressed')) === 'true');
     check('sort stays after reload', (await text('.list-head')).includes('Oldest first'));
-    check('Personal shows only PERSONAL', (await pg.locator('.feed .chip-tag').allInnerTexts()).every((t) => t === 'PERSONAL'));
+    check('Personal shows only PERSONAL', (await pg.locator('.feed .chip-tag').allTextContents()).every((t) => t === 'PERSONAL'));
     const dates = (await pg.locator('.feed-item .meta > span:first-child').allInnerTexts()).map((d) => d.slice(6) + d.slice(0, 2) + d.slice(3, 5));
     check('oldest first is in date order', dates.every((d, i) => i === 0 || dates[i - 1] <= d));
   });
@@ -427,7 +431,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc53.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc53.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc54.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc54.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -509,7 +513,7 @@ async function run(mode) {
     check('five current addresses', (await count('.addr-current')) === 5);
     check('current streets are bold', (await count('.addr-street.is-current')) === 5);
     check('first card is the most recent', (await text('.addr-card .addr-street')) === '999 Murray Avenue, Apt 502');
-    check('Present is green', (await pg.locator('.addr-present').first().evaluate((e) => getComputedStyle(e).color)) === 'rgb(11, 107, 88)');
+    check('Present is green', (await pg.locator('.addr-present').first().evaluate((e) => getComputedStyle(e).color)) === 'rgb(0, 86, 57)');
     check('at most three tags per card', await pg.locator('.addr-card').evaluateAll((cs) => cs.every((c) => c.querySelectorAll('.addr-tags .src-tag').length <= 3)));
     check('tag colors per program', (await pg.locator('.src-tag.is-Shelter').first().evaluate((e) => getComputedStyle(e).color)) === 'rgb(155, 44, 33)');
     const tips = await pg.locator('.addr-history .src-tip .tip-box').evaluateAll((ts) => ts.filter((t) => !(t.querySelector('.tip-title').textContent && (t.querySelector('.src-systems') || /^No specific system data available\.(• Reported \w{3} \d+, \d{4})*$/.test(t.textContent.replace(t.querySelector('.tip-title').textContent, ''))))).length);
@@ -751,7 +755,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc53.db', JSON.stringify(old));
+        localStorage.setItem('asc54.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -769,7 +773,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc53.db', JSON.stringify(old));
+        localStorage.setItem('asc54.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -784,6 +788,7 @@ async function run(mode) {
     });
 
     await part('Upgrade from v3.1 saved data', async () => {
+      await go('#home'); await pg.waitForSelector('.asc-next-steps'); // Home's reads are done before the old data goes in
       const db = await source();
       await pg.evaluate((old) => {
         old.version = 5;
@@ -792,9 +797,9 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc53.db', JSON.stringify(old));
+        localStorage.setItem('asc54.db', JSON.stringify(old));
       }, db);
-      await go('#home'); await reload();
+      await reload();
       const after = await source();
       check('gains ASC: the CoLab, Jayden Ruiz and past contacts', after.version === 6 && after.colabs.some((c) => c.id === 'ASC') && after.clients.some((c) => c.id === 'c65') && after.contacts.length === db.contacts.length);
       check('earlier edits are kept', after.actions.some((a) => a.text === 'Changed in v3.1'));
@@ -806,10 +811,10 @@ async function run(mode) {
       const kept = await source();
       await btn('Reset sample data').click();
       await pg.waitForSelector('.toast:has-text("Sample data reset")');
-      await pg.waitForSelector('h1:has-text("Welcome")');
+      await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc53.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc54.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -854,7 +859,7 @@ async function run(mode) {
       check('app-level error when the session fails', (await text('.load-error')).includes('Service down'));
       await ctx.unroute('**/api/session');
       await btn('Try again').click();
-      await pg.waitForSelector('h1:has-text("Welcome")');
+      await pg.waitForSelector('h1.is-welcome');
       check('Try again recovers the whole app', true);
     });
   }
@@ -1462,7 +1467,7 @@ async function run(mode) {
 
     // A coordinator asks to close out a client
     await go('#asc');
-    check('coordinators don’t see Team, State Reporting or the Provider Directory', (await pg.locator('.sidebar .side-nav > .side-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Next Up|Contacts|Action Items|Case Notes|Starred Clients');
+    check('coordinators don’t see Team, State Reporting or the Provider Directory', (await pg.locator('.sidebar .side-nav > .side-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Contacts|Action Items|Case Notes|Starred Clients');
     await go('#asc/team');
     check('the Team page is for supervisors', (await text('#main')).includes('Only ASC supervisors'));
     await go('#asc/directory');
@@ -1494,7 +1499,7 @@ async function run(mode) {
     await go('#asc/closeouts');
     await pg.waitForSelector('.asc-co');
     check('supervisors see every request waiting, counted on the tab', (await count('.asc-co')) === 2 && (await text('.sidebar .side-count')) === '2');
-    check('supervisors don’t see State Reporting while it’s hidden', (await pg.locator('.sidebar .side-nav > .side-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Next Up|Contacts|Action Items|Case Notes|Starred Clients|Team|Provider Directory');
+    check('supervisors don’t see State Reporting while it’s hidden', (await pg.locator('.sidebar .side-nav > .side-link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim()).join('|') === 'Home|Contacts|Action Items|Case Notes|Starred Clients|Team|Provider Directory');
     // v5.2: the same requests are tasks in the supervisor's Next Up
     await go('#asc/next');
     await pg.waitForSelector('.asc-next-group');
@@ -1559,7 +1564,7 @@ async function run(mode) {
     // State report: hidden in v5.2 (router.jsx STATE_REPORTING). Its UI checks run again when it comes back.
     await go('#asc/reporting');
     if (!process.env.STATE_REPORTING) {
-      check('State Reporting’s address opens Next Up while it’s hidden', /#asc\/reporting$/.test(pg.url()) && (await text('h1')) === 'Next Up');
+      check('State Reporting’s address opens next steps on Home while it’s hidden', /#asc\/reporting$/.test(pg.url()) && (await count('.asc-next-steps')) === 1);
     } else {
     await pg.waitForSelector('.asc-rep-stats');
     const ok = reps.find((r) => r.rows.length && !r.totals.problems);
@@ -1797,7 +1802,7 @@ async function run(mode) {
     // Referrals are hidden for the MVP: the page goes to Next Up, and Next Up leaves them out.
     await go('#asc/referrals');
     await pg.waitForSelector('#asc-next-h');
-    check('referrals are hidden: their link opens Next Up', pg.url().endsWith('#asc/referrals') && (await text('h1')).includes('Next Up'));
+    check('referrals are hidden: their link opens next steps on Home', pg.url().endsWith('#asc/referrals') && (await count('.asc-next-steps')) === 1);
     check('and Next Up leaves them out', (await count('.asc-next.is-referral')) === 0 && !(await text('.asc-next-how')).includes('referrals'));
 
     // Minute ranges and the reminders' status where the help is
@@ -1975,6 +1980,38 @@ async function run(mode) {
     await pg.keyboard.press('Alt+Digit2'); await pg.waitForSelector('#h-wneeds');
     check('Alt+2 opens Wrap Up', pg.url().endsWith('/wrap-up'));
     await btn('Close Contact', true).click(); await pg.waitForSelector('.asc-closed');
+  });
+
+  await part('v5.4: design tokens, Home by role, preview', async () => {
+    let tokErr = ''; try { (await import('node:child_process')).execSync('node tools/build-tokens.mjs --check', { cwd: new URL('..', import.meta.url).pathname, stdio: 'pipe' }); } catch (e) { tokErr = String(e.stderr || e.message); }
+    check('tokens.css is built from the token files, and every status tone passes contrast', !tokErr, tokErr);
+    await go('#home');
+    check('the page uses the tokens: status text, card corners', (await pg.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--status-success-fg').trim())) === '#005639'
+      && (await pg.evaluate(() => getComputedStyle(document.querySelector('.panel-card')).borderTopLeftRadius)) === '10px');
+    check('IDs use the app’s font, not a typewriter face', !(await pg.evaluate(() => getComputedStyle(document.querySelector('.link-btn.mono')).fontFamily)).includes('monospace'));
+    check('tiles for a coordinator', (await pg.locator('.today-tiles .tile-label').allInnerTexts()).join('|') === 'Urgent or overdue|Due today|Your contacts in progress|Your close-outs pending');
+    await pg.locator('.today-tiles .tile', { hasText: 'Urgent or overdue' }).click(); await pg.waitForTimeout(400);
+    check('a count leads to the work: Urgent or overdue goes to next steps', (await pg.evaluate(() => document.activeElement.id)) === 'asc-next-h');
+    await go('#my-action-items'); await go('#asc/next'); await pg.waitForSelector('.asc-next-steps'); await pg.waitForTimeout(200);
+    check('#asc/next opens Home at next steps', (await text('h1')).startsWith('Good') && (await pg.evaluate(() => document.activeElement.id)) === 'asc-next-h');
+    // Preview a starred client, then a contact, without leaving the list
+    const star = pg.locator('[aria-label="Starred clients"] .tr.is-row').first();
+    await star.hover(); await star.getByRole('button', { name: /^Preview/ }).click();
+    await pg.waitForSelector('.modal .peek');
+    check('Preview shows a client’s status, what’s open and recent contacts, beside the list', (await text('.modal')).includes('ASC status') && (await text('.modal')).includes('Still open') && (await count('.modal a:has-text("Open Profile")')) === 1 && pg.url().endsWith('#asc/next'));
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+    await go('#asc/all');
+    const row = pg.locator('.table[aria-label="ASC contacts"] .tr.is-row').first();
+    const ref = (await row.locator('.link-btn.mono').innerText()).trim();
+    await row.hover(); await row.getByRole('button', { name: /^Preview/ }).click();
+    await pg.waitForSelector('.modal .peek');
+    check('and a contact’s needs, outcomes and who handled it', (await text('.modal-head')).includes(ref) && (await text('.modal')).includes('Needs') && (await count('.modal .peek-foot .btn-primary')) === 1);
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+    // A supervisor's Home
+    await go('#home');
+    await pg.selectOption('#switch-user', 'u4'); await pg.waitForSelector('.side-user:has-text("Priya")'); await pg.waitForSelector('.today-tiles');
+    check('tiles for a supervisor', (await pg.locator('.today-tiles .tile-label').allInnerTexts()).join('|') === 'Close-outs to review|Team contacts in progress|Team items overdue|Your urgent, overdue and due today');
+    await pg.selectOption('#switch-user', 'u1'); await pg.waitForSelector('.side-user:has-text("Logan")');
   });
 
   await part('Accessibility', async () => {

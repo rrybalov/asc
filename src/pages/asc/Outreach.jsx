@@ -2,7 +2,7 @@
 // be called from wherever it shows. If they pick up, that's a new contact; if not, the attempt is logged on the
 // item. Also here: status on action items, the Next Up list, referrals from other programs, and a client's
 // ASC history at a glance.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { Modal, Loaded, Table, SelectBox, ViewBar } from '../../ui/controls.jsx';
 import { CopyButton } from '../../ui/records.jsx';
@@ -212,7 +212,12 @@ function Head({ title, icon, children }) {
 const RANK_LABEL = { 1: 'Urgent needs', 2: 'Overdue', 3: 'Due today', 3.5: 'Close-outs to review', 4: 'New referrals', 5: 'Coming up' };
 const KIND_ICON = { need: 'alert', action: 'bell', referral: 'inbox', closeout: 'door' };
 
-export function NextUpPage() {
+// v5.4: next steps live on Home (Next Up is no longer its own page). Everything urgent, overdue or due today shows;
+// what's coming up later is folded to the first three. #asc/next and Alt+U open Home here.
+export function NextSteps({ focus }) {
+  const [more, setMore] = useState(false);
+  const head = useRef(null);
+  useEffect(() => { if (focus && head.current) { head.current.scrollIntoView({ block: 'start' }); head.current.focus({ preventScroll: true }); } }, [focus]);
   const { user, me, staff } = useSession();
   const sup = user.role === SUPERVISOR;
   const [who, setWho] = usePref('asc.nextFor', '');
@@ -230,18 +235,17 @@ export function NextUpPage() {
   const groups = [1, 2, 3, 3.5, 4, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
   return (
     <>
-      <Head title="Next Up" icon="list" />
-      <section className="panel-card" aria-labelledby="asc-next-h">
+      <section className="panel-card asc-next-steps" id="next-steps" aria-labelledby="asc-next-h">
         <div className="card-head">
-          <h2 className="card-title" id="asc-next-h"><Icon name="list" size={22} />{forId === me ? 'Your next calls and tasks' : 'Next up for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
+          <h2 className="card-title" id="asc-next-h" tabIndex={-1} ref={head}><Icon name="list" size={22} />{forId === me ? 'Your next steps' : 'Next steps for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
           {sup && <SelectBox id="asc-next-for" label="Coordinator" placeholder="Me" value={who} onChange={setWho} options={coordinators.filter((c) => c[0] !== me)} />}
         </div>
         <p className="asc-hint asc-next-how">Urgent needs first, then overdue, due today{sup && forId === me ? ', close-outs to review' : ''}{REFERRALS ? ', new referrals' : ''} and the rest by due date. People with more missed calls move down within each group.</p>
-        <Loaded query={query} what="next up">{() => (groups.length ? groups.map(([r, list]) => (
+        <Loaded query={query} what="next steps">{() => (groups.length ? groups.map(([r, list]) => (
           <div key={r} className="asc-next-group">
             <h3 className="asc-next-label">{RANK_LABEL[r]} <span>({list.length})</span></h3>
             <ul className="asc-next-list">
-              {list.map((x) => {
+              {(r === 5 && !more ? list.slice(0, 3) : list).map((x) => {
                 const a = x.actionId ? actions[x.actionId] || { id: x.actionId, text: x.text, status: x.status, done: false, attempts: [] } : null;
                 return (
                   <li key={x.key} className={'asc-next is-' + x.kind}>
@@ -268,8 +272,9 @@ export function NextUpPage() {
                 );
               })}
             </ul>
+            {r === 5 && list.length > 3 && <button type="button" className="btn-text is-small asc-next-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : 'Show ' + (list.length - 3) + ' more coming up'}</button>}
           </div>
-        )) : <div className="empty-box"><Icon name="check" size={24} /><p>Nothing waiting. Due follow-ups and open needs will show here.</p></div>)}</Loaded>
+        )) : <div className="empty-state is-calm"><Icon name="check" size={24} /><strong>You’re all caught up</strong><span>Follow-ups as they come due and needs left open will show here.</span></div>)}</Loaded>
       </section>
     </>
   );

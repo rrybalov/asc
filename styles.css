@@ -2,39 +2,7 @@
    Layout: fixed app frame (top bar + left rail + notes panel); only the main column scrolls.
    Tokens follow the ACDHS design system (Surfaces / Content / Action / Signals). */
 
-:root {
-  /* Surfaces */
-  --white: #FFFFFF;
-  --smoke: #F5F5FF;       /* depth-1 */
-  --ash: #DBDBF0;         /* depth-2 */
-  /* Content */
-  --black: #121221;
-  --slate: #3D3D4B;
-  --stone: #6C7084;
-  /* Action */
-  --blue: #2626D9;
-  --light-blue: #5E66BA;
-  --dark-blue: #262673;
-  /* Signals */
-  --green: #05DEB4;
-  --yellow: #EDCA91;
-  --red: #ED9489;
-  --sky: #ACD0FF;
-  /* Derived (contrast-safe variants and hairlines) */
-  --red-text: #B4382C;     /* #ED9489 fails 3:1 on white for icons and text */
-  --green-text: #0B6B58;
-  --hairline: #ECECF6;
-  --outline: #8C8FA3;
-  --disabled: #B9B9D6;
-
-  --font: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --radius-sm: 4px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --shadow-pop: 0 8px 24px rgba(18, 18, 33, .14);
-  color-scheme: light;
-}
+/* Colors, type, radii, shadows, motion and control sizes come from tokens.css (built from tokens/*.tokens.json). */
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -1681,8 +1649,7 @@ a.btn-primary, a.btn-outline { text-decoration: none; }
    Less chrome, not smaller text: 32px controls (40px on touch screens), medium and semibold weights instead of
    bold, quiet secondary buttons, tinted status pills, selected states as a raised white segment, and more space
    between groups than inside them. Targets stay ≥24px (WCAG 2.2 2.5.8); muted text stays ≥4.5:1. */
-:root { --ctl: 32px; --ctl-sm: 28px; --line: #E4E4F2; --line-strong: #C9CBE2; --ease: 140ms ease; }
-@media (pointer: coarse) { :root { --ctl: 40px; --ctl-sm: 36px; } }
+/* Sizes and colors: tokens.css */
 
 /* Type: hierarchy from weight and space, not size */
 .page-title { font-size: 22px; font-weight: 600; letter-spacing: -0.2px; }
@@ -1832,3 +1799,132 @@ textarea.input { padding: 8px 10px; }
 .title .icon, .title-lg .icon { width: 20px; height: 20px; color: var(--light-blue); }
 [hidden] { display: none !important; }
 @media (hover: none) { .search-launch .kbd { display: none; } }
+
+/* ================================================================== v5.4: the design system's tokens, applied
+   Status, flags, urgency, notices and progress all use the five tones in tokens.css (success, warn, danger, info,
+   neutral): a tint, a border, a dot and dark text, each checked for contrast when the tokens are built. */
+.status { background: var(--status-neutral-bg); color: var(--status-neutral-fg); border: 1px solid transparent; }
+.status::before { background: var(--status-neutral-dot); }
+.status.is-active, .status.is-done { background: var(--status-success-bg); color: var(--status-success-fg); }
+.status.is-active::before, .status.is-done::before { background: var(--status-success-dot); }
+.status.is-ending, .status.is-pending { background: var(--status-warn-bg); color: var(--status-warn-fg); }
+.status.is-ending::before, .status.is-pending::before { background: var(--status-warn-dot); }
+.status.is-inactive, .status.is-presumed, .status.is-ended { background: var(--status-neutral-bg); color: var(--status-neutral-fg); border-color: var(--status-neutral-border); }
+.status.is-inactive::before, .status.is-presumed::before, .status.is-ended::before { background: var(--status-neutral-dot); }
+
+.asc-flag-chips li { background: var(--status-neutral-bg); color: var(--status-neutral-fg); border: 1px solid var(--status-neutral-border); font-weight: 500; }
+.asc-flag-chips li.is-danger { background: var(--status-danger-bg); border-color: var(--status-danger-border); color: var(--status-danger-fg); }
+.asc-flag-chips li.is-warn { background: var(--status-warn-bg); border-color: var(--status-warn-border); color: var(--status-warn-fg); }
+.asc-flag-chips li.is-info { background: var(--status-info-bg); border-color: var(--status-info-border); color: var(--status-info-fg); }
+.asc-flag-chips li.is-more { background: var(--surface-default); color: var(--text-secondary); }
+.asc-flag-list li.is-on { background: var(--status-danger-bg); }
+
+.asc-urg { background: var(--status-neutral-bg); color: var(--status-neutral-fg); font-weight: 500; letter-spacing: .2px; }
+.asc-urg.is-urgent { background: var(--status-warn-bg); color: var(--status-warn-fg); }
+.asc-urg.is-crisis { background: var(--status-danger-bg); color: var(--status-danger-fg); }
+
+.notice { border-radius: var(--radius-card); }
+.notice.is-warn { background: var(--status-warn-bg); border-color: var(--status-warn-border); }
+.notice.is-warn > .icon { color: var(--status-warn-dot); }
+.notice.is-good { background: var(--status-success-bg); border-color: var(--status-success-border); }
+.notice.is-good > .icon { color: var(--status-success-fg); }
+.notice.is-info { background: var(--status-info-bg); border-color: var(--status-info-border); }
+.notice.is-info > .icon { color: var(--status-info-fg); }
+
+.asc-prog.is-done { background: var(--status-success-bg); border-color: var(--status-success-border); color: var(--status-success-fg); }
+.asc-prog.is-todo { background: var(--status-warn-bg); border-color: var(--status-warn-border); color: var(--status-warn-fg); }
+.side-count { background: var(--status-warn-bg); color: var(--status-warn-fg); }
+.tag.is-good { background: var(--status-success-bg); color: var(--status-success-fg); box-shadow: inset 0 0 0 1px var(--status-success-border); }
+.tag { font-weight: 500; letter-spacing: .2px; }
+
+/* IDs: the app's font with even-width digits, not a typewriter face */
+.mono { font-family: var(--font); font-size: inherit; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+/* CoLab tags: quiet, in sentence case */
+.chip-tag, .chip-tag.is-personal { display: inline-block; background: var(--status-neutral-bg); color: var(--status-neutral-fg); box-shadow: inset 0 0 0 1px var(--status-neutral-border);
+  font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: lowercase; }
+.chip-tag::first-letter { text-transform: uppercase; }
+
+/* Names in lists read as links only on hover, like every other link */
+.client-ref, .client-ref * { text-decoration: none; }
+
+/* Selects: one look in every browser, with our own chevron */
+.select { appearance: none; -webkit-appearance: none; padding-right: 30px; background-color: var(--surface-default);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236C7084' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; }
+.select[multiple] { background-image: none; padding-right: 10px; }
+
+/* An item's status, picked where it shows: a tinted pill instead of a select with a colored edge */
+.asc-status-pick .select { border-left-width: 1px; border-radius: 999px; padding-left: 12px; font-weight: 500; }
+.asc-status-pick.is-open .select, .asc-status-pick.is-new .select { background-color: var(--status-neutral-bg); color: var(--status-neutral-fg); border-color: var(--status-neutral-border); }
+.asc-status-pick.is-progress .select, .asc-status-pick.is-contacted .select { background-color: var(--status-info-bg); color: var(--status-info-fg); border-color: var(--status-info-border); }
+.asc-status-pick.is-waiting .select { background-color: var(--status-warn-bg); color: var(--status-warn-fg); border-color: var(--status-warn-border); }
+.asc-status-pick.is-done .select, .asc-status-pick.is-enrolled .select { background-color: var(--status-success-bg); color: var(--status-success-fg); border-color: var(--status-success-border); }
+.asc-status-pick.is-unreachable .select, .asc-status-pick.is-cant .select, .asc-status-pick.is-declined .select { background-color: var(--status-danger-bg); color: var(--status-danger-fg); border-color: var(--status-danger-border); }
+
+/* Cards: one corner size, one hairline, one soft shadow for anything raised */
+.panel-card, .card, .info-card { border-radius: var(--radius-card); }
+.modal { border-radius: var(--radius-card); }
+
+/* Page head: a title, and a line under it on Home */
+.page-head-main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+.page-lead { flex-basis: 100%; margin: 0; font-size: var(--font-size-md); color: var(--text-muted); }
+
+/* Home: today at a glance. Each count leads somewhere; a count above zero takes its tone. */
+.today-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 12px; width: 100%; min-height: 64px; padding: 12px 16px; text-align: left;
+  border: 0; border-radius: var(--radius-card); background: var(--surface-default); box-shadow: 0 0 0 1px var(--border-subtle); color: var(--text-default); text-decoration: none;
+  transition: box-shadow var(--ease), transform var(--ease); }
+.tile:hover { box-shadow: 0 0 0 1px var(--border-default), var(--shadow-raised); }
+.tile-n { grid-row: span 2; font-size: 26px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.tile-label { font-size: var(--font-size-sm); font-weight: 500; color: var(--text-secondary); }
+.tile-hint { font-size: var(--font-size-xs); color: var(--text-muted); }
+.tile.is-danger .tile-n { color: var(--status-danger-fg); }
+.tile.is-warn .tile-n { color: var(--status-warn-fg); }
+.tile.is-info .tile-n { color: var(--status-info-fg); }
+.tile.is-danger { box-shadow: inset 3px 0 0 var(--status-danger-dot), 0 0 0 1px var(--border-subtle); }
+.tile.is-warn { box-shadow: inset 3px 0 0 var(--status-warn-dot), 0 0 0 1px var(--border-subtle); }
+.tile.is-info { box-shadow: inset 3px 0 0 var(--status-info-dot), 0 0 0 1px var(--border-subtle); }
+@media (max-width: 1000px) { .today-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .today-tiles { grid-template-columns: 1fr; } }
+
+/* Next steps on Home */
+.asc-next-steps .card-title[tabindex]:focus { outline: none; }
+.asc-next-steps .card-title[tabindex]:focus-visible { outline: 2px solid var(--action-default); outline-offset: 4px; border-radius: 4px; }
+.asc-next-more { margin-top: 4px; }
+
+/* Empty states: calm, and say what will show there */
+.empty-state.is-calm { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px 12px; text-align: center; color: var(--text-muted); }
+.empty-state.is-calm .icon { color: var(--status-success-dot); }
+.empty-state.is-calm strong { color: var(--text-default); font-weight: 600; }
+.page-head-main { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
+.page-lead { flex-basis: auto; }
+.mono { white-space: nowrap; }
+/* Next steps: rows split by lines, not a box per item */
+.asc-next-list { gap: 0; border-top: 1px solid var(--border-subtle); }
+.asc-next { border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding: 10px 4px; background: transparent; transition: background var(--ease); }
+.asc-next:hover, .asc-next:focus-within { background: var(--surface-sunken); }
+.asc-next.is-need > .icon { color: var(--status-danger-fg); }
+.asc-next.is-closeout > .icon { color: var(--status-warn-dot); }
+.asc-next-why { font-size: var(--font-size-xs); font-weight: 500; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
+.asc-next-tries { color: var(--status-warn-fg); }
+.asc-next-label { font-size: var(--font-size-sm); color: var(--text-secondary); }
+
+/* Preview sheet */
+.peek { display: flex; flex-direction: column; gap: 18px; }
+.peek-meta { margin: -8px 0 0; font-size: var(--font-size-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.peek-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: var(--font-size-sm); color: var(--text-secondary); }
+.peek-sec { display: flex; flex-direction: column; gap: 8px; }
+.peek-h { margin: 0; font-size: var(--font-size-sm); font-weight: 600; color: var(--text-default); }
+.peek-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); }
+.peek-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--font-size-sm); }
+.peek-list li > span:not(.peek-row) { color: var(--text-muted); }
+.peek-list strong { font-weight: 600; color: var(--text-default); }
+.peek-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.peek-out { margin-left: auto; font-weight: 500; color: var(--status-success-fg); }
+.peek-story { margin: 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--surface-sunken); font-size: var(--font-size-sm); color: var(--text-secondary); }
+.peek-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+/* A small, earned moment: the check on a closed contact settles in (none with reduced motion) */
+.asc-closed:not(.is-abandoned) > .icon { animation: settle-in 360ms cubic-bezier(.2, .9, .3, 1.25) both; }
+@keyframes settle-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }

@@ -116,7 +116,7 @@ function Closed({ k }) {
       </div>
       <div className="asc-inline-row is-center">
         <EditClosed k={k} compact />
-        <Link className="btn-outline" to="#asc/next"><Icon name="list" />Back to Next Up</Link>
+        <Link className="btn-outline" to="#asc/next"><Icon name="list" />Back to Next Steps</Link>
         <Link className="btn-text" to="#asc">Contacts</Link>
       </div>
     </div>

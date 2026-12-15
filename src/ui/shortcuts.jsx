@@ -14,7 +14,7 @@ export const SHORTCUTS = [
   { code: 'KeyN', key: 'N', label: 'New phone call', press: '[data-shortcut="new-phone"]' },
   { code: 'KeyP', key: 'P', label: 'New in-person contact', press: '[data-shortcut="new-person"]' },
   { code: 'KeyK', key: 'K', label: 'Search for a client', press: '[data-shortcut="search"]' },
-  { code: 'KeyU', key: 'U', label: 'Next Up', go: '#asc/next' },
+  { code: 'KeyU', key: 'U', label: 'Your next steps, on Home', go: '#asc/next' },
   { code: 'KeyC', key: 'C', label: 'Contacts', go: '#asc' },
   { code: 'Digit1', key: '1', label: 'Intake, on a contact', press: '.asc-step[href$="/intake"]' },
   { code: 'Digit2', key: '2', label: 'Wrap Up, on a contact', press: '.asc-step[href$="/wrap-up"]' },

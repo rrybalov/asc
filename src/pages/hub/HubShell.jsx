@@ -94,7 +94,6 @@ function AscSideNav({ route }) {
   return (
     <>
       <Link className="side-link" to="#home" aria-current={page('home')}><Icon name="home" size={18} />Home</Link>
-      <Link className="side-link" to="#asc/next" aria-current={route.page === 'asc' && route.sub === 'next' ? 'page' : undefined}><Icon name="list" size={18} />Next Up</Link>
       <Link className={'side-link' + (onContacts ? ' is-open' : '')} to="#asc" aria-current={onContacts && !route.view ? 'page' : undefined}><Icon name="headset" size={18} />Contacts{!onContacts && count(waiting, 'close-outs pending')}</Link>
       {onContacts && <SubLinks label="Contact views" items={Object.keys(ASC_VIEWS).map((v) => ['#asc/' + v, ASC_VIEWS[v], view === v, v === 'closeouts' ? count(waiting, 'pending') : null])} />}
       {LINKS.slice(1).map(([id, ic, label]) => <Link key={id} className="side-link" to={'#' + id} aria-current={page(id)}><Icon name={ic} size={18} />{label}</Link>)}
@@ -145,8 +144,10 @@ export function HubShell({ route, children }) {
 export function PageHead({ icon, iconSize = 28, title, titleId, welcome, after, children, search = true }) {
   return (
     <div className="page-head">
-      <h1 className={'page-title' + (welcome ? ' is-welcome' : '')} id={titleId}>{icon && <Icon name={icon} size={iconSize} />}{title}</h1>
-      {after}
+      <div className="page-head-main">
+        <h1 className={'page-title' + (welcome ? ' is-welcome' : '')} id={titleId}>{icon && <Icon name={icon} size={iconSize} />}{title}</h1>
+        {after}
+      </div>
       <div className="page-tools">
         {children}
         {search && <SearchLaunch />}

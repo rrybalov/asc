@@ -10,9 +10,10 @@ import { plural, CHANNELS, EVENT_STATUS, SUPERVISOR, usDate, clockTime } from '.
 import { sortRows } from '../../lib.js';
 import { channelIcon, channelLabel, personLabel, StatusPill, whenText, RowActions } from './parts.jsx';
 import { useStartContact } from './Start.jsx';
+import { useModalControls } from '../../state/modal.js';
 import { CloseoutList, TeamPage, ReportingPage } from './Supervisor.jsx';
 import { PageHead } from '../hub/HubShell.jsx';
-import { NextUpPage, ReferralsPage } from './Outreach.jsx';
+import { ReferralsPage } from './Outreach.jsx';
 import { DirectoryPage } from './Directory.jsx';
 
 // Contact type and coordinator are their own columns, so they can be sorted and filtered.
@@ -28,6 +29,7 @@ export { useStartContact, StartButtons } from './Start.jsx';
 function Row({ k }) {
   const to = { page: 'contact', id: k.id, step: k.status === 'open' ? 'intake' : 'wrap-up' };
   const start = useStartContact(k.clientId);
+  const { openModal } = useModalControls();
   return (
     <div className="tr is-row is-ruled" role="row">
       <div className="td" role="cell">{usDate(k.startedAt)}<small>{clockTime(k.startedAt)}</small></div>
@@ -38,6 +40,7 @@ function Row({ k }) {
       <div className="td" role="cell"><StatusPill k={k} />{k.incomplete.length > 0 && <small className="asc-incomplete" title={k.incomplete.join('; ')}><Icon name="alert" size={12} />Closed incomplete<span className="sr-only">: {k.incomplete.join('; ')}</span></small>}</div>
       <div className="td" role="cell">{k.needs.length ? k.needs.map((n) => n.name).join(', ') : '—'}<small>{k.ixCount ? plural(k.ixCount, 'interaction', 'interactions') + ' · ' + k.ixMin + ' min' : ''}</small>
         <RowActions label={'Actions for ' + k.ref}>
+          <button type="button" className="btn-outline is-small" onClick={() => openModal('peek', { contactId: k.id })}><Icon name="eye" size={14} />Preview<span className="sr-only"> {k.ref}</span></button>
           <Link className="btn-outline is-small" to={to}>{k.status === 'open' ? 'Continue' : 'Open'}<span className="sr-only"> {k.ref}</span></Link>
           {k.clientId && <button type="button" className="btn-outline is-small" onClick={() => start('phone')}><Icon name="phone" size={14} />Call<span className="sr-only"> {k.person}</span></button>}
         </RowActions>
@@ -46,7 +49,7 @@ function Row({ k }) {
   );
 }
 
-const SUBPAGES = { next: NextUpPage, referrals: ReferralsPage, team: TeamPage, reporting: ReportingPage, directory: DirectoryPage };
+const SUBPAGES = { referrals: ReferralsPage, team: TeamPage, reporting: ReportingPage, directory: DirectoryPage };
 
 export function AscHome({ route }) {
   const Sub = route && SUBPAGES[route.sub];
