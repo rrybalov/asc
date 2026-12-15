@@ -57,7 +57,7 @@ export function ContactRecord({ r }) {
           ['Coverage', i.coverage ? shown(i.coverage) + (i.coverageDetail ? ': ' + i.coverageDetail : '') : '—'],
           r.direction !== 'out' && ['How they found us', i.found ? shown(i.found) + (i.foundDetail ? ': ' + i.foundDetail : '') : '—']
         ]} />
-        {i.story && <blockquote className="asc-record-quote"><span className="field-label">In their words</span>{i.story}</blockquote>}
+        {i.story && <blockquote className="asc-record-quote"><span className="field-label">{r.channel === 'person' ? 'Visit notes' : 'Call notes'}</span>{i.story}</blockquote>}
       </Block>
       {(reach.length > 0 || demo.length > 0) && (
         <Block id={p('reach')} title="Contact info and demographics given" icon="phone">

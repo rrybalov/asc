@@ -2,9 +2,24 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.8: A need card reads need, outcome, what you did (the live version)
+## v5.9: Call Notes in the panel (the live version)
 
-v5.8 is the live version at the site's root. v5.7 stays on `archive/v5.7` and at `/v5.7/`. Sample data is kept as `asc58.db` and `asc58.prefs`.
+v5.9 is the live version at the site's root. v5.8 stays on `archive/v5.8` and at `/v5.8/`. Sample data is kept as `asc59.db` and `asc59.prefs`.
+
+**"What's going on" is now Call Notes, at the top of the right panel** (Visit Notes for in-person contacts).
+- It's on screen on every step, Intake and Wrap Up. The Intake form loses the section.
+- It saves with the contact as you type. It's the same field as before (`intake.story`), so nothing needs moving.
+- **Add Time** starts a new line with the time ("12:38 PM — "), for a rough timeline of the call.
+- **Alt+J** goes to the notes. On a folded panel it opens the panel first. The folded panel also has a Call notes button.
+- At phone width, a pinned Call Notes button brings the notes back.
+- Notes are taken while the contact is open, or while a closed one is being corrected. On a closed contact they're in its summary case note.
+- **The summary case note** now has "Notes from the call:" (or "visit") followed by the notes as typed. This replaces "In their words:". The record, the preview and the change log use the new name.
+
+**No AI.** `docs/automation-rules.md` lists everything the tool does on its own and the rule behind each. None of it uses AI.
+
+## v5.8: A need card reads need, outcome, what you did
+
+v5.8 is kept on `archive/v5.8` and at `/v5.8/`. Its sample data is `asc58.db` and `asc58.prefs`.
 
 - **Each need card on Intake is now in this order:** the need and its urgency, then the outcome, then what you did ("+ Add What You Did" and the help list).
   - The hairline sits under the outcome, before the help.

@@ -19,6 +19,7 @@ export const SHORTCUTS = [
   { code: 'Digit1', key: '1', label: 'Intake, on a contact', press: '.asc-step[href$="/intake"]' },
   { code: 'Digit2', key: '2', label: 'Wrap Up, on a contact', press: '.asc-step[href$="/wrap-up"]' },
   { code: 'KeyL', key: 'L', label: 'Call Log ID, on a call', focus: '#asc-logid' },
+  { code: 'KeyJ', key: 'J', label: 'Call notes, on a contact', focus: '#asc-story', press: '[data-shortcut="notes"]' },
   { code: 'KeyZ', key: 'Z', label: 'Undo, while its message shows', press: '[data-shortcut="undo"]', always: true },
   { code: 'Slash', key: '/', label: 'Show these shortcuts', modal: 'shortcuts' }
 ];
@@ -37,7 +38,8 @@ export function useShortcuts() {
       e.preventDefault();
       if (s.go) navigate(s.go);
       else if (s.modal) openModal(s.modal);
-      else if (s.focus) { const el = visible(s.focus); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }
+      else if (s.focus && visible(s.focus)) { const el = visible(s.focus); el.scrollIntoView({ block: 'center' }); el.focus(); }
+      else if (s.focus && !s.press) return;
       else { const el = visible(s.press); if (el) el.click(); }
     };
     window.addEventListener('keydown', onKey);

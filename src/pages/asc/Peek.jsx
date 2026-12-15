@@ -83,7 +83,7 @@ function ContactPeek({ id, onClose }) {
         </section>
         {k.intake.story && (
           <section className="peek-sec" aria-labelledby="pk-story">
-            <h3 className="peek-h" id="pk-story">In their words</h3>
+            <h3 className="peek-h" id="pk-story">Notes from the contact</h3>
             <p className="peek-story">{k.intake.story}</p>
           </section>
         )}

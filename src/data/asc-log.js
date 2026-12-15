@@ -7,7 +7,7 @@ const INTAKE = {
   safety: 'Safety', privacy: 'Where they’re talking', caller: 'Caller', callerOther: 'Caller', callerName: 'Caller’s name', callerDetail: 'Notes about the caller', callerFirst: 'Caller’s first name', callerLast: 'Caller’s last name', callerRelation: 'Caller’s relationship or agency', callerPhone: 'Caller’s phone',
   consent: 'Consent to share information', consentBy: 'Consent given by',
   clientFirst: 'Client’s first name, as given', clientLast: 'Client’s last name, as given', foundDetail: 'How they found us, details',
-  callerConfirmed: 'Guardian on file', age: 'Person who needs help', story: 'In their words', coverage: 'Coverage',
+  callerConfirmed: 'Guardian on file', age: 'Person who needs help', story: 'Call notes', coverage: 'Coverage',
   coverageDetail: 'Coverage plan', coverageConfirmed: 'Coverage on file', found: 'How they found us', foundOther: 'How they found us',
   reason: 'Reason for calling', reasonText: 'Reason for calling'
 };
@@ -107,7 +107,7 @@ export function backfillLog(k) {
   const lines = [{ key: 'start', text: k.channel === 'person' ? 'Started an in-person visit' + (k.site ? ' at ' + k.site : '') : 'Started a phone call' }];
   const i = k.intake || {};
   ['safety', 'privacy', 'caller', 'callerName', 'age'].forEach((f) => { if (i[f]) lines.push({ key: 'intake.' + f, text: INTAKE[f] + ': ' + shown(i[f]) }); });
-  if (i.story) lines.push({ key: 'intake.story', text: 'Updated “In their words”' });
+  if (i.story) lines.push({ key: 'intake.story', text: 'Updated the call notes' });
   SCREENING.forEach((q) => { if (k.screening && k.screening[q.key]) lines.push({ key: 'screening.' + q.key, text: 'Screening, ' + q.label.toLowerCase() + ': ' + shown(k.screening[q.key]) }); });
   k.needs.forEach((n) => lines.push({ key: 'need.' + n.id, text: 'Need added: ' + n.name + (n.urg ? ' (' + n.urg.toLowerCase() + ')' : '') }));
   ['coverage', 'found'].forEach((f) => { if (i[f]) lines.push({ key: 'intake.' + f, text: INTAKE[f] + ': ' + shown(i[f]) }); });

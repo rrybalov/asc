@@ -94,11 +94,12 @@ function Actions({ k, edit }) {
   );
 }
 
-export function ContactPanel({ k, edit, open, setOpen }) {
+export function ContactPanel({ k, edit, open, setOpen, notes, notesLabel = 'Call notes' }) {
   if (!open) {
     return (
       <aside className="panel-rail" aria-label="Case notes and action items">
         <button type="button" className="rail-btn" aria-label="Expand case notes and action items" aria-expanded="false" style={{ color: 'var(--slate)' }} onClick={() => setOpen(true)}><Icon name="chevronLeft" size={18} /></button>
+        {notes && <button type="button" className="rail-btn" aria-label={'Open ' + notesLabel.toLowerCase()} data-shortcut="notes" style={{ color: 'var(--slate)' }} onClick={() => { setOpen(true); setTimeout(() => { const el = document.getElementById('asc-story'); if (el) el.focus(); }, 30); }}><Icon name="edit" size={20} /></button>}
         <button type="button" className="rail-btn" aria-label="Open case notes" style={{ color: 'var(--slate)' }} onClick={() => setOpen(true)}><Icon name="notes" size={20} /></button>
         <button type="button" className="rail-btn" aria-label="Open action items" style={{ color: 'var(--slate)' }} onClick={() => setOpen(true)}><Icon name="inbox" size={20} /></button>
       </aside>
@@ -109,6 +110,7 @@ export function ContactPanel({ k, edit, open, setOpen }) {
       <div className="panel-head">
         <button type="button" className="rail-btn" aria-label="Collapse case notes and action items" aria-expanded="true" onClick={() => setOpen(false)}><Icon name="chevronRight" size={18} /></button>
       </div>
+      {notes}
       <Notes k={k} edit={edit} />
       <Actions k={k} edit={edit} />
     </aside>

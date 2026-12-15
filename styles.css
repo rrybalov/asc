@@ -1973,3 +1973,17 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 
 /* v5.8: the outcome sits right under the need and its urgency, with the hairline below it, before what you did */
 .asc-need-body .asc-need-outcome { padding-top: 0; border-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+
+/* v5.9: Call Notes at the top of the right panel */
+.asc-callnotes { gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.asc-callnotes .panel-title-row { align-items: center; }
+.asc-callnotes-box { min-height: 150px; resize: vertical; line-height: 1.5; }
+.asc-callnotes .asc-hint { margin-top: 0; font-size: 12px; }
+.asc-callnotes kbd { font: inherit; font-size: 11px; padding: 0 4px; border: 1px solid var(--border-control); border-radius: 4px; }
+.asc-stamp { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: 0 0 auto; }
+.asc-notes-jump { display: none; }
+@media (max-width: 760px) {
+  .asc-notes-jump { display: inline-flex; position: fixed; z-index: 20; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+}
+@media (forced-colors: active) { .asc-notes-jump { border: 1px solid ButtonText; } }
+.peek-story { white-space: pre-line; }
