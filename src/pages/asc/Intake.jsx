@@ -71,7 +71,7 @@ function Reach({ k, edit }) {
   const dval = (key) => (key === 'dob' ? k.demo.dob || isoDob(kn && kn.demo.dob) : effective(k.demo, kn && kn.demo, key));
   const changed = !!kn && reachChanged(k);
   const onFile = kn && (kn.source || kn.asOf) ? 'On file' + (kn.source ? ' from ' + kn.source : '') + (kn.asOf ? ', as of ' + kn.asOf : '') + '.' : kn ? 'What’s on file.' : '';
-  const hint = kn ? onFile + ' Update anything that’s changed.' : 'Optional. Kept with this contact' + (k.clientId ? '.' : ', and moves to their record if they’re identified.');
+  const hint = kn ? onFile + ' Update anything that’s changed.' : undefined; // v5.10: no line when nothing's on file
   const wide = { street: true };
   // What's on file shows as one line; Update opens the fields. Anything already changed stays open.
   const [editing, setEditing] = useState(false);
@@ -267,7 +267,7 @@ function Needs({ k, edit, openModal, open }) {
   };
   const add = (name) => { if (!name.trim() || names.indexOf(name.trim()) >= 0) return; edit({ needs: k.needs.concat([newNeed(name.trim())]) }, { now: true }); };
   return (
-    <Section id="h-needs" title="Needs and the help given" icon="layers" hint="Each need is finished on its card: how it ended, what you did, and the time it took."
+    <Section id="h-needs" title="Needs and the help given" icon="layers"
       aside={<button type="button" className="btn-outline is-small asc-browse-providers" onClick={() => setBrowsing(true)}><Icon name="search" size={14} />Find a Provider</button>}>
       {/* v5.7: look through the provider directory any time; referring still happens on what you did for a need */}
       {browsing && <ProviderSearchModal needs={names} intakeAge={k.intake.age} coverage={k.intake.coverage} near={effective(k.reach, k.known && k.known.reach, 'zip') || k.anon.zip} consent={k.intake.consent === 'Yes'} onClose={() => setBrowsing(false)} />}

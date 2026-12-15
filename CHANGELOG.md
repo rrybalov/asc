@@ -2,9 +2,21 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.9: Call Notes in the panel (the live version)
+## v5.10: Who the client is lines up (the live version)
 
-v5.9 is the live version at the site's root. v5.8 stays on `archive/v5.8` and at `/v5.8/`. Sample data is kept as `asc59.db` and `asc59.prefs`.
+v5.10 is the live version at the site's root. v5.9 stays on `archive/v5.9` and at `/v5.9/`. Sample data is kept as `asc510.db` and `asc510.prefs`.
+
+- **Find them and Or stay anonymous are the same height.** Widths are unchanged.
+  - Once search results show, Find them grows on its own. The anonymous card doesn't stretch empty.
+- **More Fields and Search share one line** at the bottom of Find them.
+  - The extra fields open above that line, and focus goes to the first one (MCI ID).
+- **Two hint lines removed:**
+  - "Optional. Kept with this contact, and moves to their record if they’re identified." (Contact info and demographics). When something's on file, the "On file from …" line still shows.
+  - "Each need is finished on its card: …" (Needs and the help given).
+
+## v5.9: Call Notes in the panel
+
+v5.9 is kept on `archive/v5.9` and at `/v5.9/`. Its sample data is `asc59.db` and `asc59.prefs`.
 
 **"What's going on" is now Call Notes, at the top of the right panel** (Visit Notes for in-person contacts).
 - It's on screen on every step, Intake and Wrap Up. The Intake form loses the section.

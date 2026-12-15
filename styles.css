@@ -1987,3 +1987,10 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 }
 @media (forced-colors: active) { .asc-notes-jump { border: 1px solid ButtonText; } }
 .peek-story { white-space: pre-line; }
+
+/* v5.10: Find them and Or stay anonymous are the same height; More Fields and Search share a line */
+.asc-choose { align-items: stretch; }
+.asc-find-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
+.asc-find-actions .asc-find-more { margin-top: 0; }
+/* Once results show, Find them grows; the anonymous card keeps its own height rather than stretching empty. */
+.asc-choose:has(.asc-results) { align-items: start; }
