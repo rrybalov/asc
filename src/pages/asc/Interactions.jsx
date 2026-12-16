@@ -9,7 +9,7 @@ import { useData } from '../../state/store.jsx';
 import { useMutations, useSession } from '../../state/data.js';
 import { isoToUS, todayISO } from '../../lib.js';
 import {
-  SERVICES, PLACES, HOWS, PRESETS, FOLLOW_HOWS, needForScreen, howFor, defaultPlace, unitsFor, missingFor, timeTotals, timeUsedBy, timeMissing,
+  SERVICES, subtypesOf, serviceLabel, PLACES, HOWS, PRESETS, FOLLOW_HOWS, needForScreen, howFor, defaultPlace, unitsFor, missingFor, timeTotals, timeUsedBy, timeMissing,
   followUpPlan, weekday, usDate, clockTime, shown, plural, effective, MIN_RANGES
 } from '../../data/asc.js';
 import { Options, Section, focusLater, removeWithUndo } from './parts.jsx';
@@ -84,18 +84,25 @@ function Reminders({ k, x, reminders }) {
 // Time and place of service are logged in Wrap Up, once for each service string.
 function ServiceLine({ x, save }) {
   const [open, setOpen] = useState(false);
+  // v5.12: a service string with subtypes needs one; the line opens itself until it's picked.
+  const subs = subtypesOf(x.type);
+  const needsSub = subs.length > 0 && !x.subtype;
+  const show = open || needsSub;
   const set = (key) => (v) => save({ ...x, [key]: v }, true);
   const id = (s) => 'ix-' + x.id + '-' + s;
   return (
     <div className="asc-state-line">
       <div className="asc-codes">
-        <span>{shown(x.type)} · {shown(x.how)}</span>
-        <button type="button" className="btn-text is-small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Change'}<span className="sr-only"> service or how for {x.what || 'this help'}</span></button>
+        <span>{serviceLabel(shown(x.type), x.subtype)} · {shown(x.how)}</span>
+        {needsSub && <span className="asc-ix-miss"><Icon name="alert" size={14} />Pick a subtype</span>}
+        {!needsSub && <button type="button" className="btn-text is-small" aria-expanded={show} onClick={() => setOpen(!show)}>{show ? 'Done' : 'Change'}<span className="sr-only"> service or how for {x.what || 'this help'}</span></button>}
       </div>
-      {open && (
-        <div className="asc-ix-grid is-2">
+      {show && (
+        <div className={'asc-ix-grid' + (subs.length ? ' is-3' : ' is-2')}>
           <div className="field"><label htmlFor={id('type')}>Service</label>
-            <select className="select" id={id('type')} value={x.type} onChange={(e) => set('type')(e.target.value)}>{SERVICES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
+            <select className="select" id={id('type')} value={x.type} onChange={(e) => save({ ...x, type: e.target.value, subtype: '' }, true)}>{SERVICES.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
+          {subs.length > 0 && <div className="field"><div className="field-top"><label htmlFor={id('subtype')}>Subtype</label><span className="req">Required</span></div>
+            <select className="select" id={id('subtype')} value={x.subtype || ''} aria-invalid={needsSub || undefined} onChange={(e) => set('subtype')(e.target.value)}><option value="">Choose one</option>{subs.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>}
           <div className="field"><label htmlFor={id('how')}>How</label>
             <select className="select" id={id('how')} value={x.how} onChange={(e) => set('how')(e.target.value)}>{HOWS.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
         </div>
@@ -111,7 +118,7 @@ function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDr
   const setWhat = (v) => {
     const p = presets.find((y) => y.label.toLowerCase() === v.trim().toLowerCase());
     if (!p) { set('what')(v); return; }
-    save({ ...x, what: p.what, type: p.type, how: howFor(k.channel, p.how) }, true);
+    save({ ...x, what: p.what, type: p.type, subtype: p.subtype || '', how: howFor(k.channel, p.how) }, true);
   };
   const id = (s) => 'ix-' + x.id + '-' + s;
   return (
@@ -154,7 +161,7 @@ export function HelpGiven({ k, edit, need, open }) {
   const saved = new Set(k.interactions.map((x) => x.id));
   const pending = drafts.filter((d) => !saved.has(d.id) && d.need === need);
   const mine = k.interactions.filter((x) => (need === GENERAL ? !k.needs.some((n) => n.name === x.need) : x.need === need));
-  const blank = () => ({ id: uid('i'), what: '', need, type: SERVICES[0], how: howFor(k.channel, 'Number given'), range: '', min: '', place: '', notes: '', referral: null });
+  const blank = () => ({ id: uid('i'), what: '', need, type: SERVICES[0], subtype: '', how: howFor(k.channel, 'Number given'), range: '', min: '', place: '', notes: '', referral: null });
   const save = (y, now) => edit({ interactions: saved.has(y.id) ? k.interactions.map((z) => (z.id === y.id ? y : z)) : k.interactions.concat([y]) }, now ? { now: true } : undefined);
   const add = () => { const d = blank(); setDrafts(drafts.filter((x) => !saved.has(x.id)).concat([d])); setJustAdded(d.id); };
   const picked = (referral) => {
@@ -207,11 +214,12 @@ function TimeRow({ k, r, edit }) {
   const units = unitsFor(r.min);
   const id = (s) => r.id + '-' + s;
   const needs = Array.from(new Set(used.map((x) => x.need || GENERAL)));
+  const subsUsed = Array.from(new Set(used.map((x) => x.subtype).filter(Boolean)));
   return (
     <li className={'asc-ix asc-time' + (miss.length ? ' is-incomplete' : '')}>
       <div className="asc-ix-title">
         <strong id={id('name')}>{shown(r.service)}</strong>
-        <span>{used.length ? 'For ' + needs.join(', ') + ' · ' + plural(used.length, 'piece of help', 'pieces of help') : 'Not tied to help logged on Intake'}</span>
+        <span>{used.length ? 'For ' + needs.join(', ') + (subsUsed.length ? ' · ' + subsUsed.join(', ') : '') + ' · ' + plural(used.length, 'piece of help', 'pieces of help') : 'Not tied to help logged on Intake'}</span>
         {!used.length && <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove time for ' + shown(r.service)} onClick={remove}><Icon name="trash" size={16} /></button>}
       </div>
       <div className="asc-ix-grid is-2">
@@ -255,7 +263,7 @@ export function TimeLog({ k, edit }) {
       {left.length > 0 && (
         <div className="asc-inline-row asc-time-add">
           <label className="sr-only" htmlFor="asc-time-pick">Service to add</label>
-          <select className="select" id="asc-time-pick" value={pick || left[0]} onChange={(e) => setPick(e.target.value)}>{left.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select>
+          <select className="select" id="asc-time-pick" value={pick || left[0]} onChange={(e) => setPick(e.target.value)}>{left.map((v) => <option key={v} value={v}>{v}</option>)}</select>
           <button type="button" className="btn-outline" id="asc-time-add" onClick={add}><Icon name="plus" size={16} />Add Time for a Service</button>
         </div>
       )}

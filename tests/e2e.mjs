@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc511.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc512.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -444,7 +444,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc511.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc511.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc512.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc512.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -768,7 +768,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc511.db', JSON.stringify(old));
+        localStorage.setItem('asc512.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -786,7 +786,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc511.db', JSON.stringify(old));
+        localStorage.setItem('asc512.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -810,7 +810,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc511.db', JSON.stringify(old));
+        localStorage.setItem('asc512.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -827,7 +827,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc511.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc512.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -1117,9 +1117,9 @@ async function run(mode) {
     check('the reminder shows on the help', (await first.locator('.asc-rem-list').innerText()).includes('Call Maria to confirm'));
     check('and in Action Items', (await text('aside.panel')).includes('Call Maria to confirm'));
     // v5.11: no time or place on a piece of help; its service and how are one line, folded until changed.
-    check('no time or place of service on the help', (await count('[aria-labelledby="ix-' + a + '-time"]')) === 0 && (await count('#ix-' + a + '-place')) === 0 && (await count('#ix-' + a + '-type')) === 0 && (await text('#help-' + a + ' .asc-codes')).includes('Information and resources'));
+    check('no time or place of service on the help', (await count('[aria-labelledby="ix-' + a + '-time"]')) === 0 && (await count('#ix-' + a + '-place')) === 0 && (await count('#ix-' + a + '-type')) === 0 && (await text('#help-' + a + ' .asc-codes')).includes('Referral to BH Services: Children Psychosocial Rehabilitation'));
     await pg.locator('#help-' + a).getByRole('button', { name: /^Change/ }).click();
-    check('service comes from what was given, labelled Service', (await pg.inputValue('#ix-' + a + '-type')) === ASC.SERVICES[0] && (await pg.locator('label[for="ix-' + a + '-type"]').innerText()) === 'Service');
+    check('service and subtype come from what was given, labelled Service', (await pg.inputValue('#ix-' + a + '-type')) === 'Referral to BH Services' && (await pg.inputValue('#ix-' + a + '-subtype')) === 'Children Psychosocial Rehabilitation' && (await pg.locator('label[for="ix-' + a + '-type"]').innerText()) === 'Service');
     check('placeholders aren’t shown in dropdowns', !(await text('#help-' + a + ' .asc-ix-grid')).includes('[code TBD]'));
     await openNeed((await contactOf(kid)).needs[1].id);
     await pg.locator('#help-' + b).getByRole('button', { name: /^Change/ }).click();
@@ -1127,9 +1127,9 @@ async function run(mode) {
     check('time isn’t tracked on Intake', !(await text('.asc-progress')).includes('Time'));
     await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-time');
     const rows = pg.locator('li.asc-time');
-    check('Wrap Up has one time row for the service both pieces of help use, across both needs', (await rows.count()) === 1 && (await rows.first().innerText()).includes('For Mental health services for a child, Food or other benefits · 2 pieces of help'));
+    check('Wrap Up has one time row for the service both pieces of help use, across both needs', (await rows.count()) === 1 && (await rows.first().innerText()).includes('For Mental health services for a child, Food or other benefits · Children Psychosocial Rehabilitation, Concrete Goods · 2 pieces of help'));
     check('place of service defaults to Telephone, and nothing is logged until time is picked', (await rows.first().locator('select').inputValue()) === 'Telephone [code TBD]' && !(await contactOf(kid)).time.length && (await text('#h-time')).includes('Time by service'));
-    await setTime(ASC.SERVICES[0], 40); await pg.waitForTimeout(500);
+    await setTime('Referral to BH Services', 40); await pg.waitForTimeout(500);
     check('the time is combined: 40 minutes is 3 units, once', (await rows.first().locator('.asc-units').innerText()) === '3 units' && (await contactOf(kid)).time.length === 1 && (await contactOf(kid)).time[0].min === '40');
     check('the section total says so', (await text('.asc-total')).includes('1 service · 3 units'));
     await pg.locator('.asc-step[href$="/intake"]').click(); await pg.waitForSelector('#h-needs');
@@ -1253,7 +1253,7 @@ async function run(mode) {
     await pg.waitForSelector('.asc-closed');
     const closed = await contactOf(id);
     check('closes as anonymous', closed.closedKind === 'anon' && (await text('.asc-summary')).includes('Anonymous'));
-    check('the automatic summary stays on the anonymous contact, with where it happened and the time', closed.notes.length === 2 && /^ASC in person summary, /.test(closed.notes[0].text) && closed.notes[0].text.includes('In person at Mercy Behavioral Health.') && /Time: Information and resources, <15 min, 1 unit, office\./.test(closed.notes[0].text) && closed.notes[0].text.includes('Reference number'));
+    check('the automatic summary stays on the anonymous contact, with where it happened and the time', closed.notes.length === 2 && /^ASC in person summary, /.test(closed.notes[0].text) && closed.notes[0].text.includes('In person at Mercy Behavioral Health.') && /Time: Benefit Assistance \(T1016BA\), <15 min, 1 unit, office\./.test(closed.notes[0].text) && closed.notes[0].text.includes('Reference number'));
     check('the closed header shows the provider as text', (await text('.client-head')).includes('Mercy Behavioral Health') && (await count('#asc-site')) === 0 && (await count('.client-head #asc-type')) === 0);
   });
 
@@ -2259,6 +2259,36 @@ async function run(mode) {
     check('Undo hands it back', (await source()).actions.find((a) => a.id === taken.id).assignee === someone.assignee);
     check('personal items stay with their owner', !(await text('.feed')).includes('PERSONAL') && !(await pg.locator('.feed .tag-chip').allInnerTexts()).some((t) => /personal/i.test(t)));
     await pg.locator('.feed-scope').getByRole('button', { name: 'Mine' }).click();
+  });
+
+  await part('v5.12: the real service strings and subtypes', async () => {
+    check('the list has the six service strings, in its order', JSON.stringify(ASC.SERVICES) === JSON.stringify(['Intake', 'Administrative Management Services', 'Benefit Assistance', 'Liability', 'Casefinding', 'Referral to BH Services']));
+    check('with their subtypes, and record ids', ASC.subtypesOf('Benefit Assistance').join() === 'SSI,SSD,MA' && ASC.subtypesOf('Referral to BH Services').length === 21 && ASC.subtypesOf('Intake').length === 0 && ASC.serviceRecord('Benefit Assistance', 'MA').id === 'reciePJzhlfAWy5iw');
+    check('a piece of help on a service string with subtypes needs one', ASC.missingFor({ what: 'x', type: 'Benefit Assistance', subtype: '' }).join() === 'subtype' && !ASC.missingFor({ what: 'x', type: 'Intake', subtype: '' }).length);
+    // Older contacts move from the placeholders to the real strings, with time under two that now share one added up
+    const B = await import('../src/data/backend-asc.js');
+    const copy = await source();
+    const old = copy.contacts.find((k) => k.status === 'closed' && k.interactions.length);
+    delete copy.ascV512;
+    old.interactions = [{ id: 'q1', what: 'A', need: 'Housing', type: ASC.IX_TYPES[0], how: 'Number given', notes: '', referral: null }, { id: 'q2', what: 'B', need: 'Housing', type: ASC.IX_TYPES[1], how: 'Number given', notes: '', referral: null }];
+    old.time = [{ id: 't1', service: ASC.IX_TYPES[3], range: '', min: '10', place: 'Telephone [code TBD]' }, { id: 't2', service: ASC.IX_TYPES[1], range: '', min: '20', place: '' }];
+    B.getContact(copy, old.id);
+    check('older help moves to the real service strings', old.interactions.map((x) => x.type).join('|') === 'Intake|Benefit Assistance' && old.time.map((t) => t.service).join('|') === 'Casefinding|Benefit Assistance');
+    // On Intake: a typed piece of help starts as Intake; changing it to one with subtypes asks for one
+    await go('#asc');
+    await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/); await pg.waitForSelector('.asc-add-row');
+    const id = pg.url().split('/').slice(-2)[0];
+    await pg.locator('.asc-add-row').getByRole('button', { name: 'Housing' }).click(); await pg.waitForTimeout(300);
+    const ix = await addIx('Explained SSI', 0);
+    check('typed help starts as Intake, with no subtype to pick', (await text('#help-' + ix + ' .asc-codes')).startsWith('Intake') && (await count('#ix-' + ix + '-subtype')) === 0);
+    await pg.locator('#help-' + ix).getByRole('button', { name: /^Change/ }).click();
+    await pg.selectOption('#ix-' + ix + '-type', 'Benefit Assistance'); await pg.waitForTimeout(300);
+    check('Benefit Assistance asks for its subtype: SSI, SSD or MA', JSON.stringify(await pg.locator('#ix-' + ix + '-subtype option').allInnerTexts()) === '["Choose one","SSI","SSD","MA"]' && (await text('#help-' + ix)).includes('Pick a subtype'));
+    await pg.selectOption('#ix-' + ix + '-subtype', 'SSI'); await pg.waitForTimeout(600);
+    const k = await contactOf(id);
+    check('saved with its subtype', k.interactions[0].type === 'Benefit Assistance' && k.interactions[0].subtype === 'SSI' && !(await text('#help-' + ix)).includes('Pick a subtype'));
+    await pg.locator('.asc-step[href$="/wrap-up"]').click(); await pg.waitForSelector('#h-time');
+    check('Wrap Up logs time for the service string, naming the subtype it covered', (await timeRow('Benefit Assistance').innerText()).includes('SSI'));
   });
 
   await part('Accessibility', async () => {

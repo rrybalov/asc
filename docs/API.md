@@ -195,6 +195,24 @@ A supervisor's close-out requests are added in the app from `GET /asc/closeouts`
 
 **No call length.** The summary note's first line has the start time only. Nothing measures a call's length yet: no Cisco connection, and the start and close times are only when the screen was opened and closed. Interaction time ranges, which the coordinator picks for state units, are unchanged.
 
+### ASC v5.12: service strings and subtypes
+
+**`Interaction.type`** is one of six service strings:
+- Intake
+- Administrative Management Services
+- Benefit Assistance
+- Liability
+- Casefinding
+- Referral to BH Services
+
+**`Interaction.subtype`** (new) is required when the string has subtypes:
+- Benefit Assistance: SSI, SSD or MA
+- Referral to BH Services: 21 program types
+
+`Contact.time[].service` is the service string, so subtypes under one string share its time.
+
+The list, with each entry's record id, is `SERVICE_LIST` in `src/data/asc.js`. Billing codes are in `SERVICE_CODES`; only Benefit Assistance (T1016BA) is known so far.
+
 ### ASC v5.11: time by service string, one contact flow, everyone's action items
 
 **`Contact.time`** is a list of `{ id, service, range, min, place }`, with one entry for each service string on the contact.

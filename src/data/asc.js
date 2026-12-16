@@ -114,7 +114,55 @@ export const SKIP = 'Skip';
 export const needForScreen = (q, age) => (q.need === 'MH' ? (age === CHILD ? 'Mental health services for a child' : 'Mental health, adult') : q.need);
 export const isConcern = (q, answer) => q.concern.indexOf(answer) >= 0;
 
+// The placeholder service types used up to v5.11. Kept so older contacts can be moved to the real list (v5.12).
 export const IX_TYPES = ['Information and resources [code TBD]', 'Benefit Assistance · T1016BA', 'Service Planning and Coordination · T1016SP', 'Casefinding [code TBD]', 'Liability determination [code TBD]'];
+// v5.12: the service strings (interaction types) and their subtypes, from the interaction_type_subtypes list. A piece of
+// help names its service string and, where it has them, a subtype. Time is logged once for each service string, so
+// subtypes under one string are combined for reporting. `id` is the list's record id, for matching back to it.
+export const SERVICE_LIST = [
+  { id: 'recuE0N9x6dtn4Rdm', type: 'Intake', subtype: '' },
+  { id: 'recEmFIsDP7NMeAdQ', type: 'Administrative Management Services', subtype: '' },
+  { id: 'rec9nVF9f8O0TPMMl', type: 'Benefit Assistance', subtype: 'SSI' },
+  { id: 'recZrUU3h4fGVTior', type: 'Benefit Assistance', subtype: 'SSD' },
+  { id: 'reciePJzhlfAWy5iw', type: 'Benefit Assistance', subtype: 'MA' },
+  { id: 'recwErvgTd2V53dlT', type: 'Liability', subtype: '' },
+  { id: 'rec4B8EazApQDENxW', type: 'Casefinding', subtype: '' },
+  { id: 'recebpq4jdl42lgmn', type: 'Referral to BH Services', subtype: 'Concrete Goods' },
+  { id: 'recCQwm1mCBOEB7KP', type: 'Referral to BH Services', subtype: 'Social Rehabilitation Services' },
+  { id: 'recU4N8qqF4jhhWNu', type: 'Referral to BH Services', subtype: 'Peer Support Services' },
+  { id: 'reckJcIdj2KtwNMQ0', type: 'Referral to BH Services', subtype: 'Administrative Support' },
+  { id: 'recus4ZPUxxDu8xai', type: 'Referral to BH Services', subtype: 'Community Services' },
+  { id: 'rec1LxlO6D9EZIhJ5', type: 'Referral to BH Services', subtype: 'Consumer Driven Services' },
+  { id: 'reco2yMn7PCbUdIfe', type: 'Referral to BH Services', subtype: 'Housing Support Services' },
+  { id: 'recIDkEuKO9mHmLUZ', type: 'Referral to BH Services', subtype: 'Family Based Mental Health' },
+  { id: 'recHUusg4TFTLaS0S', type: 'Referral to BH Services', subtype: 'Community Residential Services' },
+  { id: 'recKwE6mghiJezoDu', type: 'Referral to BH Services', subtype: 'Outpatient Services' },
+  { id: 'recuLKkeaNxD0Ifyk', type: 'Referral to BH Services', subtype: 'Transition and Community Integration' },
+  { id: 'recBjZMHyZnJcJ8Md', type: 'Referral to BH Services', subtype: 'Family Support Services' },
+  { id: 'rec5twAydunCfC8de', type: 'Referral to BH Services', subtype: 'Psychiatric Rehabilitation Services' },
+  { id: 'recMtvXPEkB5tvOkK', type: 'Referral to BH Services', subtype: 'Targeted Case Management' },
+  { id: 'rec3qkZy8KV87JKC5', type: 'Referral to BH Services', subtype: 'Community Treatment Team' },
+  { id: 'recvZecOupQOzzQOP', type: 'Referral to BH Services', subtype: 'Community Employment' },
+  { id: 'rech8pXwbxEBZUXFe', type: 'Referral to BH Services', subtype: 'Mental Health Crisis Intervention Service' },
+  { id: 'rec3UbVdG2HJgZhLC', type: 'Referral to BH Services', subtype: 'Partial Hospitalization' },
+  { id: 'rec0JJxgqV2fjrfpP', type: 'Referral to BH Services', subtype: 'Inpatient Psychiatric Hospitalization' },
+  { id: 'rec0fqRPVrBtr2kIj', type: 'Referral to BH Services', subtype: 'Children Psychosocial Rehabilitation' },
+  { id: 'rec5ER5LwVbsjvIFo', type: 'Referral to BH Services', subtype: 'Emergency Services' }
+];
+export const SERVICE_TYPES = Array.from(new Set(SERVICE_LIST.map((x) => x.type)));
+export const subtypesOf = (type) => SERVICE_LIST.filter((x) => x.type === type && x.subtype).map((x) => x.subtype);
+export const serviceRecord = (type, subtype) => SERVICE_LIST.find((x) => x.type === type && x.subtype === (subtype || '')) || null;
+// Billing codes for each service string. Only Benefit Assistance's is known; the rest are still to come.
+export const SERVICE_CODES = { 'Benefit Assistance': 'T1016BA' };
+// Older contacts: the placeholder types move to the closest real service string. Service Planning and Coordination
+// and Information and resources have no exact match; they're a best guess to confirm.
+export const LEGACY_SERVICE = {
+  'Information and resources [code TBD]': 'Intake',
+  'Benefit Assistance · T1016BA': 'Benefit Assistance',
+  'Service Planning and Coordination · T1016SP': 'Administrative Management Services',
+  'Casefinding [code TBD]': 'Casefinding',
+  'Liability determination [code TBD]': 'Liability'
+};
 export const PLACES = ['Telephone [code TBD]', 'Office [code TBD]', 'Community [code TBD]'];
 export const HOWS = ['Explained by phone', 'Explained in person', 'Number given', 'Warm transfer', 'Walked them to the provider', 'Transferred', 'Sent in writing [not decided]'];
 export const defaultPlace = (channel) => (channel === 'person' ? PLACES[1] : PLACES[0]);
@@ -133,11 +181,12 @@ export function howFor(channel, how) {
 
 // Resources a coordinator gives often. `need` picks the need the interaction counts toward.
 export const PRESETS = [
-  { label: 'IBHS evaluation info', what: 'How to get a child’s mental health evaluation (IBHS)', need: 'MH', type: IX_TYPES[0], how: 'Explained by phone' },
-  { label: 'CCBH Member Services', what: 'CCBH Member Services', need: 'Health coverage (MA or HealthChoices)', type: IX_TYPES[1], how: 'Number given' },
-  { label: 'Allegheny Link', what: 'Allegheny Link', need: 'Housing', type: IX_TYPES[0], how: 'Number given' },
-  { label: '211', what: '211', need: 'Food or other benefits', type: IX_TYPES[0], how: 'Warm transfer' },
-  { label: 'MATP', what: 'MATP, rides to medical appointments', need: 'Rides to care (MATP)', type: IX_TYPES[0], how: 'Number given' }
+  // v5.12: each common resource names its service string and subtype (a best guess to confirm with the team)
+  { label: 'IBHS evaluation info', what: 'How to get a child’s mental health evaluation (IBHS)', need: 'MH', type: 'Referral to BH Services', subtype: 'Children Psychosocial Rehabilitation', how: 'Explained by phone' },
+  { label: 'CCBH Member Services', what: 'CCBH Member Services', need: 'Health coverage (MA or HealthChoices)', type: 'Benefit Assistance', subtype: 'MA', how: 'Number given' },
+  { label: 'Allegheny Link', what: 'Allegheny Link', need: 'Housing', type: 'Referral to BH Services', subtype: 'Housing Support Services', how: 'Number given' },
+  { label: '211', what: '211', need: 'Food or other benefits', type: 'Referral to BH Services', subtype: 'Concrete Goods', how: 'Warm transfer' },
+  { label: 'MATP', what: 'MATP, rides to medical appointments', need: 'Rides to care (MATP)', type: 'Benefit Assistance', subtype: 'MA', how: 'Number given' }
 ];
 
 export const OUTCOMES = ['Still open', 'Info given', 'Connected', 'Handed off', 'Sent to crisis', 'Couldn’t help', 'Declined'];
@@ -225,14 +274,19 @@ export function followUpPlan(contact, firstName) {
 // ------------------------------------------------------------------ interactions and reporting
 export const unitsFor = (min) => { const m = Number(min); return m > 0 ? Math.ceil(m / 15) : 0; };
 // v5.11: a piece of help only needs to say what was given. Time and place moved to the service strings.
+// v5.12: and its subtype, when its service string has subtypes.
 export function missingFor(ix) {
-  return String(ix.what || '').trim() ? [] : ['what was given'];
+  const m = [];
+  if (!String(ix.what || '').trim()) m.push('what was given');
+  if (subtypesOf(ix.type).length && !ix.subtype) m.push('subtype');
+  return m;
 }
+export const serviceLabel = (type, subtype) => (subtype ? type + ': ' + subtype : type || '');
 
 // v5.11: time is logged in Wrap Up for each service string, not for each piece of help. A coordinator can spend time
 // on several needs under one service string, and the state counts it once, so minutes are combined per string.
-// SERVICES are the service strings. Placeholders until the list from the state is in (the same five as before).
-export const SERVICES = IX_TYPES;
+// SERVICES are the service strings (v5.12: the real list).
+export const SERVICES = SERVICE_TYPES;
 const slug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // The rows to show: what's been logged, then any service string the help uses that has no time yet.
 export function timeRows(k) {
@@ -270,7 +324,7 @@ export function timeFromHelp(interactions) {
   });
   return out;
 }
-export const serviceCode = (type) => { const m = /T1016\w+/.exec(type || ''); return m ? m[0] : '[TBD]'; };
+export const serviceCode = (type) => { if (SERVICE_CODES[type]) return SERVICE_CODES[type]; const m = /T1016\w+/.exec(type || ''); return m ? m[0] : '[TBD]'; };
 // Counts for a contact: pieces of help, and the time logged across its service strings.
 export function totals(k) {
   const t = timeTotals(k);
@@ -388,7 +442,7 @@ export function summaryNote(k, staffName) {
   const concerns = SCREENING.filter((q) => isConcern(q, k.screening[q.key])).map((q) => lower(q.short));
   lines.push('Screening: ' + (!asked.length ? 'not asked.' : (concerns.length ? 'concerns with ' + concerns.join(', ') : 'no concerns') + ' (' + asked.length + ' of ' + SCREENING.length + ' asked).'));
   k.needs.forEach((n) => lines.push('Need: ' + n.name + ' (' + lower(n.urg || 'Routine') + '). Outcome: ' + lower(n.outcome || 'none chosen') + '.'));
-  k.interactions.filter((x) => x.what).forEach((x) => lines.push('Interaction: ' + x.what + '. ' + [plain(x.type), lower(x.how)].filter(Boolean).join(', ') + '.' + (x.referral && x.referral.name ? ' Referred to ' + x.referral.name + (x.referral.site && x.referral.site !== x.referral.name ? ', ' + x.referral.site : '') + (x.referral.phone ? ' (' + x.referral.phone + ')' : '') + '.' : '') + (x.notes ? ' ' + x.notes.trim() : '')));
+  k.interactions.filter((x) => x.what).forEach((x) => lines.push('Interaction: ' + x.what + '. ' + [serviceLabel(plain(x.type), x.subtype), lower(x.how)].filter(Boolean).join(', ') + '.' + (x.referral && x.referral.name ? ' Referred to ' + x.referral.name + (x.referral.site && x.referral.site !== x.referral.name ? ', ' + x.referral.site : '') + (x.referral.phone ? ' (' + x.referral.phone + ')' : '') + '.' : '') + (x.notes ? ' ' + x.notes.trim() : '')));
   // v5.11: time, once for each service string
   timeRows(k).filter((t) => Number(t.min) > 0).forEach((t) => lines.push('Time: ' + plain(t.service) + (serviceCode(t.service) !== '[TBD]' ? ' (' + serviceCode(t.service) + ')' : '') + ', ' + minutesText(t) + ', ' + plural(unitsFor(t.min), 'unit', 'units') + (t.place ? ', ' + lower(plain(t.place)) : '') + '.'));
   if (k.clientId) {
