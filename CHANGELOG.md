@@ -2,9 +2,54 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.11: Time by service string, one contact flow, everyone's action items (the live version)
+## v5.12: The real service strings and subtypes (the live version)
 
-v5.11 is the live version at the site's root. v5.10 stays on `archive/v5.10` and at `/v5.10/`. Sample data is kept as `asc511.db` and `asc511.prefs`.
+v5.12 is the live version at the site's root. v5.11 stays on `archive/v5.11` and at `/v5.11/`. Sample data is kept as `asc512.db` and `asc512.prefs`.
+
+**The five placeholder service types are replaced by the list from `interaction_type_subtypes`:** six service strings, and subtypes for two of them.
+
+| Service string | Subtypes |
+| --- | --- |
+| Intake | none |
+| Administrative Management Services | none |
+| Benefit Assistance | SSI, SSD, MA |
+| Liability | none |
+| Casefinding | none |
+| Referral to BH Services | 21 subtypes |
+
+- Each entry keeps its record id (`SERVICE_LIST` in `src/data/asc.js`).
+
+**A piece of help names its service string and, where there are any, a subtype.**
+- The subtype is required. Until one's picked, the line stays open and says "Pick a subtype".
+- Help you type in starts as Intake.
+
+**Time is still logged once for each service string in Wrap Up.**
+- Subtypes under one string are combined, and the row names the subtypes it covers.
+- The state report takes its code from `SERVICE_CODES`. Only Benefit Assistance's (T1016BA) is known; the others report "Service code not set" until they're added.
+
+**Common resources now carry a service string and subtype.** These are a best guess to confirm:
+
+| Resource | Service string | Subtype |
+| --- | --- | --- |
+| IBHS evaluation info | Referral to BH Services | Children Psychosocial Rehabilitation |
+| CCBH Member Services | Benefit Assistance | MA |
+| MATP | Benefit Assistance | MA |
+| Allegheny Link | Referral to BH Services | Housing Support Services |
+| 211 | Referral to BH Services | Concrete Goods |
+
+**Older contacts are moved over once (`LEGACY_SERVICE`).** Their old help has no subtype.
+
+| Old placeholder | New service string |
+| --- | --- |
+| Information and resources | Intake (a guess) |
+| Service Planning and Coordination | Administrative Management Services (a guess) |
+| Benefit Assistance | Benefit Assistance |
+| Casefinding | Casefinding |
+| Liability determination | Liability |
+
+## v5.11: Time by service string, one contact flow, everyone's action items
+
+v5.11 is kept on `archive/v5.11` and at `/v5.11/`. Its sample data is `asc511.db` and `asc511.prefs`.
 
 ### Time is logged in Wrap Up, once for each service string
 

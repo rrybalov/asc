@@ -2,7 +2,7 @@
 // follow-ups, and contact history. Like backend.js, these run in the browser's sample-data source and in
 // tools/mock-api.mjs. docs/API.md describes the endpoints.
 import { NotFound, BadRequest, Forbidden, summary, fullRecord, newId, createNote } from './backend.js';
-import { followUpPlan, clientFlags, isConcern, PH_V55, timeRows, timeFromHelp, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
+import { followUpPlan, clientFlags, isConcern, PH_V55, timeRows, timeFromHelp, LEGACY_SERVICE, serviceCode, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
 const DISCHARGE_REASONS_SET = new Set(DISCHARGE_REASONS);
 import { describePatch, appendLog, backfillLog } from './asc-log.js';
 import { ASC_ENROLLMENT } from './asc-seed.js';
@@ -12,8 +12,28 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); };
 
+// v5.12: the placeholder service types move to the real service strings. Time logged under two placeholders that
+// now share a string is added together.
+function migrateV512(db) {
+  db.ascV512 = 1;
+  const to = (v) => LEGACY_SERVICE[v] || v;
+  (db.contacts || []).forEach((k) => {
+    (k.interactions || []).forEach((x) => { if (LEGACY_SERVICE[x.type]) { x.type = to(x.type); x.subtype = x.subtype || ''; } });
+    if (!Array.isArray(k.time)) return;
+    const out = [];
+    k.time.forEach((t) => {
+      const service = to(t.service);
+      const same = out.find((y) => y.service === service);
+      if (!same) { out.push({ ...t, service }); return; }
+      const m = (Number(same.min) || 0) + (Number(t.min) || 0);
+      same.min = m ? String(m) : ''; same.range = m ? 'custom' : '';
+      if (!same.place) same.place = t.place;
+    });
+    k.time = out;
+  });
+}
 // v5.11: time moves from each piece of help to the contact's service strings, the minutes added up for each.
 function migrateV511(db) {
   db.ascV511 = 1;
@@ -344,7 +364,7 @@ const cleanTime = (t) => {
 };
 const cleanIx = (x) => {
   const range = MIN_RANGES[x.range] || x.range === 'custom' ? x.range : '';
-  return { id: text(x.id, 40), what: text(x.what, 300), need: text(x.need, 40), type: text(x.type, 120), how: text(x.how, 60), range, min: MIN_RANGES[range] ? String(MIN_RANGES[range].min) : cleanMin(x.min), place: text(x.place, 120), notes: text(x.notes, 4000), referral: cleanReferral(x.referral) };
+  return { id: text(x.id, 40), what: text(x.what, 300), need: text(x.need, 40), type: text(x.type, 120), subtype: text(x.subtype, 120), how: text(x.how, 60), range, min: MIN_RANGES[range] ? String(MIN_RANGES[range].min) : cleanMin(x.min), place: text(x.place, 120), notes: text(x.notes, 4000), referral: cleanReferral(x.referral) };
 };
 
 export function updateContact(db, id, patch = {}) {
@@ -958,9 +978,9 @@ export function stateReport(db, period) {
       const units = unitsFor(x.min);
       if (!units) problems.push('Minutes missing');
       if (!x.place) problems.push('Place of service missing');
-      const code = /T1016\w+/.exec(x.service || '');
-      if (!code) problems.push('Service code not set for “' + shown(x.service) + '”');
-      rows.push({ id: k.id + '-' + x.id, contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: code ? code[0] : '', date: isoDay(dayOf(k.startedAt)), units, place: shown(x.place), coordinator: staffLabel(db, k.staff), problems });
+      const code = serviceCode(x.service);
+      if (code === '[TBD]') problems.push('Service code not set for “' + shown(x.service) + '”');
+      rows.push({ id: k.id + '-' + x.id, contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: code === '[TBD]' ? '' : code, date: isoDay(dayOf(k.startedAt)), units, place: shown(x.place), coordinator: staffLabel(db, k.staff), problems });
     });
   });
   const saved = (db.ascReports || {})[period] || null;

@@ -8,7 +8,7 @@ import { useApi, useData } from '../../state/store.jsx';
 import { useSession } from '../../state/data.js';
 import { useAscMutations } from '../../state/asc.js';
 import { Link, navigate } from '../../router.jsx';
-import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, timeRows, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
+import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, timeRows, serviceLabel, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
 import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
 import { EditClosed } from './Correction.jsx';
 import { FollowUp, TimeLog } from './Interactions.jsx';
@@ -166,7 +166,7 @@ export function WrapUpStep({ k, edit, flush }) {
                     <ul className="asc-review-help">
                       {help.map((x) => {
                         const miss = missingFor(x);
-                        return <li key={x.id} className={miss.length ? 'is-missing' : ''}>{x.what || 'No description'}{x.referral && x.referral.name ? ' · referred to ' + x.referral.name : ''}<span>{miss.length ? 'Missing ' + miss.join(', ') : shown(x.type)}</span></li>;
+                        return <li key={x.id} className={miss.length ? 'is-missing' : ''}>{x.what || 'No description'}{x.referral && x.referral.name ? ' · referred to ' + x.referral.name : ''}<span>{miss.length ? 'Missing ' + miss.join(', ') : serviceLabel(shown(x.type), x.subtype)}</span></li>;
                       })}
                     </ul>
                   ) : <p className="asc-hint">No help logged for this need.</p>}

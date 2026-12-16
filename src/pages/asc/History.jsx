@@ -9,7 +9,7 @@ import { useModalControls } from '../../state/modal.js';
 import { useContactHistory, useContact, useAscMutations } from '../../state/asc.js';
 import { navigate } from '../../router.jsx';
 import { newNeed } from './Intake.jsx';
-import { URGENT_DESTINATIONS, URGENT_HOWS, CRISIS, OPEN, usDate, clockTime, shown, minutesText, unitsFor } from '../../data/asc.js';
+import { URGENT_DESTINATIONS, URGENT_HOWS, CRISIS, OPEN, usDate, clockTime, shown, minutesText, unitsFor, serviceLabel } from '../../data/asc.js';
 import { channelIcon, channelLabel, Badge } from './parts.jsx';
 import { ContactRecord } from './Record.jsx';
 import { ActionStatus, CallButton, ResolveNeed } from './Outreach.jsx';
@@ -48,7 +48,7 @@ function ContactEvent({ c, defaultOpen }) {
                   <div className="tr is-row is-ruled" role="row" key={x.id}>
                     <div className="td" role="cell">{shown(x.what)}</div>
                     <div className="td" role="cell">{x.referral ? <>{x.referral.name}{x.referral.site && x.referral.site !== x.referral.name ? <small>{x.referral.site}</small> : null}{x.referral.phone ? <small>{x.referral.phone}</small> : null}</> : '—'}</div>
-                    <div className="td" role="cell">{shown(x.type)}</div>
+                    <div className="td" role="cell">{serviceLabel(shown(x.type), x.subtype)}</div>
                     <div className="td" role="cell">{shown(x.how)}</div>
                   </div>
                 ))}

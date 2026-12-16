@@ -249,7 +249,7 @@ export function normalizeContact(k) {
     reach: strMap(obj(k.reach), REACH_KEYS), demo: strMap(obj(k.demo), DEMO_KEYS), known: normalizeKnown(k.known), identifiedIn: strOrNull(k.identifiedIn),
     needs: arr(k.needs).map((n, i) => ({ id: str(n.id) || 'n' + i, name: str(n.name), urg: str(n.urg) || 'Routine', outcome: str(n.outcome), outcomeNote: str(n.outcomeNote), outcomeAuto: n.outcomeAuto === true ? true : n.outcomeAuto === false ? false : null,
       resolvedAt: str(n.resolvedAt), resolvedBy: str(n.resolvedBy), resolution: str(n.resolution), resolutionNote: str(n.resolutionNote) })),
-    interactions: arr(k.interactions).map((x, i) => ({ id: str(x.id) || 'i' + i, what: str(x.what), need: str(x.need), type: str(x.type), how: str(x.how), range: str(x.range), min: str(x.min), place: str(x.place), notes: str(x.notes), referral: normalizeIxReferral(x.referral) })),
+    interactions: arr(k.interactions).map((x, i) => ({ id: str(x.id) || 'i' + i, what: str(x.what), need: str(x.need), type: str(x.type), subtype: str(x.subtype), how: str(x.how), range: str(x.range), min: str(x.min), place: str(x.place), notes: str(x.notes), referral: normalizeIxReferral(x.referral) })),
     // v5.11: time for each service string
     time: arr(k.time).map((t, j) => ({ id: str(t.id) || 't' + j, service: str(t.service), range: str(t.range), min: str(t.min), place: str(t.place) })),
     followUp: { ok: f.ok === 'Yes' || f.ok === 'No' ? f.ok : null, how: str(f.how) || 'Phone call', time: str(f.time) },
