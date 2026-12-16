@@ -2,9 +2,61 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
-## v5.12: The real service strings and subtypes (the live version)
+## v5.13: Simpler next steps, Contact Content, services by hand, a simple follow-up (the live version)
 
-v5.12 is the live version at the site's root. v5.11 stays on `archive/v5.11` and at `/v5.11/`. Sample data is kept as `asc512.db` and `asc512.prefs`.
+v5.13 is the live version at the site's root. v5.12 stays on `archive/v5.12` and at `/v5.12/`. Sample data is kept as `asc513.db` and `asc513.prefs`.
+
+### Home
+**Next steps read like action items.**
+- Each action item has a box to mark it done. It leaves the list at once, with Undo in the toast.
+- Gone: the status menu, Call, Contact and Open Contact.
+- Notes, unfinished contacts and close-outs keep their one link or button: Read, Open, Review/Decline.
+
+**Starred clients:** when a row's actions show (on hover or focus), they take the place of its flags, so "+3 more" no longer sits under the buttons.
+
+### Undo
+- Every change to an action item has Undo, including on anonymous contacts. Checking one off, and changing its status there, had none.
+
+### Contact Content (was Intake)
+**Renamed:**
+- The first step is **Contact Content**. Its address stays `/intake`.
+- **Screening** is **Quality of Life Assessment**.
+- **Needs and the help given** is **Client Needs**.
+
+**Type** in the header is a two-way switch: Phone | In-person.
+
+**Removed:**
+- The crisis numbers line under Safety.
+- "Anything to note about them" when the client is calling for themselves.
+
+**Urgency** is Routine or Urgent; Crisis is gone. Crisis goes through Urgent Routing from the Safety question. Older needs marked Crisis become Urgent.
+
+**Need cards** are back to need and urgency, then what you did, then the outcome.
+
+**Pieces of help** no longer show a service line (service, subtype, how).
+
+**Provider Directory** replaces Find a Provider by the Client Needs heading.
+- It's the same search, with Refer Here and the unlisted-name form.
+- Refer Here asks which need it's for. If that need isn't there yet, it's added, with the referral as what you did. Undo takes both back.
+
+### Wrap Up
+**Time by service is entered by hand:** Add a Service, then for each row:
+- service string
+- subtype, where it has them (required)
+- time
+- place of service
+
+Rows under one service string are combined for reporting: minutes added up, then rounded to units. Nothing is taken from the help any more.
+
+**Follow-up is one switch: Schedule a follow-up.**
+- Turning it on picks a date a week of business days out. The date can be changed, and a note is optional.
+- It makes one action item for you on that date, and works for anonymous contacts too (the item stays on the contact).
+- There's no permission question, and no 7-day and 90-day items. Items made under the old rule are left as they are.
+- Not scheduling one isn't flagged.
+
+## v5.12: The real service strings and subtypes
+
+v5.12 is kept on `archive/v5.12` and at `/v5.12/`. Its sample data is `asc512.db` and `asc512.prefs`.
 
 **The five placeholder service types are replaced by the list from `interaction_type_subtypes`:** six service strings, and subtypes for two of them.
 

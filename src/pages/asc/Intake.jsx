@@ -56,7 +56,6 @@ function Safety({ k, edit, openModal }) {
           <button type="button" className="opt is-danger" aria-pressed={k.intake.safety === 'Yes'} onClick={urgent}><Icon name="alert" size={14} />Yes</button>
         </div>
       </div>
-      <p className="asc-safety-lines">If anyone is in danger right now: <strong>911</strong> · <strong>988</strong> Suicide and Crisis Lifeline · <strong>resolve Crisis Services</strong></p>
     </section>
   );
 }
@@ -130,7 +129,7 @@ function Reach({ k, edit }) {
 // Who the caller is, field by field so it copies cleanly into another record: name, relationship or agency, and a
 // callback number. The client calling for themselves only gets a notes line.
 function CallerFields({ i, set }) {
-  if (i.caller === 'The client') return <Detail id="asc-caller-detail" spec={CALLER_DETAIL[i.caller]} value={i.callerDetail} onChange={set('callerDetail')} />;
+  if (i.caller === 'The client') return null; // v5.13: no notes line for the client calling for themselves
   return (
     <div className="asc-caller-fields">
       <div className="form-grid asc-caller-grid">
@@ -263,14 +262,22 @@ function Needs({ k, edit, openModal, open }) {
   const names = k.needs.map((n) => n.name);
   const setUrg = (n, u) => {
     edit({ needs: k.needs.map((x) => (x.id === n.id ? { ...x, urg: u } : x)) }, { now: true });
-    if (u === 'Crisis') openModal('ascUrgent', { contactId: k.id, need: n.name });
   };
   const add = (name) => { if (!name.trim() || names.indexOf(name.trim()) >= 0) return; edit({ needs: k.needs.concat([newNeed(name.trim())]) }, { now: true }); };
+  const referNew = (referral, need) => {
+    const ix = { id: 'i' + Date.now().toString(36), what: 'Referral: ' + referral.name + (referral.site && referral.site !== referral.name ? ', ' + referral.site : ''), need, type: '', subtype: '', how: k.channel === 'person' ? 'Explained in person' : 'Number given', range: '', min: '', place: '', notes: '', referral };
+    const has = names.indexOf(need) >= 0;
+    const before = { needs: k.needs, interactions: k.interactions };
+    edit({ needs: has ? k.needs : k.needs.concat([newNeed(need)]), interactions: k.interactions.concat([ix]) }, { now: true });
+    toast((has ? 'Referral added to ' : 'Added the need ') + need + (has ? '' : ', with the referral'), { undo: () => edit(before, { now: true }) });
+    focusLater('help-' + ix.id);
+  };
   return (
-    <Section id="h-needs" title="Needs and the help given" icon="layers"
-      aside={<button type="button" className="btn-outline is-small asc-browse-providers" onClick={() => setBrowsing(true)}><Icon name="search" size={14} />Find a Provider</button>}>
-      {/* v5.7: look through the provider directory any time; referring still happens on what you did for a need */}
-      {browsing && <ProviderSearchModal needs={names} intakeAge={k.intake.age} coverage={k.intake.coverage} near={effective(k.reach, k.known && k.known.reach, 'zip') || k.anon.zip} consent={k.intake.consent === 'Yes'} onClose={() => setBrowsing(false)} />}
+    <Section id="h-needs" title="Client Needs" icon="layers"
+      aside={<button type="button" className="btn-outline is-small asc-browse-providers" onClick={() => setBrowsing(true)}><Icon name="search" size={14} />Provider Directory</button>}>
+      {/* v5.13: the Provider Directory is the same search as Find a Provider on a need. Refer Here adds the need when
+          it isn't there yet, with the referral as what you did for it. */}
+      {browsing && <ProviderSearchModal directory needs={Array.from(new Set(names.concat(NEED_OPTIONS)))} intakeAge={k.intake.age} coverage={k.intake.coverage} near={effective(k.reach, k.known && k.known.reach, 'zip') || k.anon.zip} consent={k.intake.consent === 'Yes'} onPick={referNew} onClose={() => setBrowsing(false)} />}
       <CarryOver k={k} edit={edit} />
       {k.needs.length ? (
         <ul className="asc-needs is-cards">
@@ -281,9 +288,9 @@ function Needs({ k, edit, openModal, open }) {
                 <Segmented small label={'Urgency for ' + n.name} value={n.urg} onChange={(u) => setUrg(n, u)} options={URGENCY.map((u) => ({ id: u, label: u }))} />
                 <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove ' + n.name} onClick={() => { removeWithUndo(toast, edit, k, 'needs', n, n.name); focusLater('h-needs'); }}><Icon name="trash" size={16} /></button>
               </div>
-              {/* v5.8: need and urgency, then how it ended, then what you did. */}
-              <NeedOutcome k={k} n={n} edit={edit} suggest={suggest} />
+              {/* v5.13: need and urgency, then what you did, then how it ended (as before v5.8). */}
               <HelpGiven k={k} edit={edit} need={n.name} open={open} />
+              <NeedOutcome k={k} n={n} edit={edit} suggest={suggest} />
             </NeedCard>
           ))}
         </ul>
@@ -316,7 +323,7 @@ function Screening({ k, edit }) {
   if (!needsScreening(k) && !again && !asked) {
     const l = k.client && k.client.asc && k.client.asc.lastScreen;
     return (
-      <Section id="h-screen" title="Screening" icon="check" className="is-compact">
+      <Section id="h-screen" title="Quality of Life Assessment" icon="check" className="is-compact">
         <div className="asc-onfile">
           <Icon name="checkSmall" size={16} />
           <span>{screenedRecently(k) ? <><strong>Screened {usDate(l.at)}</strong> on {l.ref}: {l.concerns.length ? l.concerns.map((c) => FLAG_LABELS[c]).join(', ') : 'no concerns'}.</> : <><strong>Not needed</strong> on a follow-up call.</>}</span>
@@ -334,7 +341,7 @@ function Screening({ k, edit }) {
     toast(need + ' added to needs', { undo: () => edit({ needs: before }, { now: true }) });
   };
   return (
-    <Section id="h-screen" title="Screening" icon="check">
+    <Section id="h-screen" title="Quality of Life Assessment" icon="check">
       <div className="asc-screen">
         {SCREENING.map((q) => (
           <div className="asc-q" key={q.key}>
@@ -363,7 +370,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
   const guardianConfirmed = !!(i.callerConfirmed && i.callerConfirmed !== 'Someone else');
   return (
     <div className="view asc-view">
-      <StepHeading>Intake</StepHeading>
+      <StepHeading>Contact Content</StepHeading>
       <ProgressBar k={k} privacy={<PrivacyBanner k={k} guardianConfirmed={guardianConfirmed} compact />} />
       {k.priorRefs.length > 0 && (
         <div className="notice is-info">

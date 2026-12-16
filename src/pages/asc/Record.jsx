@@ -64,7 +64,7 @@ export function ContactRecord({ r }) {
           <Pairs rows={reach.concat(demo)} />
         </Block>
       )}
-      <Block id={p('screen')} title="Screening" icon="check" wide>
+      <Block id={p('screen')} title="Quality of Life Assessment" icon="check" wide>
         <ScreeningSummary screening={r.screening} />
       </Block>
       <Block id={p('needs')} title="Needs and outcomes" icon="layers">

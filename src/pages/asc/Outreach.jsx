@@ -7,7 +7,7 @@ import { Icon } from '../../ui/icons.jsx';
 import { Modal, Loaded, Table, SelectBox, ViewBar } from '../../ui/controls.jsx';
 import { CopyButton } from '../../ui/records.jsx';
 import { useMutations, useSession, useClient } from '../../state/data.js';
-import { useData, usePref } from '../../state/store.jsx';
+import { useData, usePref, useApi } from '../../state/store.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { useAscMutations, useAscReferrals, useContactHistory, useNextUp, useOutreachMutations, useCloseouts } from '../../state/asc.js';
 import { Link, navigate, REFERRAL_VIEWS, REFERRALS } from '../../router.jsx';
@@ -22,10 +22,15 @@ import { whenText } from './parts.jsx';
 // contact's live on the contact (pass `k` and `edit`).
 export function ActionStatus({ a, id, label, k, edit, small }) {
   const { setActionStatus } = useMutations();
+  const { toast } = useApi();
   const status = a.status || (a.done ? 'done' : 'open');
   const set = (v) => {
     if (v === status) return;
-    if (k && edit) edit({ actions: k.actions.map((x) => (x.id === a.id ? { ...x, status: v, done: ['done', 'unreachable', 'cant'].indexOf(v) >= 0 } : x)) }, { now: true });
+    if (k && edit) {
+      const before = k.actions;
+      edit({ actions: k.actions.map((x) => (x.id === a.id ? { ...x, status: v, done: ['done', 'unreachable', 'cant'].indexOf(v) >= 0 } : x)) }, { now: true });
+      toast('“' + (a.text.length > 40 ? a.text.slice(0, 40) + '…' : a.text) + '” set to ' + ACTION_STATUS[v], { undo: () => edit({ actions: before }, { now: true }) });
+    }
     else setActionStatus(a, v, ACTION_STATUS[v]).catch(() => {});
   };
   return (
@@ -233,8 +238,10 @@ export function NextSteps({ focus }) {
     clientId: r.clientId, clientName: r.client.first + ' ' + r.client.last, closeoutId: r.id, attempts: 0
   })) : [];
   const { openModal } = useModalControls();
-  const items = all.concat(reviews); // v5.5: referrals waiting for intake show here, though their own page stays hidden
+  const { setActionStatus } = useMutations();
   const { actions } = useData();
+  // v5.13: an item checked off here leaves at once (and comes back on Undo), without waiting for the list to reload
+  const items = all.concat(reviews).filter((x) => !(x.actionId && actions[x.actionId] && actions[x.actionId].done));
   const coordinators = staff.filter((s) => s.role === 'ASC Coordinator' || s.role === SUPERVISOR).map((s) => [s.id, s.first + ' ' + s.last + (s.id === me ? ' (me)' : '')]);
   const allGroups = [1, 2, 3, 3.5, 4, 4.5, 5].map((r) => [r, items.filter((x) => x.rank === r)]).filter(([, l]) => l.length);
   const ordered = allGroups.flatMap(([, l]) => l);
@@ -255,29 +262,32 @@ export function NextSteps({ focus }) {
             <ul className="asc-next-list">
               {list.map((x) => {
                 const a = x.actionId ? actions[x.actionId] || { id: x.actionId, text: x.text, status: x.status, done: false, attempts: [] } : null;
+                // v5.13: a next step reads like an action item: a box to mark it done (with Undo), what it is, when, and
+                // who it's for. No status menu, Call or Contact buttons; those are on the action item and the client.
+                const own = a && (x.clientId || !x.contactId);
+                const cid = 'nx-' + x.key;
                 return (
-                  <li key={x.key} className={'asc-next is-' + x.kind}>
-                    <Icon name={KIND_ICON[x.kind]} size={18} />
+                  <li key={x.key} className={'asc-next is-' + x.kind + (own ? ' has-check' : '')}>
+                    {own ? <input type="checkbox" id={cid} checked={false} onChange={() => setActionStatus(a, 'done', 'Done').catch(() => {})} />
+                      : <Icon name={KIND_ICON[x.kind]} size={18} />}
                     <div className="asc-next-main">
-                      <span className="asc-next-why">{x.why}</span>
-                      <strong>{x.text}</strong>
+                      {own ? <label className="asc-next-text" htmlFor={cid}>{x.text}</label> : <strong className="asc-next-text">{x.text}</strong>}
                       <span className="asc-next-who">
-                        {x.clientId && x.kind !== 'referral' ? <Link className="link-btn" to={{ page: 'client', id: x.clientId, sub: 'tab', tab: 'asc' }}>{x.clientName}</Link> : x.clientName || (x.contactId ? 'Anonymous contact' : '')}
-                        {x.attempts > 0 && <span className="asc-next-tries">{plural(x.attempts, 'missed call', 'missed calls')} · last: {x.lastAttempt}</span>}
+                        <span className="asc-next-why">{x.why}</span>
+                        {x.clientId && x.kind !== 'referral' ? <Link className="link-btn" to={{ page: 'client', id: x.clientId, sub: 'tab', tab: 'asc' }}>{x.clientName}</Link>
+                          : x.contactId && !x.clientId ? <Link className="link-btn" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Anonymous contact</Link>
+                          : x.clientName ? <span>{x.clientName}</span> : null}
+                        {x.attempts > 0 && <span className="asc-next-tries">{plural(x.attempts, 'missed call', 'missed calls')}</span>}
                       </span>
                     </div>
-                    <div className="asc-next-acts">
-                      {/* An anonymous contact's items live on the contact, so their status changes there. */}
-                      {a && (x.clientId || !x.contactId) && <ActionStatus a={a} id={'nx-' + x.actionId} small />}
-                      {a && !x.clientId && x.contactId && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open Contact</Link>}
-                      {x.kind === 'referral' && REFERRALS && <Link className="btn-text is-small" to="#asc/referrals">Referral</Link>}
-                      {x.kind === 'note' && <Link className="btn-outline is-small" to={{ page: 'client', id: x.clientId, sub: 'notes' }}>Read<span className="sr-only"> the note on {x.clientName}</span></Link>}
-                      {x.kind === 'contact' && <Link className="btn-outline is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open<span className="sr-only"> {x.text.replace('Finish contact ', '')}</span></Link>}
-                      {x.kind === 'need' && x.contactId && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'wrap-up' }}>Contact<span className="sr-only"> where {x.clientName || 'it'} was left open</span></Link>}
-                      {x.kind === 'closeout' && <button type="button" className="btn-text is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'decline' })}>Decline<span className="sr-only"> the close-out for {x.clientName}</span></button>}
-                      {x.kind === 'closeout' && <button type="button" className="btn-outline is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'discharge' })}>Review<span className="sr-only"> the close-out for {x.clientName}</span></button>}
-                      {(x.kind === 'action' || x.kind === 'need' || x.kind === 'referral') && <CallButton small item={{ kind: x.kind, text: x.text, why: x.why, name: x.clientName, phone: x.phone, clientId: x.clientId, actionId: x.actionId, referralId: x.referralId, contactId: x.contactId, attempts: a ? a.attempts : [] }} />}
-                    </div>
+                    {(x.kind === 'note' || x.kind === 'contact' || x.kind === 'closeout') && (
+                      <div className="asc-next-acts">
+                        {x.kind === 'note' && <Link className="btn-text is-small" to={{ page: 'client', id: x.clientId, sub: 'notes' }}>Read<span className="sr-only"> the note on {x.clientName}</span></Link>}
+                        {x.kind === 'contact' && <Link className="btn-text is-small" to={{ page: 'contact', id: x.contactId, step: 'intake' }}>Open<span className="sr-only"> {x.text.replace('Finish contact ', '')}</span></Link>}
+                        {x.kind === 'closeout' && <button type="button" className="btn-text is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'decline' })}>Decline<span className="sr-only"> the close-out for {x.clientName}</span></button>}
+                        {x.kind === 'closeout' && <button type="button" className="btn-outline is-small" onClick={() => openModal('ascCloseout', { clientId: x.clientId, mode: 'decide', closeoutId: x.closeoutId, decision: 'discharge' })}>Review<span className="sr-only"> the close-out for {x.clientName}</span></button>}
+                      </div>
+                    )}
                   </li>
                 );
               })}

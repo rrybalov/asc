@@ -87,7 +87,7 @@ export function ProgressBar({ k, privacy }) {
 // The outcome, on the need's own card.
 export function NeedOutcome({ k, n, edit, suggest }) {
   const s = suggest(n);
-  const plan = k.clientId && k.followUp.ok === 'Yes' ? followUpPlan(k, '') : null;
+  const f = k.followUp;
   const set = (v) => edit({ needs: k.needs.map((x) => (x.id === n.id ? { ...x, outcome: v, outcomeAuto: false } : x)) }, { now: true });
   return (
     <div className="asc-need-outcome">
@@ -99,7 +99,7 @@ export function NeedOutcome({ k, n, edit, suggest }) {
       </div>
       <span className="asc-hint asc-suggested" id={'out-why-' + n.id}>
         {n.outcomeAuto && s ? <><Icon name="link" size={14} />From the help given: {s.why}</> : ''}
-        {n.outcome === OPEN && (plan ? ' 7-day follow-up on ' + weekday(plan[0].due) + ' ' + usDate(plan[0].due) + '.' : k.clientId ? ' Set up a follow-up on Wrap Up.' : ' Stays open for their next contact.')}
+        {n.outcome === OPEN && (f.ok === 'Yes' && f.date ? ' Follow-up on ' + weekday(f.date) + ' ' + usDate(f.date) + '.' : ' Schedule a follow-up on Wrap Up if you need one.')}
       </span>
     </div>
   );

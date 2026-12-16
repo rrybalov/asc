@@ -95,7 +95,8 @@ export const blankDemo = () => ({ dob: null, gender: null, legalSex: null, race:
 export const effective = (mine, known, key) => (mine && mine[key] != null ? mine[key] : (known && known[key]) || '');
 export const reachChanged = (k) => Object.keys(k.reach || {}).some((key) => k.reach[key] != null && k.reach[key] !== ((k.known && k.known.reach[key]) || ''));
 export const PRIVACY = ['Private room', 'Shared space, like a lobby'];
-export const URGENCY = ['Routine', 'Urgent', 'Crisis'];
+// v5.13: Routine or Urgent. Crisis is routed with Urgent Routing (the Safety question), not picked on a need.
+export const URGENCY = ['Routine', 'Urgent'];
 export const NEED_OPTIONS = ['Mental health services for a child', 'Mental health, adult', 'Substance use treatment', 'Health coverage (MA or HealthChoices)', 'Housing', 'Food or other benefits', 'Physical health care', 'Rides to care (MATP)'];
 
 // The screening asked on every contact. A concern answer offers to add the matching need.
@@ -260,6 +261,12 @@ export function clockTime(iso) {
 export const minutesBetween = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
 
 // The two follow-ups scheduled once the person says it's OK to follow up.
+// v5.13: a scheduled follow-up is one action item for the coordinator, on the date they picked.
+export function followUpItem(contact, firstName) {
+  const f = contact.followUp;
+  return { key: 'scheduled', text: 'Follow up with ' + (firstName || 'them') + (f.note && f.note.trim() ? ': ' + f.note.trim() : ''), due: f.date };
+}
+// Up to v5.12 a follow-up was asked as permission and made two automatic items (7-day and 90-day). Kept for those.
 export function followUpPlan(contact, firstName) {
   const start = dayOf(contact.startedAt);
   const how = contact.followUp.how;
@@ -274,12 +281,9 @@ export function followUpPlan(contact, firstName) {
 // ------------------------------------------------------------------ interactions and reporting
 export const unitsFor = (min) => { const m = Number(min); return m > 0 ? Math.ceil(m / 15) : 0; };
 // v5.11: a piece of help only needs to say what was given. Time and place moved to the service strings.
-// v5.12: and its subtype, when its service string has subtypes.
+// v5.13: so did the service string and subtype (logged by hand in Wrap Up).
 export function missingFor(ix) {
-  const m = [];
-  if (!String(ix.what || '').trim()) m.push('what was given');
-  if (subtypesOf(ix.type).length && !ix.subtype) m.push('subtype');
-  return m;
+  return String(ix.what || '').trim() ? [] : ['what was given'];
 }
 export const serviceLabel = (type, subtype) => (subtype ? type + ': ' + subtype : type || '');
 
@@ -288,26 +292,35 @@ export const serviceLabel = (type, subtype) => (subtype ? type + ': ' + subtype 
 // SERVICES are the service strings (v5.12: the real list).
 export const SERVICES = SERVICE_TYPES;
 const slug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-// The rows to show: what's been logged, then any service string the help uses that has no time yet.
+// v5.13: the coordinator adds each row by hand in Wrap Up: a service string, its subtype where it has them, the time
+// and the place of service. Nothing is taken from the help on Contact Content.
 export function timeRows(k) {
-  const rows = (k.time || []).slice();
-  k.interactions.forEach((x) => {
-    if (x.type && !rows.some((r) => r.service === x.type)) rows.push({ id: 't-' + slug(x.type), service: x.type, range: '', min: '', place: defaultPlace(k.channel), derived: true });
-  });
-  return rows;
+  return (k.time || []).slice();
 }
-export const timeUsedBy = (k, service) => k.interactions.filter((x) => x.type === service);
 export function timeMissing(r) {
   const m = [];
+  if (subtypesOf(r.service).length && !r.subtype) m.push('subtype');
   if (!(Number(r.min) > 0)) m.push('time');
   if (!r.place) m.push('place of service');
   return m;
 }
+// Rows under the same service string are reported once: minutes added up, then rounded to units.
+export function timeByService(k) {
+  const out = [];
+  timeRows(k).forEach((r) => {
+    let g = out.find((x) => x.service === r.service);
+    if (!g) { g = { id: r.id, service: r.service, subtypes: [], min: 0, place: '', rows: [] }; out.push(g); }
+    g.rows.push(r);
+    if (r.subtype && g.subtypes.indexOf(r.subtype) < 0) g.subtypes.push(r.subtype);
+    g.min += Number(r.min) > 0 ? Number(r.min) : 0;
+    if (!g.place && r.place) g.place = r.place;
+  });
+  out.forEach((g) => { g.units = unitsFor(g.min); g.missing = g.rows.some((r) => timeMissing(r).length); });
+  return out;
+}
 export function timeTotals(k) {
-  const rows = timeRows(k);
-  let min = 0, units = 0, incomplete = 0;
-  rows.forEach((r) => { min += Number(r.min) > 0 ? Number(r.min) : 0; units += unitsFor(r.min); if (timeMissing(r).length) incomplete++; });
-  return { rows, count: rows.length, min, units, incomplete };
+  const rows = timeRows(k), groups = timeByService(k);
+  return { rows, groups, count: rows.length, services: groups.length, min: groups.reduce((n, g) => n + g.min, 0), units: groups.reduce((n, g) => n + g.units, 0), incomplete: rows.filter((r) => timeMissing(r).length).length };
 }
 // Older contacts logged time on each piece of help: their minutes are added up for each service string, keeping
 // the first place of service given.
@@ -355,7 +368,8 @@ export function reportingIssues(contact) {
 // Steps of a contact, in order, with whether each is done.
 // v5: two tabs. Intake is the conversation (who, safety, needs and the help given); Wrap Up is the state's
 // logging for that help, outcomes, follow-up and closing. Old links to Identify or Interactions open Intake.
-export const STEPS = [['intake', 'Intake'], ['wrap-up', 'Wrap Up']];
+// v5.13: the first step is called Contact Content (its route stays /intake).
+export const STEPS = [['intake', 'Contact Content'], ['wrap-up', 'Wrap Up']];
 export const stepsFor = () => STEPS;
 // v5.1: what's already known isn't asked again. Screened in the last 90 days, the screening is optional; a client
 // with earlier contacts isn't asked how they found us; an outreach call needs neither.
@@ -443,12 +457,13 @@ export function summaryNote(k, staffName) {
   lines.push('Screening: ' + (!asked.length ? 'not asked.' : (concerns.length ? 'concerns with ' + concerns.join(', ') : 'no concerns') + ' (' + asked.length + ' of ' + SCREENING.length + ' asked).'));
   k.needs.forEach((n) => lines.push('Need: ' + n.name + ' (' + lower(n.urg || 'Routine') + '). Outcome: ' + lower(n.outcome || 'none chosen') + '.'));
   k.interactions.filter((x) => x.what).forEach((x) => lines.push('Interaction: ' + x.what + '. ' + [serviceLabel(plain(x.type), x.subtype), lower(x.how)].filter(Boolean).join(', ') + '.' + (x.referral && x.referral.name ? ' Referred to ' + x.referral.name + (x.referral.site && x.referral.site !== x.referral.name ? ', ' + x.referral.site : '') + (x.referral.phone ? ' (' + x.referral.phone + ')' : '') + '.' : '') + (x.notes ? ' ' + x.notes.trim() : '')));
-  // v5.11: time, once for each service string
-  timeRows(k).filter((t) => Number(t.min) > 0).forEach((t) => lines.push('Time: ' + plain(t.service) + (serviceCode(t.service) !== '[TBD]' ? ' (' + serviceCode(t.service) + ')' : '') + ', ' + minutesText(t) + ', ' + plural(unitsFor(t.min), 'unit', 'units') + (t.place ? ', ' + lower(plain(t.place)) : '') + '.'));
-  if (k.clientId) {
-    if (k.followUp.ok === 'Yes') { const p = followUpPlan(k, ''); lines.push('Follow-up: OK by ' + lower(k.followUp.how) + '. 7-day on ' + usDate(p[0].due) + ', 90-day on ' + usDate(p[1].due) + '.'); }
-    else lines.push(k.followUp.ok === 'No' ? 'Follow-up: declined.' : 'Follow-up: not asked.');
-  }
+  // v5.11: time, once for each service string (v5.13: rows under one string added together)
+  timeByService(k).filter((g) => g.min > 0).forEach((g) => lines.push('Time: ' + plain(g.service) + (g.subtypes.length ? ' (' + g.subtypes.join(', ') + ')' : '') + (serviceCode(g.service) !== '[TBD]' ? ', ' + serviceCode(g.service) : '') + ', ' + g.min + ' min, ' + plural(g.units, 'unit', 'units') + (g.place ? ', ' + lower(plain(g.place)) : '') + '.'));
+  // v5.13: a follow-up is just scheduled or not
+  const f = k.followUp;
+  if (f.ok === 'Yes' && f.date) lines.push('Follow-up: scheduled for ' + usDate(f.date) + (f.note ? ' (' + f.note.trim() + ')' : '') + '.');
+  else if (f.ok === 'Yes' && k.clientId) { const p = followUpPlan(k, ''); lines.push('Follow-up: OK by ' + lower(f.how) + '. 7-day on ' + usDate(p[0].due) + ', 90-day on ' + usDate(p[1].due) + '.'); }
+  else lines.push('Follow-up: none scheduled.');
   // v5.11: in person is a Type, with the provider where it happened. On-site steps are hidden for the MVP.
   if (k.channel === 'person') lines.push('In person at ' + (k.site || 'a provider not given') + '.');
   if (!k.clientId) lines.push(k.identity === 'unverified' ? 'Not verified in MCI yet.' : 'Anonymous. Reference number ' + k.ref + '.');

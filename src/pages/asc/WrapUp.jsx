@@ -8,7 +8,7 @@ import { useApi, useData } from '../../state/store.jsx';
 import { useSession } from '../../state/data.js';
 import { useAscMutations } from '../../state/asc.js';
 import { Link, navigate } from '../../router.jsx';
-import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, timeRows, serviceLabel, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
+import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, timeRows, timeByService, serviceLabel, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
 import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
 import { EditClosed } from './Correction.jsx';
 import { FollowUp, TimeLog } from './Interactions.jsx';
@@ -31,13 +31,13 @@ export function wrapIssues(k) {
   const unset = k.needs.filter((n) => !n.outcome);
   if (k.channel === 'phone' && !k.logId) out.push({ id: 'logid', step: 'wrap-up', anchor: 'asc-logid', kind: 'gap', title: 'No Call Log ID.', text: 'Type it in at the top. You can also add it after closing.' });
   if (k.channel === 'person' && !String(k.site || '').trim()) out.push({ id: 'site', step: 'wrap-up', anchor: 'asc-site', kind: 'gap', title: 'No provider for this in-person contact.', text: 'Type where you met them at the top. You can also add it after closing.' });
-  if (!k.needs.length) out.push({ id: 'needs', step: 'intake', anchor: 'h-needs', kind: 'gap', title: 'No needs.', text: 'Add what they called about on Intake.' });
+  if (!k.needs.length) out.push({ id: 'needs', step: 'intake', anchor: 'h-needs', kind: 'gap', title: 'No needs.', text: 'Add what they called about on Contact Content.' });
   if (unset.length) out.push({ id: 'outcomes', step: 'intake', anchor: 'out-' + unset[0].id, kind: 'gap', title: 'No outcome for ' + unset.map((n) => n.name).join(', ') + '.', text: 'If you close now, ' + (unset.length === 1 ? 'it’s' : 'they’re') + ' kept open.' });
   if (k.clientId) reportingIssues(k).forEach((i) => out.push({ ...i, kind: 'error' }));
-  if (k.clientId && !k.followUp.ok) out.push({ id: 'follow', step: 'wrap-up', anchor: 'h-follow', kind: 'warn', title: 'Follow-up not asked.', text: 'Nothing is scheduled until they say it’s OK.' });
+  // v5.13: a follow-up is optional, so not having one isn't flagged.
   if (k.intake.consent !== 'Yes') {
     const referred = k.interactions.some((x) => x.referral && x.referral.name);
-    out.push({ id: 'consent', step: 'intake', anchor: 'h-consent', kind: 'warn', title: 'Consent to share information not captured.', text: referred ? 'They were referred to a provider. Capture consent, or don’t share their details.' : 'Capture it on Intake if they agree.' });
+    out.push({ id: 'consent', step: 'intake', anchor: 'h-consent', kind: 'warn', title: 'Consent to share information not captured.', text: referred ? 'They were referred to a provider. Capture consent, or don’t share their details.' : 'Capture it on Contact Content if they agree.' });
   }
   if (k.clientId && k.intake.optIn !== 'Yes' && !(k.client && k.client.asc && k.client.asc.optInAt)) out.push({ id: 'optin', step: 'intake', anchor: 'h-consent', kind: 'warn', title: 'Not opted in to ASC.', text: (k.client ? k.client.first : 'They') + ' stays Unconfirmed until they opt in.' });
   return out;
@@ -52,7 +52,7 @@ function StateTable({ k }) {
         <div id="asc-sent">
           <Table label="What goes to the state" spec={STATE_SPEC} empty="No time logged yet."
             head={['Client', 'Service code', 'Date', 'Unit type', 'Units', 'Place'].map((h) => <div className="th" role="columnheader" key={h}>{h}</div>)}>
-            {timeRows(k).map((x) => {
+            {timeByService(k).map((x) => {
               const u = unitsFor(x.min);
               return (
                 <div className="tr is-row is-ruled" role="row" key={x.id}>
@@ -145,11 +145,9 @@ export function WrapUpStep({ k, edit, flush }) {
   return (
     <div className="view asc-view">
       <StepHeading>Wrap Up</StepHeading>
-      {/* v5.1: permission to follow up is asked first, while they're still on the line. */}
-      {k.clientId ? <FollowUp k={k} edit={edit} /> : (
-        <p className="notice"><Icon name="calendar" size={18} /><span>Follow-ups can be scheduled once the person is on a client record.</span></p>
-      )}
-      <Section id="h-wneeds" title="Review" icon="layers" hint="Everything was entered on Intake. Check it here; Change takes you to the need.">
+      {/* v5.13: schedule a follow-up or don't; anonymous contacts too (the item stays on the contact). */}
+      <FollowUp k={k} edit={edit} />
+      <Section id="h-wneeds" title="Review" icon="layers" hint="Everything was entered on Contact Content. Check it here; Change takes you to the need.">
         {k.needs.length ? (
           <ul className="asc-review">
             {k.needs.map((n) => {
@@ -174,7 +172,7 @@ export function WrapUpStep({ k, edit, flush }) {
               );
             })}
           </ul>
-        ) : <p className={'asc-empty' + (tried ? ' is-error' : '')} tabIndex={-1}>No needs yet. <Link className="link-btn" to={{ page: 'contact', id: k.id, step: 'intake' }}>Add One on Intake</Link></p>}
+        ) : <p className={'asc-empty' + (tried ? ' is-error' : '')} tabIndex={-1}>No needs yet. <Link className="link-btn" to={{ page: 'contact', id: k.id, step: 'intake' }}>Add One on Contact Content</Link></p>}
       </Section>
 
       {/* v5.11: time is logged here, once for each service string, not on each piece of help */}
@@ -182,7 +180,7 @@ export function WrapUpStep({ k, edit, flush }) {
 
       <Section id="h-check" title="Before you close" icon="database">
         <ul className="asc-checks">
-          {issues.map((i) => <li key={i.id} className={i.kind === 'warn' ? 'is-warn' : 'is-error'}><Icon name="alert" size={16} /><span><strong>{i.title}</strong> {i.text}</span><button type="button" className="btn-outline is-small" onClick={() => fix(i)}>{i.step === 'wrap-up' ? 'Show Me' : 'Go to Intake'}</button></li>)}
+          {issues.map((i) => <li key={i.id} className={i.kind === 'warn' ? 'is-warn' : 'is-error'}><Icon name="alert" size={16} /><span><strong>{i.title}</strong> {i.text}</span><button type="button" className="btn-outline is-small" onClick={() => fix(i)}>{i.step === 'wrap-up' ? 'Show Me' : 'Go to Contact Content'}</button></li>)}
           {!issues.some((i) => i.kind !== 'warn') && <li className="is-good"><Icon name="check" size={16} /><span>{k.clientId ? 'Ready for state reporting.' : k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports. Reference number ' + k.ref + '.'}</span></li>}
         </ul>
         {k.clientId && timeRows(k).length > 0 && <StateTable k={k} />}

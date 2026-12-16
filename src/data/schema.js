@@ -251,8 +251,8 @@ export function normalizeContact(k) {
       resolvedAt: str(n.resolvedAt), resolvedBy: str(n.resolvedBy), resolution: str(n.resolution), resolutionNote: str(n.resolutionNote) })),
     interactions: arr(k.interactions).map((x, i) => ({ id: str(x.id) || 'i' + i, what: str(x.what), need: str(x.need), type: str(x.type), subtype: str(x.subtype), how: str(x.how), range: str(x.range), min: str(x.min), place: str(x.place), notes: str(x.notes), referral: normalizeIxReferral(x.referral) })),
     // v5.11: time for each service string
-    time: arr(k.time).map((t, j) => ({ id: str(t.id) || 't' + j, service: str(t.service), range: str(t.range), min: str(t.min), place: str(t.place) })),
-    followUp: { ok: f.ok === 'Yes' || f.ok === 'No' ? f.ok : null, how: str(f.how) || 'Phone call', time: str(f.time) },
+    time: arr(k.time).map((t, j) => ({ id: str(t.id) || 't' + j, service: str(t.service), subtype: str(t.subtype), range: str(t.range), min: str(t.min), place: str(t.place) })),
+    followUp: { ok: f.ok === 'Yes' || f.ok === 'No' ? f.ok : null, how: str(f.how) || 'Phone call', time: str(f.time), date: str(f.date), note: str(f.note) },
     onsite: { idCheck: strOrNull(o.idCheck), consentSigned: str(o.consentSigned), docs: arr(o.docs).map(str) },
     notes: arr(k.notes).map((n) => ({ id: str(n.id), text: str(n.text), restricted: bool(n.restricted), date: str(n.date), author: str(n.author), edited: bool(n.edited) })),
     actions: arr(k.actions).map((x) => { const n = normalizeAction(x); delete n.clientId; delete n.tag; return n; }),

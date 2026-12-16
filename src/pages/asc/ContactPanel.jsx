@@ -60,7 +60,12 @@ function Actions({ k, edit }) {
     edit({ actions: [{ id: uid('ka'), text: draft.text.trim(), assignee: draft.assignee, due: draft.due, done: false, edited: false }].concat(k.actions) }, { now: true });
     setDraft(null); focusLater('k-add-action');
   };
-  const toggle = (a) => edit({ actions: k.actions.map((x) => (x.id === a.id ? { ...x, done: !x.done } : x)) }, { now: true });
+  // v5.13: Undo on every change to an action item, here too
+  const toggle = (a) => {
+    const before = k.actions;
+    edit({ actions: k.actions.map((x) => (x.id === a.id ? { ...x, done: !x.done } : x)) }, { now: true });
+    toast(a.done ? 'Marked open' : 'Marked complete', { undo: () => edit({ actions: before }, { now: true }) });
+  };
   return (
     <section className="panel-section" aria-labelledby="k-actions-h">
       <div className="panel-title-row"><h2 className="panel-title" id="k-actions-h"><Icon name="inbox" size={20} />Action Items <span>({k.actions.length})</span></h2></div>

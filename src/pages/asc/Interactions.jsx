@@ -9,8 +9,8 @@ import { useData } from '../../state/store.jsx';
 import { useMutations, useSession } from '../../state/data.js';
 import { isoToUS, todayISO } from '../../lib.js';
 import {
-  SERVICES, subtypesOf, serviceLabel, PLACES, HOWS, PRESETS, FOLLOW_HOWS, needForScreen, howFor, defaultPlace, unitsFor, missingFor, timeTotals, timeUsedBy, timeMissing,
-  followUpPlan, weekday, usDate, clockTime, shown, plural, effective, MIN_RANGES
+  SERVICES, subtypesOf, serviceLabel, PLACES, HOWS, PRESETS, FOLLOW_HOWS, needForScreen, howFor, defaultPlace, unitsFor, missingFor, timeTotals, timeMissing,
+  addBusinessDays, weekday, usDate, clockTime, shown, plural, effective, MIN_RANGES
 } from '../../data/asc.js';
 import { Options, Section, focusLater, removeWithUndo } from './parts.jsx';
 import { ProviderSearchModal } from './ProviderSearch.jsx';
@@ -80,37 +80,6 @@ function Reminders({ k, x, reminders }) {
 
 // One piece of help on Intake: what was given, who they were referred to, notes, reminders. No state fields here.
 // A draft (a blank card nobody has typed in yet) isn't saved until something is filled in.
-// v5.11: a piece of help says which service string it falls under and how it was given, on one line until changed.
-// Time and place of service are logged in Wrap Up, once for each service string.
-function ServiceLine({ x, save }) {
-  const [open, setOpen] = useState(false);
-  // v5.12: a service string with subtypes needs one; the line opens itself until it's picked.
-  const subs = subtypesOf(x.type);
-  const needsSub = subs.length > 0 && !x.subtype;
-  const show = open || needsSub;
-  const set = (key) => (v) => save({ ...x, [key]: v }, true);
-  const id = (s) => 'ix-' + x.id + '-' + s;
-  return (
-    <div className="asc-state-line">
-      <div className="asc-codes">
-        <span>{serviceLabel(shown(x.type), x.subtype)} · {shown(x.how)}</span>
-        {needsSub && <span className="asc-ix-miss"><Icon name="alert" size={14} />Pick a subtype</span>}
-        {!needsSub && <button type="button" className="btn-text is-small" aria-expanded={show} onClick={() => setOpen(!show)}>{show ? 'Done' : 'Change'}<span className="sr-only"> service or how for {x.what || 'this help'}</span></button>}
-      </div>
-      {show && (
-        <div className={'asc-ix-grid' + (subs.length ? ' is-3' : ' is-2')}>
-          <div className="field"><label htmlFor={id('type')}>Service</label>
-            <select className="select" id={id('type')} value={x.type} onChange={(e) => save({ ...x, type: e.target.value, subtype: '' }, true)}>{SERVICES.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
-          {subs.length > 0 && <div className="field"><div className="field-top"><label htmlFor={id('subtype')}>Subtype</label><span className="req">Required</span></div>
-            <select className="select" id={id('subtype')} value={x.subtype || ''} aria-invalid={needsSub || undefined} onChange={(e) => set('subtype')(e.target.value)}><option value="">Choose one</option>{subs.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>}
-          <div className="field"><label htmlFor={id('how')}>How</label>
-            <select className="select" id={id('how')} value={x.how} onChange={(e) => set('how')(e.target.value)}>{HOWS.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDraft, onFind, presets }) {
   const { toast } = useApi();
   const set = (key, now) => (v) => save({ ...x, [key]: v }, now);
@@ -145,7 +114,7 @@ function HelpCard({ k, x, label, edit, save, reminders, isNew, draft, onRemoveDr
       </div>
       <div className="field"><label htmlFor={id('notes')}>Notes</label>
         <textarea className="input is-block" id={id('notes')} rows={2} value={x.notes} placeholder="What you told them and what happens next" onChange={(e) => set('notes')(e.target.value)} /></div>
-      {!draft && <ServiceLine x={x} save={save} />}
+      {/* v5.13: no service line on the help; services and their time are logged by hand in Wrap Up */}
       {!draft && <div className="asc-ix-foot"><Reminders k={k} x={{ ...x, edit }} reminders={reminders} /></div>}
     </li>
   );
@@ -203,24 +172,20 @@ export function PresetList() {
 // v5.11, Wrap Up: time for each service string. Time on several needs under the same string is one line, so it's
 // reported once, combined. Rows start from the services the help uses; others can be added.
 function TimeRow({ k, r, edit }) {
-  const used = timeUsedBy(k, r.service);
-  const save = (patch, now) => {
-    const next = { ...r, ...patch }; delete next.derived;
-    const list = (k.time || []).some((t) => t.service === r.service) ? k.time.map((t) => (t.service === r.service ? next : t)) : (k.time || []).concat([next]);
-    edit({ time: list }, now ? { now: true } : undefined);
-  };
-  const remove = () => { edit({ time: (k.time || []).filter((t) => t.service !== r.service) }, { now: true }); focusLater('asc-time-add'); };
+  const save = (patch, now) => edit({ time: (k.time || []).map((t) => (t.id === r.id ? { ...t, ...patch } : t)) }, now ? { now: true } : undefined);
+  const remove = () => { const before = k.time; edit({ time: (k.time || []).filter((t) => t.id !== r.id) }, { now: true }); toast('Time for ' + r.service + ' removed', { undo: () => edit({ time: before }, { now: true }) }); focusLater('asc-time-add'); };
+  const { toast } = useApi();
   const miss = timeMissing(r);
   const units = unitsFor(r.min);
-  const id = (s) => r.id + '-' + s;
-  const needs = Array.from(new Set(used.map((x) => x.need || GENERAL)));
-  const subsUsed = Array.from(new Set(used.map((x) => x.subtype).filter(Boolean)));
+  const subs = subtypesOf(r.service);
+  const id = (s) => 'tm-' + r.id + '-' + s;
   return (
     <li className={'asc-ix asc-time' + (miss.length ? ' is-incomplete' : '')}>
-      <div className="asc-ix-title">
-        <strong id={id('name')}>{shown(r.service)}</strong>
-        <span>{used.length ? 'For ' + needs.join(', ') + (subsUsed.length ? ' · ' + subsUsed.join(', ') : '') + ' · ' + plural(used.length, 'piece of help', 'pieces of help') : 'Not tied to help logged on Intake'}</span>
-        {!used.length && <button type="button" className="icon-btn is-danger asc-icon-btn" aria-label={'Remove time for ' + shown(r.service)} onClick={remove}><Icon name="trash" size={16} /></button>}
+      <div className={'asc-ix-grid' + (subs.length ? ' is-2' : '')}>
+        <div className="field"><label htmlFor={id('svc')}>Service</label>
+          <select className="select" id={id('svc')} value={r.service} onChange={(e) => save({ service: e.target.value, subtype: '' }, true)}>{SERVICES.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
+        {subs.length > 0 && <div className="field"><div className="field-top"><label htmlFor={id('sub')}>Subtype</label><span className="req">Required</span></div>
+          <select className="select" id={id('sub')} value={r.subtype || ''} onChange={(e) => save({ subtype: e.target.value }, true)}><option value="">Choose one</option>{subs.map((v) => <option key={v} value={v}>{v}</option>)}</select></div>}
       </div>
       <div className="asc-ix-grid is-2">
         <div className="field asc-ix-time"><div className="field-top"><span className="field-label-text" id={id('time')}>Time spent</span><span className="req">Required</span></div>
@@ -238,54 +203,55 @@ function TimeRow({ k, r, edit }) {
         <div className="field"><div className="field-top"><label htmlFor={id('place')}>Place of service</label><span className="req">Required</span></div>
           <select className="select" id={id('place')} value={r.place} onChange={(e) => save({ place: e.target.value }, true)}><option value="">Choose one</option>{PLACES.map((v) => <option key={v} value={v}>{shown(v)}</option>)}</select></div>
       </div>
-      {miss.length > 0 && <p className="asc-ix-status"><Icon name="alert" size={15} />Missing: {miss.join(', ')}</p>}
+      <div className="asc-time-foot">
+        {miss.length > 0 ? <p className="asc-ix-status"><Icon name="alert" size={15} />Missing: {miss.join(', ')}</p> : <span />}
+        <button type="button" className="btn-text is-small is-danger" onClick={remove}><Icon name="trash" size={15} />Remove<span className="sr-only"> time for {r.service}</span></button>
+      </div>
     </li>
   );
 }
 
+// v5.13: services are added by hand. Rows under the same service string are reported as one: minutes added up, then
+// rounded to units, so the total here counts each string once.
 export function TimeLog({ k, edit }) {
   const t = timeTotals(k);
-  const left = SERVICES.filter((v) => !t.rows.some((r) => r.service === v));
-  const [pick, setPick] = useState('');
   const add = () => {
-    const service = pick || left[0];
-    if (!service) return;
-    const id = 't-' + Date.now().toString(36);
-    edit({ time: (k.time || []).concat([{ id, service, range: '', min: '', place: defaultPlace(k.channel) }]) }, { now: true });
-    setPick('');
-    focusLater(id + '-name');
+    const id = 't' + Date.now().toString(36);
+    edit({ time: (k.time || []).concat([{ id, service: SERVICES[0], subtype: '', range: '', min: '', place: defaultPlace(k.channel) }]) }, { now: true });
+    focusLater('tm-' + id + '-svc');
   };
   return (
     <Section id="h-time" title="Time by service" icon="clock"
-      aside={t.count > 0 && <span className="asc-total" role="status">{plural(t.count, 'service', 'services')} · {plural(t.units, 'unit', 'units')}{t.incomplete ? ' · ' + t.incomplete + ' missing something' : ''}</span>}>
-      {t.count ? <ol className="asc-ix-list">{t.rows.map((r) => <TimeRow key={r.service} k={k} r={r} edit={edit} />)}</ol>
-        : <p className="asc-empty">No time logged yet. Services show here from the help you add on Intake, or add one.</p>}
-      {left.length > 0 && (
-        <div className="asc-inline-row asc-time-add">
-          <label className="sr-only" htmlFor="asc-time-pick">Service to add</label>
-          <select className="select" id="asc-time-pick" value={pick || left[0]} onChange={(e) => setPick(e.target.value)}>{left.map((v) => <option key={v} value={v}>{v}</option>)}</select>
-          <button type="button" className="btn-outline" id="asc-time-add" onClick={add}><Icon name="plus" size={16} />Add Time for a Service</button>
-        </div>
-      )}
+      aside={t.count > 0 && <span className="asc-total" role="status">{plural(t.services, 'service', 'services')} · {plural(t.units, 'unit', 'units')}{t.incomplete ? ' · ' + t.incomplete + ' missing something' : ''}</span>}>
+      {t.count ? <ol className="asc-ix-list">{t.rows.map((r) => <TimeRow key={r.id} k={k} r={r} edit={edit} />)}</ol>
+        : <p className="asc-empty">No time logged yet. Add the time you spent for each service.</p>}
+      <div className="asc-inline-row asc-time-add">
+        <button type="button" className="btn-outline" id="asc-time-add" onClick={add}><Icon name="plus" size={16} />Add a Service</button>
+      </div>
     </Section>
   );
 }
 
+// v5.13: a follow-up is simply scheduled or not: a date (a week of business days out to start) and an optional note.
+// It makes one action item for you on that date.
 export function FollowUp({ k, edit }) {
-  const plan = k.clientId && k.followUp.ok === 'Yes' ? followUpPlan(k, '') : null;
+  const f = k.followUp;
+  const on = f.ok === 'Yes';
+  const toggle = () => edit({ followUp: on ? { ok: null } : { ok: 'Yes', date: f.date || addBusinessDays(todayISO(), 7) } }, { now: true });
   return (
-    <Section id="h-follow" title="Follow-up" icon="calendar" className={k.followUp.ok ? '' : 'is-warn'}>
-      <p className="field-label" id="h-fok">Is it OK if we follow up to see how things are going?</p>
-      <Options labelId="h-fok" value={k.followUp.ok} options={['Yes', 'No']} onChange={(v) => edit({ followUp: { ok: v } }, { now: true })} />
-      {k.followUp.ok === 'Yes' && (
-        <>
-          <p className="field-label" id="h-fhow">Best way to reach them</p>
-          <Options labelId="h-fhow" value={k.followUp.how} options={FOLLOW_HOWS} required onChange={(v) => edit({ followUp: { how: v } }, { now: true })} />
-          <div className="form-grid is-2"><Field id="asc-ftime" label="Best time (optional)" value={k.followUp.time} onChange={(v) => edit({ followUp: { time: v } })} placeholder="For example: after 3 PM" /></div>
-          {plan && <p className="notice is-good"><Icon name="calendar" size={18} /><span>In Action Items: 7-day on <strong>{weekday(plan[0].due)} {usDate(plan[0].due)}</strong>, 90-day on <strong>{weekday(plan[1].due)} {usDate(plan[1].due)}</strong>.</span></p>}
-        </>
+    <Section id="h-follow" title="Follow-up" icon="calendar">
+      <label className="asc-switch">
+        <input type="checkbox" role="switch" id="asc-fsched" checked={on} onChange={toggle} />
+        <span className="asc-switch-track" aria-hidden="true" /><span>Schedule a follow-up</span>
+      </label>
+      {on && (
+        <div className="form-grid is-2 asc-follow-fields">
+          <div className="field"><label htmlFor="asc-fdate">Date</label>
+            <input className="input" type="date" id="asc-fdate" value={f.date || ''} onChange={(e) => edit({ followUp: { date: e.target.value } }, { now: true })} /></div>
+          <Field id="asc-fnote" label="Note (optional)" value={f.note || ''} onChange={(v) => edit({ followUp: { note: v } })} placeholder="For example: check they got the appointment" />
+          {f.date && <p className="asc-hint asc-follow-when"><Icon name="calendar" size={15} />An action item for you on {weekday(f.date)} {usDate(f.date)}.</p>}
+        </div>
       )}
-      {k.followUp.ok === 'No' && <p className="asc-hint">No follow-ups scheduled.</p>}
     </Section>
   );
 }
