@@ -12,7 +12,7 @@ import { useAutoOutcomes } from './Flow.jsx';
 import { ClientSummary } from './Summary.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { Link, navigate } from '../../router.jsx';
-import { Loading, LoadError } from '../../ui/controls.jsx';
+import { Loading, LoadError, Segmented } from '../../ui/controls.jsx';
 import { stepsFor, stepState, clockTime, minutesBetween, usDate, channelPatch, EVENT_STATUS, EVENT_STATUS_TONE } from '../../data/asc.js';
 import { Panel } from '../client/Panel.jsx';
 import { channelIcon, channelLabel, initials } from './parts.jsx';
@@ -78,11 +78,10 @@ function ContactHead({ k, status, retry, edit }) {
         {/* v5.11: one flow. Type is Phone or In-person; in person there's no Call Log ID, and the provider where it
             happened is typed in its place. */}
         <div className="asc-channel">
-          <dt>{editable ? <label htmlFor="asc-type">Type</label> : 'Type'}</dt>
-          <dd>{editable ? (
-            <select className="select asc-type" id="asc-type" value={k.channel} onChange={(e) => edit(channelPatch(k, e.target.value), { now: true })}>
-              <option value="phone">Phone</option><option value="person">In-person</option>
-            </select>
+          <dt id="asc-type-h">Type</dt>
+          {/* v5.13: a switch between the two, not a dropdown */}
+          <dd className="asc-type-switch" id="asc-type">{editable ? (
+            <Segmented small label="Type" value={k.channel} onChange={(v) => { if (v !== k.channel) edit(channelPatch(k, v), { now: true }); }} options={[{ id: 'phone', label: 'Phone', icon: 'phone' }, { id: 'person', label: 'In-person', icon: 'door' }]} />
           ) : k.channel === 'person' ? 'In-person' : 'Phone'}{k.direction === 'out' && <span className="asc-out-tag">Outreach</span>}</dd>
         </div>
         <div><dt>Event ID</dt><dd>{k.ref}</dd></div>

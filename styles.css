@@ -1972,7 +1972,7 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 .asc-next-toggle { align-self: flex-start; margin-top: 12px; }
 
 /* v5.8: the outcome sits right under the need and its urgency, with the hairline below it, before what you did */
-.asc-need-body .asc-need-outcome { padding-top: 0; border-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+/* v5.13: outcome back under what you did (the v5.8 swap is undone) */
 
 /* v5.9: Call Notes at the top of the right panel */
 .asc-callnotes { gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -2013,3 +2013,32 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 .asc-ix-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .asc-ix-grid.is-3 { grid-template-columns: minmax(0, 1fr); } }
 .asc-ix-miss { display: inline-flex; align-items: center; gap: 4px; color: var(--red-text); font-size: 13px; }
+
+/* v5.13: next steps read like action items */
+.asc-next.has-check > input[type="checkbox"] { width: 20px; height: 20px; margin: 2px; align-self: start; accent-color: var(--blue); cursor: pointer; }
+.asc-next-text { color: var(--text); font-weight: 600; cursor: pointer; }
+strong.asc-next-text { cursor: default; }
+.asc-next-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: var(--font-size-sm); }
+.asc-next-who .asc-next-why { font-size: var(--font-size-sm); }
+
+/* v5.13: manual time rows; follow-up switch; Type switch in the header */
+.asc-time { display: flex; flex-direction: column; gap: 10px; }
+.asc-time-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.asc-time-foot .asc-ix-status { margin: 0; }
+.btn-text.is-danger { color: var(--red-text); }
+.asc-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; color: var(--text); position: relative; }
+.asc-switch input { position: absolute; opacity: 0; width: 40px; height: 24px; margin: 0; cursor: pointer; z-index: 1; }
+.asc-switch-track { width: 40px; height: 24px; border-radius: 999px; background: var(--border-control); position: relative; transition: background var(--ease); flex: none; }
+.asc-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--white); transition: transform var(--ease); box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+.asc-switch input:checked + .asc-switch-track { background: var(--blue); }
+.asc-switch input:checked + .asc-switch-track::after { transform: translateX(16px); }
+.asc-switch input:focus-visible + .asc-switch-track { outline: 2px solid var(--focus-ring, var(--blue)); outline-offset: 2px; }
+@media (forced-colors: active) { .asc-switch-track { border: 1px solid ButtonText; } .asc-switch input:checked + .asc-switch-track { background: Highlight; } .asc-switch-track::after { background: ButtonText; } }
+.asc-follow-fields { margin-top: 12px; }
+.asc-follow-when { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.asc-type-switch .segmented { margin: 0; }
+/* v5.13: the row's actions take the place of its flags while showing, so "+3 more" never sits under the buttons */
+.tr.is-row:has(.row-acts):hover .asc-flag-chips, .tr.is-row:has(.row-acts):focus-within .asc-flag-chips { visibility: hidden; }
+.tr.is-row:has(.row-acts) .row-acts { background: var(--smoke); padding-left: 12px; }
+@media (hover: none), (max-width: 760px) { .tr.is-row:has(.row-acts):hover .asc-flag-chips, .tr.is-row:has(.row-acts):focus-within .asc-flag-chips { visibility: visible; } .tr.is-row:has(.row-acts) .row-acts { background: none; padding-left: 0; } }
+.asc-type-switch .seg { white-space: nowrap; }

@@ -62,14 +62,17 @@ function Result({ r, labels, pops, onPick, idx }) {
 
 // need/intakeAge seed the filters; needs (optional) lets the coordinator switch which need they're searching for.
 // near (a ZIP from intake) starts the list sorted by distance from where the person is.
-export function ProviderSearchModal({ need, intakeAge, coverage, needs, near, consent, onPick, onClose }) {
+// v5.13: `directory` is the Provider Directory at the top of Client Needs: the same search, titled for it, and Refer Here
+// needs to know which need it's for (the referral adds that need when it isn't there yet).
+export function ProviderSearchModal({ need, intakeAge, coverage, needs, near, consent, onPick, onClose, directory }) {
   const { query, directory: dir } = useProviderDirectory();
   const [forNeed, setForNeed] = useState(need || '');
   const [f, setF] = useState(() => ({ ...filtersFor(need, intakeAge), area: near || '' }));
   const [shown, setShown] = useState(PAGE);
   const [other, setOther] = useState('');
+  const [needErr, setNeedErr] = useState(false);
   const set = (k) => (v) => { setF({ ...f, [k]: v }); setShown(PAGE); };
-  const pickNeed = (n) => { setForNeed(n); setF({ ...filtersFor(n, intakeAge), area: f.area }); setShown(PAGE); };
+  const pickNeed = (n) => { setForNeed(n); setNeedErr(false); setF({ ...filtersFor(n, intakeAge), area: f.area }); setShown(PAGE); };
   const meta = useMemo(() => {
     if (!dir) return null;
     const labels = {}, cats = {}, pops = {};
@@ -83,19 +86,22 @@ export function ProviderSearchModal({ need, intakeAge, coverage, needs, near, co
   const sortNote = place ? ', nearest to ' + place.label + ' first' : f.area.trim() ? ' with “' + f.area.trim() + '” in the address. Enter a ZIP to sort by distance instead' : '';
   // v5.7: without onPick it's for looking only (Find a Provider at the top of Needs on Intake): no Refer Here.
   const browse = !onPick;
-  const pick = (ref) => { onPick(ref, forNeed); onClose(); };
+  const pick = (ref) => {
+    if (directory && !forNeed) { setNeedErr(true); const el = document.getElementById('pr-need'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } return; }
+    onPick(ref, forNeed); onClose();
+  };
   const crisis = dir ? dir.hotlines.filter((h) => ['resolve-line', '988', 'pathway-line'].indexOf(h.id) >= 0) : [];
   return (
-    <Modal id="asc-providers" sheet title="Find a Provider" icon="search" intro={browse ? 'Behavioral health providers in and around Allegheny County. To refer someone, use Find a Provider on what you did for their need.' : 'Behavioral health providers in and around Allegheny County. Confirm openings and eligibility with the provider before you refer.'} onClose={onClose}>
+    <Modal id="asc-providers" sheet title={directory ? 'Provider Directory' : 'Find a Provider'} icon="search" intro={directory ? 'Behavioral health providers in and around Allegheny County. Pick which need it’s for, then Refer Here; the need is added if it isn’t there yet.' : browse ? 'Behavioral health providers in and around Allegheny County. To refer someone, use Find a Provider on what you did for their need.' : 'Behavioral health providers in and around Allegheny County. Confirm openings and eligibility with the provider before you refer.'} onClose={onClose}>
       <Loaded query={query} what="the provider directory">{() => (
         <div className="asc-pr-wrap">
           {crisis.length > 0 && <p className="asc-pr-crisis"><Icon name="alert" size={15} /><span><strong>In crisis?</strong> {crisis.map((h) => (h.id === '988' ? 'Call or text 988' : h.name + ' ' + h.phone)).join(' · ')}</span></p>}
           <form className="asc-pr-filters" role="search" aria-label="Filter providers" onSubmit={(e) => e.preventDefault()}>
             {needs && needs.length > 0 && (
               <div className="field"><label htmlFor="pr-need">For which need</label>
-                <select className="select" id="pr-need" value={forNeed} onChange={(e) => pickNeed(e.target.value)}>
-                  <option value="">Any need</option>{needs.map((n) => <option key={n}>{n}</option>)}
-                </select></div>
+                <select className="select" id="pr-need" value={forNeed} aria-invalid={needErr || undefined} aria-describedby={needErr ? 'pr-need-err' : undefined} onChange={(e) => pickNeed(e.target.value)}>
+                  <option value="">{directory ? 'Choose a need' : 'Any need'}</option>{needs.map((n) => <option key={n}>{n}</option>)}
+                </select>{needErr && <span className="field-error" id="pr-need-err" role="alert">Pick which need this referral is for.</span>}</div>
             )}
             <div className="field"><label htmlFor="pr-service">Type of care</label>
               <select className="select" id="pr-service" value={f.service || (f.category ? 'cat:' + f.category : '')}

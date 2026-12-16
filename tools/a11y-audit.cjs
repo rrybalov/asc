@@ -151,9 +151,10 @@ const FOCUS = async (p, max = 60) => {
   });
   await audit('intake find them, more fields', async () => { await p.click('text=More Fields'); await p.fill('#i-last', 'Graham'); await p.click('#i-search'); await p.waitForTimeout(600); });
   await audit('intake demographics open', async () => { await p.click('text=Show Demographics').catch(() => {}); });
-  await audit('intake in person', async () => { await p.selectOption('.client-head #asc-type', 'person'); await p.waitForSelector('#asc-site'); });
-  await audit('wrap up', async () => { await p.selectOption('.client-head #asc-type', 'phone'); await p.keyboard.press('Alt+Digit2'); await p.waitForSelector('#h-wneeds'); });
-  await audit('wrap up time by service', async () => { await p.locator('li.asc-time [role="group"]').first().getByRole('button', { name: 'Under 15 min' }).click(); await p.waitForTimeout(300); });
+  await audit('intake in person', async () => { await p.locator('.client-head #asc-type').getByRole('button', { name: 'In-person' }).click(); await p.waitForSelector('#asc-site'); });
+  await audit('wrap up', async () => { await p.locator('.client-head #asc-type').getByRole('button', { name: 'Phone' }).click(); await p.keyboard.press('Alt+Digit2'); await p.waitForSelector('#h-wneeds'); });
+  await audit('wrap up time by service', async () => { await p.click('#asc-time-add'); await p.waitForTimeout(300); await p.locator('li.asc-time select[id$="-svc"]').first().selectOption('Benefit Assistance'); await p.waitForTimeout(300); await p.locator('li.asc-time [role="group"]').first().getByRole('button', { name: 'Under 15 min' }).click(); await p.waitForTimeout(300); });
+  await audit('wrap up follow-up on', async () => { await p.click('#asc-fsched'); await p.waitForTimeout(300); });
   await audit('call dropped dialog', async () => { await p.click('text=Call Dropped'); await p.waitForSelector('.modal'); await p.click('text=Close as Abandoned'); });
   await audit('urgent dialog', async () => { await p.keyboard.press('Escape'); await p.click('text=Urgent Routing'); await p.waitForSelector('.modal'); });
   await audit('closed contact', async () => { await p.keyboard.press('Escape'); await p.click('.asc-foot .btn-primary'); await p.waitForSelector('.asc-closed'); });

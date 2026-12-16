@@ -2,7 +2,7 @@
 // follow-ups, and contact history. Like backend.js, these run in the browser's sample-data source and in
 // tools/mock-api.mjs. docs/API.md describes the endpoints.
 import { NotFound, BadRequest, Forbidden, summary, fullRecord, newId, createNote } from './backend.js';
-import { followUpPlan, clientFlags, isConcern, PH_V55, timeRows, timeFromHelp, LEGACY_SERVICE, serviceCode, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
+import { followUpPlan, followUpItem, timeByService, clientFlags, isConcern, PH_V55, timeRows, timeFromHelp, LEGACY_SERVICE, serviceCode, ABANDON_REASONS, SCREENING, totals, plural, summaryNote, isSummaryNote, LEGACY, OPEN, CRISIS, SUPERVISOR, addBusinessDays, dayOf, shown, DISCHARGE_REASONS, ageGroupFor, blankReach, blankDemo, REACH_FIELDS, DEMO_FIELDS, ACTION_STATUS, CLOSED_STATUS, ATTEMPT_RESULTS, REFERRAL_STATUS, REFERRAL_SOURCES, MIN_RANGES, unitsFor, weekday } from './asc.js';
 const DISCHARGE_REASONS_SET = new Set(DISCHARGE_REASONS);
 import { describePatch, appendLog, backfillLog } from './asc-log.js';
 import { ASC_ENROLLMENT } from './asc-seed.js';
@@ -12,8 +12,13 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); if (db.ascV513 !== 1) migrateV513(db); };
 
+// v5.13: urgency is Routine or Urgent; a need marked Crisis becomes Urgent.
+function migrateV513(db) {
+  db.ascV513 = 1;
+  (db.contacts || []).forEach((k) => (k.needs || []).forEach((n) => { if (n.urg === 'Crisis') n.urg = 'Urgent'; }));
+}
 // v5.12: the placeholder service types move to the real service strings. Time logged under two placeholders that
 // now share a string is added together.
 function migrateV512(db) {
@@ -256,7 +261,7 @@ export function createContact(db, body = {}) {
     fresh: true, direction: body.direction === 'out' ? 'out' : 'in', purpose: null,
     reach: blankReach(), demo: blankDemo(), identifiedIn: null,
     screening: { mh: null, ph: null, house: null, food: null, su: null },
-    needs: [], interactions: [], time: [], followUp: { ok: null, how: 'Phone call', time: '' }, onsite: { idCheck: null, consentSigned: '', docs: [] },
+    needs: [], interactions: [], time: [], followUp: { ok: null, how: 'Phone call', time: '', date: '', note: '' }, onsite: { idCheck: null, consentSigned: '', docs: [] },
     notes: [], actions: [], links: [], urgent: null, abandoned: null, correction: null, corrections: [], log: [], reminderId: null, createdAt: new Date().toISOString()
   };
   appendLog(k, [{ key: 'start', text: channel === 'person' ? 'Started an in-person visit at ' + k.site : k.direction === 'out' ? 'Started an outreach call' : 'Started a phone call' }], db.userId);
@@ -307,33 +312,38 @@ export function createContact(db, body = {}) {
   return full(db, k);
 }
 
-// Creates, updates or removes the two automatic follow-ups so they match the contact's follow-up answer.
-// Returns the client action items it changed.
+// v5.13: a follow-up is scheduled or not. When it is, one action item for the coordinator on the date they picked,
+// kept in step with the date and note; when it's turned off, that item goes (unless it's done). The 7-day and 90-day
+// items made before v5.13 are left as they are. An anonymous contact keeps the item on the contact.
 function syncFollowUps(db, k) {
   const changed = [], removed = [];
-  const autos = k.links.filter((l) => l.auto);
-  const wanted = k.clientId && k.followUp.ok === 'Yes';
-  if (!wanted) {
-    autos.forEach((l) => {
-      const i = db.actions.findIndex((a) => a.id === l.actionId);
-      if (i >= 0 && !db.actions[i].done) { db.actions.splice(i, 1); removed.push(l.actionId); }
-    });
-    k.links = k.links.filter((l) => !l.auto || !removed.includes(l.actionId));
+  const f = k.followUp || {};
+  const on = f.ok === 'Yes' && /^\d{4}-\d{2}-\d{2}$/.test(f.date || '');
+  if (!k.clientId) {
+    const i = k.actions.findIndex((a) => a.auto === 'scheduled');
+    const want = on ? followUpItem(k, k.anon && k.anon.name) : null;
+    if (!want) { if (i >= 0 && !k.actions[i].done) k.actions.splice(i, 1); }
+    else if (i >= 0) { if (!k.actions[i].done) Object.assign(k.actions[i], { text: want.text, due: want.due }); }
+    else k.actions.unshift({ id: newId('ka'), text: want.text, assignee: k.staff, due: want.due, done: false, edited: false, auto: 'scheduled' });
+    return { changed, removed };
+  }
+  const link = k.links.find((l) => l.auto === 'scheduled');
+  const existing = link && db.actions.find((a) => a.id === link.actionId);
+  if (!on) {
+    if (existing && !existing.done) { db.actions.splice(db.actions.indexOf(existing), 1); removed.push(existing.id); }
+    if (link) k.links = k.links.filter((l) => l !== link);
     return { changed, removed };
   }
   const c = findClient(db, k.clientId);
   const guardian = c.guardian && k.intake.caller === 'Parent or guardian' ? c.guardian.name.split(' ')[0] : c.first;
-  followUpPlan(k, guardian).forEach((p) => {
-    const link = autos.find((l) => l.auto === p.key);
-    const existing = link && db.actions.find((a) => a.id === link.actionId);
-    if (existing) {
-      if (!existing.done && (existing.text !== p.text)) { existing.text = p.text; changed.push(existing); }
-      return;
-    }
-    const a = { id: newId('a'), clientId: c.id, tag: 'ASC', text: p.text, assignee: k.staff, due: p.due, done: false, edited: false };
-    db.actions.unshift(a); changed.push(a);
-    k.links.push({ actionId: a.id, ixId: null, auto: p.key });
-  });
+  const want = followUpItem(k, guardian);
+  if (existing) {
+    if (!existing.done && (existing.text !== want.text || existing.due !== want.due)) { existing.text = want.text; existing.due = want.due; changed.push(existing); }
+    return { changed, removed };
+  }
+  const a = { id: newId('a'), clientId: c.id, tag: 'ASC', text: want.text, assignee: k.staff, due: want.due, done: false, edited: false };
+  db.actions.unshift(a); changed.push(a);
+  if (link) link.actionId = a.id; else k.links.push({ actionId: a.id, ixId: null, auto: 'scheduled' });
   return { changed, removed };
 }
 
@@ -360,7 +370,7 @@ const cleanReferral = (r) => (!r || typeof r !== 'object' || !text(r.name, 200) 
 // v5.11: time for one service string on a contact.
 const cleanTime = (t) => {
   const range = MIN_RANGES[t.range] || t.range === 'custom' ? t.range : '';
-  return { id: text(t.id, 60), service: text(t.service, 160), range, min: MIN_RANGES[range] ? String(MIN_RANGES[range].min) : cleanMin(t.min), place: text(t.place, 120) };
+  return { id: text(t.id, 60), service: text(t.service, 160), subtype: text(t.subtype, 160), range, min: MIN_RANGES[range] ? String(MIN_RANGES[range].min) : cleanMin(t.min), place: text(t.place, 120) };
 };
 const cleanIx = (x) => {
   const range = MIN_RANGES[x.range] || x.range === 'custom' ? x.range : '';
@@ -970,14 +980,16 @@ export function stateReport(db, period) {
     const clientProblems = [];
     if (!c.dob) clientProblems.push('Date of birth missing');
     if (!c.gender) clientProblems.push('Gender missing');
-    // v5.11: one row for each service string on the contact, its minutes combined across needs.
-    const time = timeRows(k);
+    // v5.11: one row for each service string on the contact, its minutes combined across needs (v5.13: and across the
+    // rows logged under it).
+    const time = timeByService(k);
     if (!time.length) rows.push({ id: k.id + '-none', contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: '', date: isoDay(dayOf(k.startedAt)), units: 0, place: '', coordinator: staffLabel(db, k.staff), problems: ['No time logged'].concat(clientProblems) });
     time.forEach((x) => {
       const problems = clientProblems.slice();
       const units = unitsFor(x.min);
       if (!units) problems.push('Minutes missing');
       if (!x.place) problems.push('Place of service missing');
+      if (x.missing) problems.push('Subtype or time missing on a row');
       const code = serviceCode(x.service);
       if (code === '[TBD]') problems.push('Service code not set for “' + shown(x.service) + '”');
       rows.push({ id: k.id + '-' + x.id, contactId: k.id, ref: k.ref, clientId: c.id, clientName: clientName(c), mci: c.mci, code: code === '[TBD]' ? '' : code, date: isoDay(dayOf(k.startedAt)), units, place: shown(x.place), coordinator: staffLabel(db, k.staff), problems });

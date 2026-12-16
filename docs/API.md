@@ -195,6 +195,17 @@ A supervisor's close-out requests are added in the app from `GET /asc/closeouts`
 
 **No call length.** The summary note's first line has the start time only. Nothing measures a call's length yet: no Cisco connection, and the start and close times are only when the screen was opened and closed. Interaction time ranges, which the coordinator picks for state units, are unchanged.
 
+### ASC v5.13: services by hand, a simple follow-up
+
+**`Contact.time[]`** is `{ id, service, subtype, range, min, place }`, added by hand in Wrap Up.
+- `subtype` is required when the service string has subtypes.
+- Rows under one service string are combined for the state report: minutes added up, then units.
+- `Interaction.type` and `subtype` are no longer set on new help.
+
+**`Contact.followUp`** adds `date` (YYYY-MM-DD) and `note`. `ok: 'Yes'` with a date means a follow-up is scheduled: one action item for the coordinator on that date, linked with `auto: 'scheduled'` (or kept in `Contact.actions` while anonymous). Turning it off removes the item unless it's done. `how` and `time` are kept only for older contacts.
+
+**Need `urg`** is `Routine` or `Urgent`. Older `Crisis` needs are upgraded to `Urgent`.
+
 ### ASC v5.12: service strings and subtypes
 
 **`Interaction.type`** is one of six service strings:
