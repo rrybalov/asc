@@ -74,7 +74,7 @@ function FindPerson({ k, edit, onNew, openModal }) {
         <Field id="i-first" label="First name" value={form.first} onChange={set('first')} autoComplete="off" />
         <Field id="i-last" label="Last name" value={form.last} onChange={set('last')} autoComplete="off" />
         <Field id="i-dob" label="Date of birth" value={form.dob} onChange={set('dob')} type="date" />
-        <Field id="i-other" label="Phone or event ID" value={form.other} onChange={set('other')} autoComplete="off" placeholder="412-555-0142 or EV-26-000142" />
+        <Field id="i-other" label="Phone or event ID" value={form.other} onChange={set('other')} autoComplete="off" placeholder="412-555-0142" />
       </div>
       {more && (
         <fieldset className="form-grid asc-find-grid" id="asc-find-more">
@@ -325,7 +325,8 @@ export function ClientSection({ k, edit, openModal, open }) {
       <FindPerson k={k} edit={edit} onNew={setNewFrom} openModal={openModal} />
       <section className="asc-card asc-stay" aria-labelledby="h-stay">
         <h4 className="section-label" id="h-stay"><Icon name="user" size={18} />Or stay anonymous</h4>
-        <div className="asc-ref"><span>Their reference number</span><strong className="mono">{k.ref}</strong></div>
+        {/* Three-column trial: the reference number is already in the header as the Event ID, so it isn't repeated here */}
+        <p className="asc-hint">Keep going without a name. The Event ID is their reference.</p>
         <button type="button" className="btn-outline" onClick={stay}>Stay Anonymous</button>
       </section>
     </div>

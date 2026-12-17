@@ -8,6 +8,7 @@ Each version is kept on an `archive/` branch. See "Versions and rolling back" in
 - In the card: left column for who’s calling, who the client is, and contact info and demographics; center column for Quality of Life Assessment, Client Needs and healthcare coverage; right column for call notes, case notes and action items (always open, sticks while the form scrolls).
 - Wraps by the card’s own width: three columns from about 1080px of card, left and center stacked beside the notes under that, one column under 760px with the pinned Call Notes button.
 - Saves in its own storage (ascx3), apart from every numbered version.
+- Round 2: consent and enrollment, and how they found us, move into the center column (after coverage); the band above the card is gone. The progress chips sit in the step-tab bar, which pins while the form scrolls; the "3 left · Wrap Up" tag is removed. Safety is one line. Find them and Or stay anonymous sit side by side in the left column (the anonymous box drops the repeated reference number; it's the Event ID in the header).
 
 ## v5.13: Simpler next steps, Contact Content, services by hand, a simple follow-up (the live version)
 

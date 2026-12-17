@@ -2,7 +2,8 @@
 // the two tabs (Intake, Wrap Up), and the case notes and action items panel on the right. No running clock (v5):
 // the start time is shown, and a contact that ends early closes from the top bar.
 import { CallNotes, NotesJump, notesTitle, takesNotes } from './CallNotes.jsx';
-import { ConsentStrip, Found } from './Intake.jsx';
+import { ProgressChips } from './Flow.jsx';
+import { PrivacyBanner } from './Summary.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
@@ -56,21 +57,6 @@ function SitePicker({ k, edit }) {
       <datalist id="asc-site-list">{names.map((n) => <option key={n} value={n} />)}</datalist>
       <span className="sr-only" id="asc-site-hint">The provider where this conversation took place. Needed to close.</span>
     </>
-  );
-}
-
-// Three-column trial: the band above the card. Consent and enrollment, and how they found us, side by side. Read-only
-// once the contact is closed (unless it's being corrected).
-function TopBand({ k, edit }) {
-  const locked = k.status === 'closed' && !k.correction;
-  return (
-    <section className="x3-top" aria-label="Consent and how they found us">
-      <fieldset className="x3-top-in" disabled={locked}>
-        <legend className="sr-only">Consent, enrollment and how they found us</legend>
-        <ConsentStrip k={k} edit={edit} />
-        <Found k={k} edit={edit} />
-      </fieldset>
-    </section>
   );
 }
 
@@ -141,6 +127,15 @@ export function ContactPage({ route }) {
   // A contact left untouched (started by mistake, or the caller hung up before anything was said) is removed when
   // you leave it, so half-started events don't pile up as "In progress".
   const live = useRef(null);
+  // Three-column trial: the notes column pins just under the step bar, whatever height the bar wraps to.
+  const cardRef = useRef(null), barRef = useRef(null);
+  useEffect(() => {
+    const bar = barRef.current, card = cardRef.current;
+    if (!bar || !card || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => card.style.setProperty('--x3-bar-h', Math.round(bar.getBoundingClientRect().height) + 'px'));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [k ? k.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
   live.current = k && contact ? { id: k.id, fresh: !!contact.fresh && editor.status === 'saved' } : null;
   useEffect(() => () => {
     const c = live.current;
@@ -170,9 +165,9 @@ export function ContactPage({ route }) {
           <span className="crumb" aria-current="page">{k.ref}</span>
         </nav>
         <ContactHead k={k} status={editor.status} retry={editor.flush} edit={editor.edit} />
-        {/* Three-column trial: consent and how they found us stay at the top, with the contact's type and IDs */}
-        <TopBand k={k} edit={editor.edit} />
-        <section className="card x3-card">
+        <section className="card x3-card" ref={cardRef}>
+          {/* Three-column trial: the step tabs and the progress chips share one bar, pinned while the form scrolls */}
+          <div className="x3-bar" ref={barRef}>
           <div className="tabs-wrap">
             <nav className="tabs asc-tabs" aria-label="Contact steps">
               {STEPS.map(([id, label], i) => (
@@ -182,6 +177,9 @@ export function ContactPage({ route }) {
                 </Link>
               ))}
             </nav>
+            {step === 'intake' && <ProgressChips k={k} />}
+          </div>
+          {step === 'intake' && <PrivacyBanner k={k} guardianConfirmed={!!(k.intake.callerConfirmed && k.intake.callerConfirmed !== 'Someone else')} compact />}
           </div>
           {k.correction && <CorrectionBar k={k} flush={editor.flush} />}
           {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (

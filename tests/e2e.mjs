@@ -1012,7 +1012,7 @@ async function run(mode) {
     check('it has an event ID; the Call Log ID is typed in the header, and starts blank', /^EV-26-\d{6}$/.test(k.ref) && (await text('.client-head')).includes(k.ref) && k.logId === '' && (await count('.client-head #asc-logid')) === 1 && (await pg.inputValue('#asc-logid')) === '');
     check('two tabs: Contact Content and Wrap Up (v5.13)', (await pg.locator('.asc-step').allInnerTexts()).map((t) => t.replace(/\d/g, '').trim()).join('|') === 'Contact Content|Wrap Up');
     check('no call chip or clock in the top bar; the type is with the IDs, as a select (v5.11)', (await count('.asc-live')) === 0 && (await typeIs()) === 'phone' && (await count('.client-head #asc-type select')) === 0 && (await count('.asc-channel .asc-live-change')) === 0);
-    check('a pinned progress bar: what’s done and what’s left', (await pg.locator('.asc-progress .asc-prog').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|') === 'Call Log ID|Safety|Caller|Client|Needs|Consent' && (await text('.asc-prog-next')).includes('left'));
+    check('a pinned progress bar: what’s done and what’s left', (await pg.locator('.asc-progress .asc-prog').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|') === 'Call Log ID|Safety|Caller|Client|Needs|Consent' && (await count('.asc-prog-next')) === 0 && (await count('.x3-bar .asc-progress')) === 1);
     check('the header: IDs, who, and the event status', (await count('.client-head .tag')) === 1 && (await text('.client-head .status')) === 'In progress' && !(await text('.client-head')).includes('saved'));
     check('History is hidden until there is history', (await count('.topbar button:has-text("History")')) === 0);
     check('no Returning Caller button: one search finds them', (await count('#asc-btn-look')) === 0 && (await count('#i-other')) === 1 && (await text('label[for="i-other"]')) === 'Phone or event ID');
@@ -1096,7 +1096,7 @@ async function run(mode) {
     check('his earlier events, each ID opening in a new tab, with its status', (await count('.asc-panel-summary .asc-summary-events li')) === 2 && (await pg.locator('.asc-panel-summary .asc-summary-events a').first().getAttribute('target')) === '_blank' && (await count('.asc-panel-summary .asc-summary-events .status')) === 2);
     check('his summary is in the panel beside the form, with what’s still open', (await text('.asc-panel-summary')).includes('Still open') && (await text('.asc-panel-summary')).includes('When Maria calls back'));
     check('a need already on this call isn’t offered again', (await count('.asc-continue')) === 0);
-    check('“don’t share” is pinned with the progress bar, so it stays in view', (await count('.asc-sticky .asc-privacy')) === 1 && (await count('.asc-privacy')) === 1);
+    check('“don’t share” is pinned with the progress bar, so it stays in view', (await count('.x3-bar .asc-privacy')) === 1 && (await count('.asc-privacy')) === 1);
     await opt('h-cconf', 'Yes, Maria Ruiz').click(); await pg.waitForTimeout(300);
     check('confirming the guardian on file lifts it', (await count('.asc-privacy')) === 0);
     check('the header shows him', (await text('.client-head h1')) === 'Jayden Ruiz' && (await text('.topbar')).includes('Jayden Ruiz'));
@@ -1153,8 +1153,8 @@ async function run(mode) {
     await pg.locator('.asc-step[href$="/intake"]').click(); await pg.waitForSelector('#h-needs');
     check('back on Contact Content, both finished needs are folded to one line, with no time on them', (await count('.asc-need-card.is-folded')) === 2 && (await text('.asc-need-fold')).includes('Still open') && !/\d+ min/.test(await text('.asc-need-fold')));
     check('each need is finished on its card, with an outcome filled in from the help', (await pg.inputValue('#out-' + (await contactOf(kid)).needs[0].id)) === 'Still open' && (await pg.inputValue('#out-' + (await contactOf(kid)).needs[1].id)) === 'Connected');
-    check('Intake is done once every need is', (await count('.asc-step-num.is-done')) === 1 && (await text('.asc-prog-next')).includes('Ready'));
-    await pg.locator('.asc-prog-next').click();
+    check('Intake is done once every need is', (await count('.asc-step-num.is-done')) === 1 && (await count('.asc-prog-next')) === 0);
+    await pg.click('.asc-step[href$="/wrap-up"]');
     await pg.waitForSelector('#h-follow');
     // v5.13: a follow-up is scheduled or not, with a date and an optional note
     check('follow-up is a switch, off to start, with no permission question', !(await pg.locator('#asc-fsched').isChecked()) && (await pg.getAttribute('#asc-fsched', 'role')) === 'switch' && (await count('#asc-fdate')) === 0 && !(await text('section[aria-labelledby="h-follow"]')).includes('OK if we follow up'));
@@ -1193,14 +1193,14 @@ async function run(mode) {
     check('short outcome names', (await sel1.locator('option').allInnerTexts()).join() === 'Choose an outcome,Still open,Info given,Connected,Handed off,Sent to crisis,Couldn’t help,Declined');
     await sel1.selectOption(''); await pg.waitForTimeout(400);
     check('clearing one keeps it clear', (await sel1.inputValue()) === '');
-    await pg.locator('.asc-prog-next').click(); await pg.waitForSelector('#h-wneeds');
+    await pg.click('.asc-step[href$="/wrap-up"]'); await pg.waitForSelector('#h-wneeds');
     check('a need with no outcome is listed as missing, but closing isn’t blocked', (await text('.asc-foot')).includes('You can still close') && (await text('.asc-review')).includes('No outcome yet')
       && (await text('.asc-checks')).includes('No outcome for') && !(await pg.locator('.asc-foot .btn-primary').isDisabled()));
     await pg.locator('.asc-review > li', { hasText: 'No outcome yet' }).getByRole('button', { name: /^Change/ }).click();
     await pg.waitForTimeout(300);
     check('and Change lands on that outcome', (await pg.evaluate(() => document.activeElement.id)) === 'out-' + kk.needs[1].id);
     await sel1.selectOption('Connected');
-    await pg.locator('.asc-prog-next').click(); await pg.waitForSelector('#h-wneeds');
+    await pg.click('.asc-step[href$="/wrap-up"]'); await pg.waitForSelector('#h-wneeds');
     await btn('Close Contact', true).click();
     await pg.waitForSelector('.asc-closed');
     const k = await contactOf(kid);
@@ -1271,7 +1271,7 @@ async function run(mode) {
     await pg.fill('#asc-site', 'Mercy Behavioral Health'); await pg.waitForTimeout(500);
     await (await openNeed(k.needs[0].id)).selectOption('Info given'); await (await openNeed(k.needs[1].id)).selectOption('Handed off');
     await pg.waitForTimeout(400);
-    await pg.locator('.asc-prog-next').click(); await pg.waitForSelector('#h-wneeds');
+    await pg.click('.asc-step[href$="/wrap-up"]'); await pg.waitForSelector('#h-wneeds');
     await btn('Close Contact', true).click();
     await pg.waitForSelector('.asc-closed');
     const closed = await contactOf(id);
