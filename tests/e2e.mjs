@@ -2365,6 +2365,16 @@ async function run(mode) {
     check('the step bar pins flush under the header, with no gap above it', Math.abs((await pg.evaluate(() => document.querySelector('.x3-bar').getBoundingClientRect().top)) - main) <= 1);
   });
 
+  await part('v5.14.2: the anonymous box explains itself behind an info button', async () => {
+    await pg.setViewportSize({ width: 1366, height: 768 });
+    await go('#home'); await pg.getByRole('button', { name: 'New Contact' }).first().click(); await pg.waitForSelector('.asc-stay');
+    check('no explanation line in the box', (await pg.locator('.asc-stay > .asc-hint').count()) === 0 && (await text('.asc-stay')).includes('Or stay anonymous'));
+    await pg.click('.asc-stay .infotip-btn');
+    check('the info button shows it', await pg.locator('.asc-stay .infotip-pop').isVisible() && (await text('.asc-stay .infotip-pop')).includes('The Event ID is their reference'));
+    await pg.mouse.click(5, 400); await pg.waitForTimeout(100);
+    check('a click elsewhere hides it', await pg.locator('.asc-stay .infotip-pop').isHidden());
+  });
+
   await part('Accessibility', async () => {
     const bad = [];
     // Extra states to audit: the address dialog with a row open, the history with a card open, and its table.
