@@ -145,7 +145,7 @@ function CallerFields({ i, set }) {
 
 // Consent from the caller or client to share the client's information with the providers and programs ASC
 // refers them to. Captured with who gave it; when it's missing, referrals are flagged.
-function Consent({ k, edit }) {
+export function Consent({ k, edit }) {
   const i = k.intake;
   const caller = i.caller && i.caller !== 'The client';
   const on = i.consent === 'Yes';
@@ -194,6 +194,69 @@ function Consent({ k, edit }) {
             )}
       </div>
     </Section>
+  );
+}
+
+// Three-column trial: consent and enrollment, compact, for the band above the card. Same answers and ids as Consent;
+// the explanations are cut to one line each so the band stays one strip tall.
+export function ConsentStrip({ k, edit }) {
+  const i = k.intake;
+  const caller = i.caller && i.caller !== 'The client';
+  const on = i.consent === 'Yes';
+  const by = i.consentBy || (caller ? 'Caller' : 'Client');
+  const asc = k.client && k.client.asc;
+  const optedBefore = !!(asc && asc.optInAt && asc.optInContactId !== k.id);
+  return (
+    <section className="asc-section x3-strip" aria-labelledby="h-consent">
+      <h2 className="section-label" id="h-consent" tabIndex={-1}><Icon name="shield" size={18} />Consent and enrollment</h2>
+      <div className="x3-strip-row">
+        {i.consentOnFile ? (
+          <div className="asc-onfile">
+            <Icon name="checkSmall" size={16} />
+            <span><strong>On file</strong> since {usDate(i.consentOnFile)}.</span>
+            <button type="button" className="btn-text is-small" onClick={() => edit({ intake: { consent: null, consentBy: '' } }, { now: true })}>They Withdrew It</button>
+          </div>
+        ) : (
+          <>
+            <label className="check-row asc-consent" title="They agree that ASC can share the client’s information with the providers and programs we refer them to.">
+              <input type="checkbox" id="asc-consent" checked={on} aria-describedby="x3-consent-hint" onChange={(e) => edit({ intake: e.target.checked ? { consent: 'Yes', consentBy: by } : { consent: null, consentBy: '' } }, { now: true })} />
+              Consent to share captured
+            </label>
+            {on && caller && (
+              <div className="asc-consent-by">
+                <span className="field-label" id="h-consent-by">Given by</span>
+                <Options small required labelId="h-consent-by" value={by} options={[{ value: 'Client', label: 'The client' }, { value: 'Caller', label: 'The caller' + (callerName(i) ? ', ' + callerName(i) : '') }]} onChange={(v) => edit({ intake: { consentBy: v } }, { now: true })} />
+              </div>
+            )}
+            <span className="asc-hint" id="x3-consent-hint">{on ? (i.consentAt ? 'Captured ' + usDate(i.consentAt) + ' at ' + clockTime(i.consentAt) + '.' : 'Captured.') : 'Without it, give a provider’s number but don’t share their details.'}</span>
+          </>
+        )}
+      </div>
+      <div className="x3-strip-row">
+        {!k.clientId ? <span className="asc-hint">Enrollment: find the client first. Until they opt in, they’re Unconfirmed.</span>
+          : optedBefore ? <span className="asc-hint is-icon"><Icon name="checkSmall" size={14} />{k.client.first} opted in on {usDate(asc.optInAt)}.</span>
+            : (
+              <label className="check-row asc-consent">
+                <input type="checkbox" id="asc-optin" checked={i.optIn === 'Yes'} onChange={(e) => edit({ intake: { optIn: e.target.checked ? 'Yes' : null } }, { now: true })} />
+                {k.client.first} opted in to ASC
+              </label>
+            )}
+      </div>
+    </section>
+  );
+}
+
+// Three-column trial: how they found us, for the band above the card.
+export function Found({ k, edit }) {
+  const i = k.intake;
+  const set = (key, now) => (v) => edit({ intake: { [key]: v } }, now ? { now: true } : undefined);
+  if (!needsFound(k)) return null;
+  return (
+    <section className="asc-section x3-strip" aria-labelledby="h-found">
+      <h2 className="section-label" id="h-found" tabIndex={-1}><Icon name="search" size={18} />How they found us</h2>
+      <Options small labelId="h-found" value={i.found} options={FOUND} onChange={set('found', true)} />
+      {i.found && <Detail id="asc-found-detail" spec={FOUND_DETAIL[i.found]} value={i.foundDetail} onChange={set('foundDetail')} />}
+    </section>
   );
 }
 
@@ -392,6 +455,10 @@ export function IntakeStep({ k, edit, openModal, next }) {
         </div>
       )}
 
+      {/* Three-column trial: who (left) and what they need (center). The right column, notes and action items, is
+          laid out by the contact page, and consent and how they found us sit in the band above the card. */}
+      <div className="x3-cols">
+      <div className="x3-col x3-left" role="group" aria-label="Who’s calling and who the client is">
       <Section id="h-who" title={k.direction === 'out' ? 'Who you’re talking to' : 'Who’s calling'} icon="users">
         {c && c.guardian && (
           <div className="asc-confirm">
@@ -413,6 +480,8 @@ export function IntakeStep({ k, edit, openModal, next }) {
       {/* v5.5: contact info and demographics sit with who the client is, so their details are in one place */}
       <Reach k={k} edit={edit} />
 
+      </div>
+      <div className="x3-col x3-center" role="group" aria-label="Quality of life, needs and coverage">
       {/* v5.9: "What's going on" moved to Call Notes, at the top of the right panel on every step */}
       <Screening k={k} edit={edit} />
       <Needs k={k} edit={edit} openModal={openModal} open={open} />
@@ -429,14 +498,8 @@ export function IntakeStep({ k, edit, openModal, next }) {
         {i.coverage && i.coverage !== 'None' && i.coverage !== 'Doesn’t know' && <div className="form-grid is-2"><Field id="asc-cov" label="Plan (optional)" value={i.coverageDetail} onChange={set('coverageDetail')} placeholder="For example: HealthChoices through CCBH" /></div>}
       </Section>
 
-      {needsFound(k) && (
-        <Section id="h-found" title="How they found us" icon="search">
-          <Options label="How they found us" value={i.found} options={FOUND} onChange={set('found', true)} />
-          {i.found && <Detail id="asc-found-detail" spec={FOUND_DETAIL[i.found]} value={i.foundDetail} onChange={set('foundDetail')} />}
-        </Section>
-      )}
-
-      <Consent k={k} edit={edit} />
+      </div>
+      </div>
 
       {next && <div className="asc-foot"><span /><button type="button" className="btn-primary is-icon" onClick={() => navigate({ page: 'contact', id: k.id, step: next[0] })}>Next: {next[1]}<Icon name="arrowRight" /></button></div>}
     </div>

@@ -2,6 +2,13 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
+
+## Trial: three-column contact (branch exp/three-column, not a numbered version)
+- Top band, above the card: Consent and enrollment, and How they found us, in one strip.
+- In the card: left column for who’s calling, who the client is, and contact info and demographics; center column for Quality of Life Assessment, Client Needs and healthcare coverage; right column for call notes, case notes and action items (always open, sticks while the form scrolls).
+- Wraps by the card’s own width: three columns from about 1080px of card, left and center stacked beside the notes under that, one column under 760px with the pinned Call Notes button.
+- Saves in its own storage (ascx3), apart from every numbered version.
+
 ## v5.13: Simpler next steps, Contact Content, services by hand, a simple follow-up (the live version)
 
 v5.13 is the live version at the site's root. v5.12 stays on `archive/v5.12` and at `/v5.12/`. Sample data is kept as `asc513.db` and `asc513.prefs`.

@@ -2042,3 +2042,72 @@ strong.asc-next-text { cursor: default; }
 .tr.is-row:has(.row-acts) .row-acts { background: var(--smoke); padding-left: 12px; }
 @media (hover: none), (max-width: 760px) { .tr.is-row:has(.row-acts):hover .asc-flag-chips, .tr.is-row:has(.row-acts):focus-within .asc-flag-chips { visibility: visible; } .tr.is-row:has(.row-acts) .row-acts { background: none; padding-left: 0; } }
 .asc-type-switch .seg { white-space: nowrap; }
+
+/* ============================================================================================
+   Three-column trial (branch exp/three-column). The contact page: a band with consent and how they
+   found us under the header, then one card with three columns: who (left), what they need (center),
+   and notes and action items (right, kept in view as you scroll). Breakpoints follow the card's own
+   width, so the layout holds whatever the window or zoom:
+   - 1080px and up: three columns
+   - 760 to 1079px: two (who and needs stacked, notes still on the right)
+   - under 760px: one, with notes last and the pinned Call Notes button to jump back to them
+   ============================================================================================ */
+.work.is-x3 .main { padding-right: 24px; }
+.x3-top-in { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+.x3-top .asc-section { background: var(--white); border: 0; border-radius: var(--radius-xl); padding: 14px 20px 16px; box-shadow: 0 0 0 1px var(--line); gap: 8px; }
+.x3-top .asc-optin { margin-top: 4px; }
+.x3-top .asc-hint { font-size: 12px; }
+.x3-card { container: x3card / inline-size; padding-bottom: 24px; }
+.x3 { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 28%, 360px); gap: 28px; align-items: start; margin-top: 8px; }
+.x3-main { min-width: 0; }
+.x3-main > .view, .x3-main > fieldset > .view { gap: 20px; }
+.x3-cols { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); gap: 28px; align-items: start; }
+.x3-col { min-width: 0; display: flex; flex-direction: column; gap: 20px; container-type: inline-size; }
+/* Column rules: a hairline between columns instead of between every section's top */
+.x3-center { border-left: 1px solid var(--hairline); padding-left: 28px; margin-left: -1px; }
+.x3-col > .asc-section:first-child, .x3-col > .asc-section:first-of-type { border-top: 0; padding-top: 4px; }
+.x3-side { position: sticky; top: 0; max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); padding: 4px 4px 8px 24px; margin-left: -1px; }
+.x3-side .panel { flex: none; max-width: none; min-width: 0; margin: 0; padding: 0; border-radius: 0; background: none; max-height: none; overflow: visible; box-shadow: none; }
+.x3-side .panel-head > .rail-btn:first-child { display: none; }
+.x3-side .panel-head { min-height: 0; }
+.x3-side .asc-callnotes { padding-top: 0; }
+/* Two columns: who and needs stack, notes stay on the right */
+@container x3card (max-width: 1079px) {
+  .x3-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .x3-center { border-left: 0; padding-left: 0; margin-left: 0; }
+  .x3-center > .asc-section:first-child { border-top: 1px solid var(--hairline); padding-top: 20px; }
+  .x3 { grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; }
+}
+/* One column: notes come last and scroll with the page */
+@container x3card (max-width: 759px) {
+  .x3 { grid-template-columns: minmax(0, 1fr); }
+  .x3-side { position: static; max-height: none; overflow: visible; border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; margin: 0; }
+}
+/* Inside a narrow column: fields stack, the find and anonymous boxes stack, the help fields stack */
+@container (max-width: 520px) {
+  .form-grid, .form-grid.is-2, .form-grid.is-3, .form-grid.is-4 { grid-template-columns: minmax(0, 1fr); }
+  .asc-choose { grid-template-columns: minmax(0, 1fr) !important; }
+  .asc-ix-grid, .asc-ix-grid.is-2, .asc-ix-grid.is-3 { grid-template-columns: minmax(0, 1fr); }
+  .asc-find-actions { flex-wrap: wrap; }
+}
+@container (min-width: 521px) and (max-width: 700px) {
+  .form-grid.is-3, .form-grid.is-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) { .x3-side { position: static; max-height: none; } }
+/* The band: one strip, two halves */
+.x3-top-in { background: var(--white); border-radius: var(--radius-xl); box-shadow: 0 0 0 1px var(--line); padding: 12px 20px; gap: 12px 28px; }
+.x3-top .asc-section.x3-strip { background: none; box-shadow: none; border: 0; border-radius: 0; padding: 0; gap: 6px; min-width: 0; }
+.x3-top .x3-strip + .x3-strip { border-left: 1px solid var(--hairline); padding-left: 28px; }
+.x3-strip .section-label { margin: 0; font-size: 14px; }
+.x3-strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.x3-strip-row .check-row { margin: 0; }
+.x3-strip-row .asc-consent-by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.x3-strip-sep { width: 1px; height: 20px; background: var(--hairline); }
+.x3-strip .asc-hint { margin: 0; }
+.x3-strip .asc-onfile { margin: 0; }
+@container x3band (max-width: 760px) { .x3-top .x3-strip + .x3-strip { border-left: 0; padding-left: 0; border-top: 1px solid var(--hairline); padding-top: 10px; } }
+.x3-top { container: x3band / inline-size; }
+/* The side column drops under the form once the card is under 760px wide (viewport about 860px), so the pinned notes button comes in there. */
+@media (max-width: 860px) {
+  .is-x3 .asc-notes-jump { display: inline-flex; position: fixed; z-index: 20; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+}

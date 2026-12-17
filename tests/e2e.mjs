@@ -56,7 +56,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc513.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('ascx3.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -444,7 +444,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc513.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc513.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('ascx3.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('ascx3.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -768,7 +768,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc513.db', JSON.stringify(old));
+        localStorage.setItem('ascx3.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -786,7 +786,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc513.db', JSON.stringify(old));
+        localStorage.setItem('ascx3.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -810,7 +810,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc513.db', JSON.stringify(old));
+        localStorage.setItem('ascx3.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -827,7 +827,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc513.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('ascx3.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -2198,7 +2198,7 @@ async function run(mode) {
     await go('#asc');
     await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/); await pg.waitForSelector('.asc-safety');
     const id = pg.url().split('/').slice(-2)[0];
-    check('no What’s going on section in the form', (await count('#h-story')) === 0 && (await count('main #asc-story')) === 0);
+    check('no What’s going on section in the form', (await count('#h-story')) === 0 && (await count('.x3-main #asc-story')) === 0);
     const head = await pg.locator('aside.panel .panel-section').first().getAttribute('aria-labelledby');
     check('Call Notes are first in the right panel', head === 'asc-callnotes-h' && (await text('#asc-callnotes-h')) === 'Call Notes' && (await count('aside.panel #asc-story')) === 1);
     await pg.fill('#asc-story', 'Mom says the school called twice.'); await pg.waitForTimeout(900);
@@ -2212,10 +2212,8 @@ async function run(mode) {
     await pg.locator('#h-wneeds').focus();
     await pg.keyboard.press('Alt+KeyJ'); await pg.waitForTimeout(200);
     check('Alt+J goes to the notes', (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
-    await pg.click('aside.panel .panel-head .rail-btn'); await pg.waitForSelector('.panel-rail');
-    check('a folded panel keeps a Call notes button', (await pg.locator('.panel-rail [data-shortcut="notes"]').getAttribute('aria-label')) === 'Open call notes');
-    await pg.keyboard.press('Alt+KeyJ'); await pg.waitForTimeout(250);
-    check('Alt+J opens the panel and goes to the notes', (await count('aside.panel')) === 1 && (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
+    // Three-column trial: the notes column is always open, so there's nothing to fold.
+    check('the notes column can’t be folded away', !(await pg.locator('.x3-side .panel-head .rail-btn').isVisible()) && (await count('.x3-side #asc-story')) === 1);
     const preview = await pg.locator('.asc-note-preview').count() ? await text('.asc-note-preview') : '';
     const note = (await import('../src/data/asc.js')).summaryNote(await contactOf(id), 'Test');
     check('the summary note carries them, as typed', /Notes from the call:\nMom says the school called twice\.\n\d{1,2}:\d\d [AP]M — Needs a ride Thursday\./.test(note) && !note.includes('In their words') && (preview === '' || preview.includes('Notes from the call')));
@@ -2233,7 +2231,9 @@ async function run(mode) {
     await go('#asc');
     await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/); await pg.waitForSelector('.asc-find');
     const h = await pg.evaluate(() => [document.querySelector('.asc-find').getBoundingClientRect(), document.querySelector('.asc-stay').getBoundingClientRect()].map((r) => [Math.round(r.top), Math.round(r.height)]));
-    check('Find them and Or stay anonymous are the same height', h[0][0] === h[1][0] && h[0][1] === h[1][1], JSON.stringify(h));
+    // Three-column trial: in the left column the two stack, so they line up by width instead.
+    const w = await pg.evaluate(() => [document.querySelector('.asc-find'), document.querySelector('.asc-stay')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
+    check('Find them and Or stay anonymous line up', h[0][0] === h[1][0] ? h[0][1] === h[1][1] : (w[0][0] === w[1][0] && w[0][1] === w[1][1]), JSON.stringify([h, w]));
     const row = await pg.evaluate(() => { const a = document.querySelector('.asc-find-more').getBoundingClientRect(), b = document.getElementById('i-search').getBoundingClientRect(); return Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) < 4 && b.left > a.right; });
     check('More Fields and Search share a line', row);
     await pg.click('.asc-find-more'); await pg.waitForTimeout(150);

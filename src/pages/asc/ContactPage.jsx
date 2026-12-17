@@ -2,6 +2,7 @@
 // the two tabs (Intake, Wrap Up), and the case notes and action items panel on the right. No running clock (v5):
 // the start time is shown, and a contact that ends early closes from the top bar.
 import { CallNotes, NotesJump, notesTitle, takesNotes } from './CallNotes.jsx';
+import { ConsentStrip, Found } from './Intake.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
@@ -55,6 +56,21 @@ function SitePicker({ k, edit }) {
       <datalist id="asc-site-list">{names.map((n) => <option key={n} value={n} />)}</datalist>
       <span className="sr-only" id="asc-site-hint">The provider where this conversation took place. Needed to close.</span>
     </>
+  );
+}
+
+// Three-column trial: the band above the card. Consent and enrollment, and how they found us, side by side. Read-only
+// once the contact is closed (unless it's being corrected).
+function TopBand({ k, edit }) {
+  const locked = k.status === 'closed' && !k.correction;
+  return (
+    <section className="x3-top" aria-label="Consent and how they found us">
+      <fieldset className="x3-top-in" disabled={locked}>
+        <legend className="sr-only">Consent, enrollment and how they found us</legend>
+        <ConsentStrip k={k} edit={edit} />
+        <Found k={k} edit={edit} />
+      </fieldset>
+    </section>
   );
 }
 
@@ -133,6 +149,7 @@ export function ContactPage({ route }) {
   // A link to a step from before v5 (Identify, Interactions) opens Intake, under its own address.
   useEffect(() => { if (route.old) navigate(stepHref(route.id, 'intake'), { replace: true, focus: false, keepScroll: true }); }, [route.old, route.id]);
 
+  const notes = takesNotes(k) ? <CallNotes k={k} edit={editor.edit} /> : null;
   let body;
   if (!k) {
     const missing = query.status === 'error' && query.error && query.error.status === 404;
@@ -153,7 +170,9 @@ export function ContactPage({ route }) {
           <span className="crumb" aria-current="page">{k.ref}</span>
         </nav>
         <ContactHead k={k} status={editor.status} retry={editor.flush} edit={editor.edit} />
-        <section className="card">
+        {/* Three-column trial: consent and how they found us stay at the top, with the contact's type and IDs */}
+        <TopBand k={k} edit={editor.edit} />
+        <section className="card x3-card">
           <div className="tabs-wrap">
             <nav className="tabs asc-tabs" aria-label="Contact steps">
               {STEPS.map(([id, label], i) => (
@@ -168,18 +187,29 @@ export function ContactPage({ route }) {
           {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (
             <>
               <div className="notice asc-locked-note"><Icon name="lock" size={18} /><span><strong>This contact is closed</strong> ({usDate(k.endedAt)}). Case notes and action items can still be added. <EditClosed k={k} /></span></div>
-              <fieldset className="asc-locked" disabled><legend className="sr-only">Closed contact, read only</legend>
-                <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={null} />
-              </fieldset>
             </>
-          ) : <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={idx < STEPS.length - 1 ? STEPS[idx + 1] : null} />}
+          ) : null}
+          <div className="x3">
+            <div className="x3-main">
+              {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (
+                <fieldset className="asc-locked" disabled><legend className="sr-only">Closed contact, read only</legend>
+                  <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={null} />
+                </fieldset>
+              ) : <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={idx < STEPS.length - 1 ? STEPS[idx + 1] : null} />}
+            </div>
+            {/* Three-column trial: call notes, case notes and action items are the card's right column, on every step */}
+            <div className="x3-col x3-side">
+              {k.clientId
+                ? <Panel client={{ id: k.clientId }} open setOpen={() => {}} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'summary, case notes and action items'} top={<ClientSummary k={k} />} notes={notes} notesLabel={notesTitle(k)} />
+                : <ContactPanel k={k} edit={editor.edit} open setOpen={() => {}} notes={notes} notesLabel={notesTitle(k)} />}
+            </div>
+          </div>
         </section>
       </>
     );
   }
 
   const open = k && k.status === 'open';
-  const notes = takesNotes(k) ? <CallNotes k={k} edit={editor.edit} /> : null;
   return (
     <div className="app"><div className="shell">
       <header className="topbar">
@@ -195,11 +225,8 @@ export function ContactPage({ route }) {
       </header>
       <div className="body">
         <AscRail current="contacts" user={user} />
-        <div className={'work' + (k && !panelOpen ? ' is-panel-closed' : '')}>
+        <div className="work is-x3">
           <main className="main" id="main" tabIndex={-1}>{body}</main>
-          {k && (k.clientId
-            ? <Panel client={{ id: k.clientId }} open={panelOpen} setOpen={setPanelOpen} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'summary, case notes and action items'} top={<ClientSummary k={k} />} notes={notes} notesLabel={k && notesTitle(k)} />
-            : <ContactPanel k={k} edit={editor.edit} open={panelOpen} setOpen={setPanelOpen} notes={notes} notesLabel={k && notesTitle(k)} />)}
           {notes && <NotesJump k={k} />}
         </div>
       </div>
