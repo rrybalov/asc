@@ -3,6 +3,9 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.14.2
+- Or stay anonymous: "No name needed. The Event ID is their reference." moves behind an info button by the heading, like Consent and enrollment.
+
 ## v5.14.1 — more room
 - Wider gutters between the three columns (40px), more space between sections (32px plus the rule) and between questions (the Quality of Life questions, Caller and Age, form rows), and between Call Notes, Case Notes and Action Items.
 - The Or stay anonymous box is a little narrower, with a shorter line and no icon, so the date of birth still fits at 1280px wide.

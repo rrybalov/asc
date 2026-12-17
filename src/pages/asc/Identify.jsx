@@ -12,7 +12,7 @@ import { useAscMutations, useFindPeople } from '../../state/asc.js';
 import { useApi } from '../../state/store.jsx';
 import { dobText } from '../../lib.js';
 import { usDate } from '../../data/asc.js';
-import { useMountFocus, AscStatus, StatusPill, focusLater } from './parts.jsx';
+import { useMountFocus, AscStatus, StatusPill, focusLater, InfoTip } from './parts.jsx';
 import { ClientLine } from './Flow.jsx';
 
 const BLANK = { first: '', last: '', dob: '', other: '', mci: '', ssn: '', zip: '', street: '' };
@@ -324,9 +324,11 @@ export function ClientSection({ k, edit, openModal, open }) {
     <div className="asc-choose">
       <FindPerson k={k} edit={edit} onNew={setNewFrom} openModal={openModal} />
       <section className="asc-card asc-stay" aria-labelledby="h-stay">
-        <h4 className="section-label" id="h-stay"><Icon name="user" size={18} />Or stay anonymous</h4>
-        {/* Three-column trial: the reference number is already in the header as the Event ID, so it isn't repeated here */}
-        <p className="asc-hint">No name needed. The Event ID is their reference.</p>
+        {/* v5.14.2: the explanation sits behind an info button. The reference number is the Event ID in the header. */}
+        <div className="asc-head-row">
+          <h4 className="section-label" id="h-stay"><Icon name="user" size={18} />Or stay anonymous</h4>
+          <InfoTip label="About staying anonymous"><p>No name needed. The Event ID is their reference.</p></InfoTip>
+        </div>
         <button type="button" className="btn-outline" onClick={stay}>Stay Anonymous</button>
       </section>
     </div>

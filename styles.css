@@ -2172,3 +2172,13 @@ strong.asc-next-text { cursor: default; }
 /* The anonymous box is narrow: its heading drops the icon so "anonymous" fits */
 .x3-left .asc-stay #h-stay { font-size: 14px; }
 .x3-left .asc-stay #h-stay .icon { display: none; }
+/* v5.14.2: the anonymous box's explanation is behind an info button. Its pop-up hangs from the box's right edge,
+   reaching left over Find them when they sit side by side. */
+.asc-stay .asc-head-row { position: relative; }
+.asc-stay .asc-head-row { align-items: flex-start; }
+.asc-stay .asc-head-row #h-stay { flex: 0 1 auto; min-width: 0; }
+.asc-stay .infotip-btn { flex: none; width: 24px; height: 24px; margin-top: -2px; }
+.x3-left .asc-stay .asc-head-row { gap: 2px; }
+.x3-left .asc-stay #h-stay { font-size: 13px; }
+.x3-left .asc-stay.asc-card { padding-inline: 10px; }
+.asc-stay .infotip-pop { top: calc(100% + 6px); left: auto; right: 0; width: max(min(320px, 100%), 280px); }
