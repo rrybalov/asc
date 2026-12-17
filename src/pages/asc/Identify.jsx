@@ -326,7 +326,7 @@ export function ClientSection({ k, edit, openModal, open }) {
       <section className="asc-card asc-stay" aria-labelledby="h-stay">
         <h4 className="section-label" id="h-stay"><Icon name="user" size={18} />Or stay anonymous</h4>
         {/* Three-column trial: the reference number is already in the header as the Event ID, so it isn't repeated here */}
-        <p className="asc-hint">Keep going without a name. The Event ID is their reference.</p>
+        <p className="asc-hint">No name needed. The Event ID is their reference.</p>
         <button type="button" className="btn-outline" onClick={stay}>Stay Anonymous</button>
       </section>
     </div>

@@ -3,6 +3,10 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.14.1 — more room
+- Wider gutters between the three columns (40px), more space between sections (32px plus the rule) and between questions (the Quality of Life questions, Caller and Age, form rows), and between Call Notes, Case Notes and Action Items.
+- The Or stay anonymous box is a little narrower, with a shorter line and no icon, so the date of birth still fits at 1280px wide.
+
 ## v5.14 — the three-column contact (from the exp/three-column trial)
 - Contact Content is three columns inside the card. Left: who's calling, who the client is (Find them and Or stay anonymous side by side), consent and enrollment, contact info and demographics. Center: Quality of Life Assessment, Client Needs, healthcare coverage, how they found us. Right: call notes, case notes and action items, always open and pinned while the form scrolls, on both steps.
 - The step tabs and the progress chips share one bar, pinned flush under the header. The "3 left · Wrap Up" tag is gone.
