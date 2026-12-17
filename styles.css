@@ -2062,7 +2062,7 @@ strong.asc-next-text { cursor: default; }
 /* Column rules: a hairline between columns instead of between every section's top */
 .x3-center { border-left: 1px solid var(--hairline); padding-left: 28px; margin-left: -1px; }
 .x3-col > .asc-section:first-child, .x3-col > .asc-section:first-of-type { border-top: 0; padding-top: 4px; }
-.x3-side { position: sticky; top: calc(var(--x3-bar-h, 56px) + 8px); max-height: calc(100vh - 104px - var(--x3-bar-h, 56px)); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); padding: 4px 4px 8px 24px; margin-left: -1px; }
+.x3-side { position: sticky; top: calc(var(--x3-bar-h, 56px) - var(--x3-pad, 0px) + 8px); max-height: calc(100vh - 84px - var(--x3-bar-h, 56px)); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); padding: 4px 4px 8px 24px; margin-left: -1px; }
 .x3-side .panel { flex: none; max-width: none; min-width: 0; margin: 0; padding: 0; border-radius: 0; background: none; max-height: none; overflow: visible; box-shadow: none; }
 .x3-side .panel-head > .rail-btn:first-child { display: none; }
 .x3-side .panel-head { min-height: 0; }
@@ -2096,7 +2096,7 @@ strong.asc-next-text { cursor: default; }
 }
 
 /* Round 2: the step tabs and the progress chips share one pinned bar */
-.x3-bar { position: sticky; top: 0; z-index: 6; background: var(--white); margin: 0 -24px; padding: 0 24px; }
+.x3-bar { position: sticky; top: calc(0px - var(--x3-pad, 0px)); z-index: 6; background: var(--white); margin: 0 -24px; padding: 0 24px; }
 .x3-bar .tabs-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; overflow: visible; margin-bottom: 0; }
 .x3-bar .asc-tabs { flex: none; }
 .x3-bar .x3-chips { flex: 0 1 auto; min-width: 0; padding: 8px 0; }
@@ -2142,3 +2142,11 @@ strong.asc-next-text { cursor: default; }
 .asc-consent-row .asc-hint { margin: 0; }
 .asc-consent-row .asc-onfile { margin: 0; flex: 1 1 100%; }
 .asc-when { color: var(--slate); font-weight: 400; }
+
+/* Fix: with a client on the contact, one-line note previews pushed the notes column wide. Hold the panel, and
+   everything down to the preview, to the column's width so the previews truncate. */
+.x3-side .panel { width: 100%; align-self: stretch; box-sizing: border-box; }
+.x3-side .panel > *, .x3-side .panel-section > *, .x3-side .scroll-list > *, .x3-side .note { min-width: 0; max-width: 100%; }
+.x3-side { overflow-x: hidden; }
+/* In the narrower center column, the need's name wraps before the remove button drops to its own line */
+.x3-center .asc-need-top strong { flex: 1 1 120px; min-width: 0; }

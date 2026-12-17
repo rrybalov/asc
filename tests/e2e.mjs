@@ -2352,6 +2352,19 @@ async function run(mode) {
     check('Quality of Life Assessment and Client Needs headings', (await text('#h-screen')).includes('Quality of Life Assessment') && (await text('#h-needs')).includes('Client Needs'));
   });
 
+  await part('Three-column trial: a client with history on the contact', async () => {
+    await pg.setViewportSize({ width: 1366, height: 768 });
+    const db = await source();
+    const k = (db.contacts || []).find((x) => x.clientId && x.status !== 'closed' && (db.caseNotes || db.notes || []).length !== 0) || (db.contacts || []).find((x) => x.clientId);
+    await go('#asc/contact/' + k.id + '/intake'); await pg.waitForSelector('.x3-side .panel'); await pg.waitForTimeout(600);
+    const fit = await pg.evaluate(() => { const s = document.querySelector('.x3-side'), p = s.querySelector('.panel'); return [s.clientWidth, s.scrollWidth, Math.round(p.getBoundingClientRect().width)]; });
+    check('the notes column doesn’t scroll sideways with a client’s notes in it', fit[1] <= fit[0] && fit[2] <= fit[0], JSON.stringify(fit));
+    check('long note previews are cut short with an ellipsis', await pg.evaluate(() => [...document.querySelectorAll('.x3-side .note-clamp span')].every((e) => e.getBoundingClientRect().right <= document.querySelector('.x3-side').getBoundingClientRect().right)));
+    const main = await pg.evaluate(() => document.querySelector('main').getBoundingClientRect().top);
+    await pg.mouse.move(700, 500); await pg.mouse.wheel(0, 700); await pg.waitForTimeout(400);
+    check('the step bar pins flush under the header, with no gap above it', Math.abs((await pg.evaluate(() => document.querySelector('.x3-bar').getBoundingClientRect().top)) - main) <= 1);
+  });
+
   await part('Accessibility', async () => {
     const bad = [];
     // Extra states to audit: the address dialog with a row open, the history with a card open, and its table.

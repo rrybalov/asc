@@ -131,6 +131,11 @@ export function ContactPage({ route }) {
   useEffect(() => {
     const bar = barRef.current, card = cardRef.current;
     if (!bar || !card || typeof ResizeObserver === 'undefined') return undefined;
+    // The page scroller has top padding; the bar pins at its very top, so nothing scrolls through a gap above it.
+    let sc = card.parentElement;
+    while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    const pad = sc && sc !== document.body ? parseFloat(getComputedStyle(sc).paddingTop) || 0 : 0;
+    card.style.setProperty('--x3-pad', pad + 'px');
     const ro = new ResizeObserver(() => card.style.setProperty('--x3-bar-h', Math.round(bar.getBoundingClientRect().height) + 'px'));
     ro.observe(bar);
     return () => ro.disconnect();
