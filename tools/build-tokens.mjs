@@ -92,7 +92,7 @@ const LEGACY = {
   '--line': 'var(--border-subtle)', '--line-strong': 'var(--border-default)',
   '--font': 'var(--font-family-sans)',
   '--radius-sm': 'var(--radius-small)', '--radius': 'var(--radius-control)', '--radius-lg': 'var(--radius-card)', '--radius-xl': 'var(--radius-card)',
-  '--shadow-pop': 'var(--shadow-pop)', '--ease': 'var(--motion-short) ease',
+  '--ease': 'var(--motion-short) ease',
   '--ctl': 'var(--ctl-default)', '--ctl-sm': 'var(--ctl-small)'
 };
 

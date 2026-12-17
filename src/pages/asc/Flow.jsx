@@ -84,6 +84,24 @@ export function ProgressBar({ k, privacy }) {
   );
 }
 
+// Three-column trial: the progress chips alone, for the bar that holds the step tabs. No "left" count: the chips show it.
+export function ProgressChips({ k }) {
+  const items = progressOf(k);
+  return (
+    <nav className="asc-progress x3-chips" aria-label="Progress on this contact">
+      <ol>
+        {items.map((x) => (
+          <li key={x.id}>
+            <button type="button" className={'asc-prog' + (x.done ? ' is-done' : x.required ? ' is-todo' : '')} onClick={() => jumpTo(x.to)}>
+              <Icon name={x.done ? 'checkSmall' : 'circle'} size={13} />{x.label}<span className="sr-only">{x.done ? ' (done)' : x.required ? ' (still needed)' : ' (optional)'}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 // The outcome, on the need's own card.
 export function NeedOutcome({ k, n, edit, suggest }) {
   const s = suggest(n);

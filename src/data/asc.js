@@ -97,7 +97,7 @@ export const reachChanged = (k) => Object.keys(k.reach || {}).some((key) => k.re
 export const PRIVACY = ['Private room', 'Shared space, like a lobby'];
 // v5.13: Routine or Urgent. Crisis is routed with Urgent Routing (the Safety question), not picked on a need.
 export const URGENCY = ['Routine', 'Urgent'];
-export const NEED_OPTIONS = ['Mental health services for a child', 'Mental health, adult', 'Substance use treatment', 'Health coverage (MA or HealthChoices)', 'Housing', 'Food or other benefits', 'Physical health care', 'Rides to care (MATP)'];
+export const NEED_OPTIONS = ['Mental health services for a child', 'Mental health, adult', 'Substance use treatment', 'Health coverage (MA or HealthChoices)', 'Housing', 'Food or other benefits', 'Physical health care', 'Rides to care'];
 
 // The screening asked on every contact. A concern answer offers to add the matching need.
 // v5.5: every question lists the concern first, so the same place means the same thing (a Yes isn't always good).
@@ -187,7 +187,7 @@ export const PRESETS = [
   { label: 'CCBH Member Services', what: 'CCBH Member Services', need: 'Health coverage (MA or HealthChoices)', type: 'Benefit Assistance', subtype: 'MA', how: 'Number given' },
   { label: 'Allegheny Link', what: 'Allegheny Link', need: 'Housing', type: 'Referral to BH Services', subtype: 'Housing Support Services', how: 'Number given' },
   { label: '211', what: '211', need: 'Food or other benefits', type: 'Referral to BH Services', subtype: 'Concrete Goods', how: 'Warm transfer' },
-  { label: 'MATP', what: 'MATP, rides to medical appointments', need: 'Rides to care (MATP)', type: 'Benefit Assistance', subtype: 'MA', how: 'Number given' }
+  { label: 'MATP', what: 'MATP, rides to medical appointments', need: 'Rides to care', type: 'Benefit Assistance', subtype: 'MA', how: 'Number given' }
 ];
 
 export const OUTCOMES = ['Still open', 'Info given', 'Connected', 'Handed off', 'Sent to crisis', 'Couldn’t help', 'Declined'];

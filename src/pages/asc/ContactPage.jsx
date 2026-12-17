@@ -2,6 +2,8 @@
 // the two tabs (Intake, Wrap Up), and the case notes and action items panel on the right. No running clock (v5):
 // the start time is shown, and a contact that ends early closes from the top bar.
 import { CallNotes, NotesJump, notesTitle, takesNotes } from './CallNotes.jsx';
+import { ProgressChips } from './Flow.jsx';
+import { PrivacyBanner } from './Summary.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
@@ -9,7 +11,6 @@ import { useSession } from '../../state/data.js';
 import { useContact, useContactEditor, useContactHistory, useProviderDirectory } from '../../state/asc.js';
 import { useApi } from '../../state/store.jsx';
 import { useAutoOutcomes } from './Flow.jsx';
-import { ClientSummary } from './Summary.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { Link, navigate } from '../../router.jsx';
 import { Loading, LoadError, Segmented } from '../../ui/controls.jsx';
@@ -125,6 +126,20 @@ export function ContactPage({ route }) {
   // A contact left untouched (started by mistake, or the caller hung up before anything was said) is removed when
   // you leave it, so half-started events don't pile up as "In progress".
   const live = useRef(null);
+  // Three-column trial: the notes column pins just under the step bar, whatever height the bar wraps to.
+  const cardRef = useRef(null), barRef = useRef(null);
+  useEffect(() => {
+    const bar = barRef.current, card = cardRef.current;
+    if (!bar || !card || typeof ResizeObserver === 'undefined') return undefined;
+    // The page scroller has top padding; the bar pins at its very top, so nothing scrolls through a gap above it.
+    let sc = card.parentElement;
+    while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    const pad = sc && sc !== document.body ? parseFloat(getComputedStyle(sc).paddingTop) || 0 : 0;
+    card.style.setProperty('--x3-pad', pad + 'px');
+    const ro = new ResizeObserver(() => card.style.setProperty('--x3-bar-h', Math.round(bar.getBoundingClientRect().height) + 'px'));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [k ? k.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
   live.current = k && contact ? { id: k.id, fresh: !!contact.fresh && editor.status === 'saved' } : null;
   useEffect(() => () => {
     const c = live.current;
@@ -133,6 +148,7 @@ export function ContactPage({ route }) {
   // A link to a step from before v5 (Identify, Interactions) opens Intake, under its own address.
   useEffect(() => { if (route.old) navigate(stepHref(route.id, 'intake'), { replace: true, focus: false, keepScroll: true }); }, [route.old, route.id]);
 
+  const notes = takesNotes(k) ? <CallNotes k={k} edit={editor.edit} /> : null;
   let body;
   if (!k) {
     const missing = query.status === 'error' && query.error && query.error.status === 404;
@@ -153,7 +169,9 @@ export function ContactPage({ route }) {
           <span className="crumb" aria-current="page">{k.ref}</span>
         </nav>
         <ContactHead k={k} status={editor.status} retry={editor.flush} edit={editor.edit} />
-        <section className="card">
+        <section className="card x3-card" ref={cardRef}>
+          {/* Three-column trial: the step tabs and the progress chips share one bar, pinned while the form scrolls */}
+          <div className="x3-bar" ref={barRef}>
           <div className="tabs-wrap">
             <nav className="tabs asc-tabs" aria-label="Contact steps">
               {STEPS.map(([id, label], i) => (
@@ -163,23 +181,37 @@ export function ContactPage({ route }) {
                 </Link>
               ))}
             </nav>
+            {step === 'intake' && <ProgressChips k={k} />}
+          </div>
+          {step === 'intake' && <PrivacyBanner k={k} guardianConfirmed={!!(k.intake.callerConfirmed && k.intake.callerConfirmed !== 'Someone else')} compact />}
           </div>
           {k.correction && <CorrectionBar k={k} flush={editor.flush} />}
           {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (
             <>
               <div className="notice asc-locked-note"><Icon name="lock" size={18} /><span><strong>This contact is closed</strong> ({usDate(k.endedAt)}). Case notes and action items can still be added. <EditClosed k={k} /></span></div>
-              <fieldset className="asc-locked" disabled><legend className="sr-only">Closed contact, read only</legend>
-                <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={null} />
-              </fieldset>
             </>
-          ) : <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={idx < STEPS.length - 1 ? STEPS[idx + 1] : null} />}
+          ) : null}
+          <div className="x3">
+            <div className="x3-main">
+              {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (
+                <fieldset className="asc-locked" disabled><legend className="sr-only">Closed contact, read only</legend>
+                  <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={null} />
+                </fieldset>
+              ) : <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={idx < STEPS.length - 1 ? STEPS[idx + 1] : null} />}
+            </div>
+            {/* Three-column trial: call notes, case notes and action items are the card's right column, on every step */}
+            <div className="x3-col x3-side">
+              {k.clientId
+                ? <Panel client={{ id: k.clientId }} open setOpen={() => {}} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'case notes and action items'} notes={notes} notesLabel={notesTitle(k)} />
+                : <ContactPanel k={k} edit={editor.edit} open setOpen={() => {}} notes={notes} notesLabel={notesTitle(k)} />}
+            </div>
+          </div>
         </section>
       </>
     );
   }
 
   const open = k && k.status === 'open';
-  const notes = takesNotes(k) ? <CallNotes k={k} edit={editor.edit} /> : null;
   return (
     <div className="app"><div className="shell">
       <header className="topbar">
@@ -195,11 +227,8 @@ export function ContactPage({ route }) {
       </header>
       <div className="body">
         <AscRail current="contacts" user={user} />
-        <div className={'work' + (k && !panelOpen ? ' is-panel-closed' : '')}>
+        <div className="work is-x3">
           <main className="main" id="main" tabIndex={-1}>{body}</main>
-          {k && (k.clientId
-            ? <Panel client={{ id: k.clientId }} open={panelOpen} setOpen={setPanelOpen} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'summary, case notes and action items'} top={<ClientSummary k={k} />} notes={notes} notesLabel={k && notesTitle(k)} />
-            : <ContactPanel k={k} edit={editor.edit} open={panelOpen} setOpen={setPanelOpen} notes={notes} notesLabel={k && notesTitle(k)} />)}
           {notes && <NotesJump k={k} />}
         </div>
       </div>

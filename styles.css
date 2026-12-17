@@ -2042,3 +2042,111 @@ strong.asc-next-text { cursor: default; }
 .tr.is-row:has(.row-acts) .row-acts { background: var(--smoke); padding-left: 12px; }
 @media (hover: none), (max-width: 760px) { .tr.is-row:has(.row-acts):hover .asc-flag-chips, .tr.is-row:has(.row-acts):focus-within .asc-flag-chips { visibility: visible; } .tr.is-row:has(.row-acts) .row-acts { background: none; padding-left: 0; } }
 .asc-type-switch .seg { white-space: nowrap; }
+
+/* ============================================================================================
+   Three-column trial (branch exp/three-column). The contact page: a band with consent and how they
+   found us under the header, then one card with three columns: who (left), what they need (center),
+   and notes and action items (right, kept in view as you scroll). Breakpoints follow the card's own
+   width, so the layout holds whatever the window or zoom:
+   - 1080px and up: three columns
+   - 760 to 1079px: two (who and needs stacked, notes still on the right)
+   - under 760px: one, with notes last and the pinned Call Notes button to jump back to them
+   ============================================================================================ */
+.work.is-x3 .main { padding-right: 24px; }
+.x3-card { container: x3card / inline-size; padding-bottom: 24px; }
+.x3 { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 28%, 360px); gap: 28px; align-items: start; margin-top: 8px; }
+.x3-main { min-width: 0; }
+.x3-main > .view, .x3-main > fieldset > .view { gap: 20px; }
+.x3-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.x3-col { min-width: 0; display: flex; flex-direction: column; gap: 20px; container-type: inline-size; }
+/* Column rules: a hairline between columns instead of between every section's top */
+.x3-center { border-left: 1px solid var(--hairline); padding-left: 28px; margin-left: -1px; }
+.x3-col > .asc-section:first-child, .x3-col > .asc-section:first-of-type { border-top: 0; padding-top: 4px; }
+.x3-side { position: sticky; top: calc(var(--x3-bar-h, 56px) - var(--x3-pad, 0px) + 8px); max-height: calc(100vh - 84px - var(--x3-bar-h, 56px)); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); padding: 4px 4px 8px 24px; margin-left: -1px; }
+.x3-side .panel { flex: none; max-width: none; min-width: 0; margin: 0; padding: 0; border-radius: 0; background: none; max-height: none; overflow: visible; box-shadow: none; }
+.x3-side .panel-head > .rail-btn:first-child { display: none; }
+.x3-side .panel-head { min-height: 0; }
+.x3-side .asc-callnotes { padding-top: 0; }
+/* Two columns: who and needs stack, notes stay on the right */
+@container x3card (max-width: 1079px) {
+  .x3-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .x3-center { border-left: 0; padding-left: 0; margin-left: 0; }
+  .x3-center > .asc-section:first-child { border-top: 1px solid var(--hairline); padding-top: 20px; }
+  .x3 { grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; }
+}
+/* One column: notes come last and scroll with the page */
+@container x3card (max-width: 759px) {
+  .x3 { grid-template-columns: minmax(0, 1fr); }
+  .x3-side { position: static; max-height: none; overflow: visible; border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; margin: 0; }
+}
+/* Inside a narrow column: fields stack, the find and anonymous boxes stack, the help fields stack */
+@container (max-width: 520px) {
+  .form-grid, .form-grid.is-2, .form-grid.is-3, .form-grid.is-4 { grid-template-columns: minmax(0, 1fr); }
+  .asc-choose { grid-template-columns: minmax(0, 1fr) !important; }
+  .asc-ix-grid, .asc-ix-grid.is-2, .asc-ix-grid.is-3 { grid-template-columns: minmax(0, 1fr); }
+  .asc-find-actions { flex-wrap: wrap; }
+}
+@container (min-width: 521px) and (max-width: 700px) {
+  .form-grid.is-3, .form-grid.is-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) { .x3-side { position: static; max-height: none; } }
+/* The side column drops under the form once the card is under 760px wide (viewport about 860px), so the pinned notes button comes in there. */
+@media (max-width: 860px) {
+  .is-x3 .asc-notes-jump { display: inline-flex; position: fixed; z-index: 20; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+}
+
+/* Round 2: the step tabs and the progress chips share one pinned bar */
+.x3-bar { position: sticky; top: calc(0px - var(--x3-pad, 0px)); z-index: 6; background: var(--white); margin: 0 -24px; padding: 0 24px; }
+.x3-bar .tabs-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; overflow: visible; margin-bottom: 0; }
+.x3-bar .asc-tabs { flex: none; }
+.x3-bar .x3-chips { flex: 0 1 auto; min-width: 0; padding: 8px 0; }
+.x3-bar .x3-chips ol { flex: 0 1 auto; justify-content: flex-end; }
+.x3-bar .asc-privacy { margin: 8px 0 0; }
+.x3 { margin-top: 16px; }
+@container x3card (max-width: 899px) { .x3-bar .x3-chips ol { justify-content: flex-start; } }
+
+/* Safety: one line */
+.x3-main .asc-safety { padding: 6px 8px 6px 14px; border-width: 1px; gap: 6px; }
+.x3-main .asc-safety-top { gap: 6px 16px; }
+.x3-main .asc-safety-top > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; flex: 1 1 300px; min-width: 0; }
+.x3-main .asc-safety .section-label { font-size: 14px; margin: 0; }
+.x3-main .asc-safety-top p { margin: 0; }
+.x3-main .asc-safety .opt { min-height: 30px; padding-block: 3px; }
+
+/* Who the client is: Find them and Or stay anonymous side by side in the left column */
+.x3-left .asc-choose { grid-template-columns: minmax(0, 1fr) minmax(124px, 28%) !important; gap: 12px; }
+.x3-left .asc-card { padding: 12px; gap: 10px; }
+.x3-left .asc-find .input, .x3-left .asc-find input { padding-inline: 8px; }
+.x3-left .asc-find { container: x3find / inline-size; }
+.x3-left .asc-find .asc-find-grid { grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); gap: 10px; align-items: end; }
+.x3-left .asc-stay { justify-content: flex-start; }
+.x3-left .asc-stay .asc-hint { margin: 0; font-size: 12px; }
+.x3-left .asc-stay .btn-outline { padding-inline: 10px; white-space: normal; }
+@container x3find (max-width: 219px) { .x3-left .asc-find .asc-find-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 359px) { .x3-left .asc-choose { grid-template-columns: minmax(0, 1fr) !important; } }
+.x3-left .asc-find input[type="date"] { padding-inline: 6px; font-size: 13px; }
+.x3-left .asc-find input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 2px; }
+
+/* Round 3: info buttons beside a heading, and a slim consent section */
+.asc-head-row { display: flex; align-items: center; gap: 4px; }
+.asc-section.has-info { position: relative; }
+.infotip-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--slate); cursor: pointer; }
+.infotip-btn:hover { background: var(--smoke); color: var(--blue); }
+.infotip-btn[aria-expanded="true"] { color: var(--blue); background: var(--smoke); }
+.infotip-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.infotip-pop { position: absolute; z-index: 12; left: 0; top: 44px; width: min(400px, 100%); padding: 12px 14px; background: var(--white); color: var(--black); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px rgba(18, 18, 33, 0.14); font-size: 13px; line-height: 1.45; display: grid; gap: 8px; }
+.infotip-pop p { margin: 0; }
+.asc-consent-slim { gap: 8px; }
+.asc-consent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.asc-consent-row .check-row { margin: 0; }
+.asc-consent-row .asc-hint { margin: 0; }
+.asc-consent-row .asc-onfile { margin: 0; flex: 1 1 100%; }
+.asc-when { color: var(--slate); font-weight: 400; }
+
+/* Fix: with a client on the contact, one-line note previews pushed the notes column wide. Hold the panel, and
+   everything down to the preview, to the column's width so the previews truncate. */
+.x3-side .panel { width: 100%; align-self: stretch; box-sizing: border-box; }
+.x3-side .panel > *, .x3-side .panel-section > *, .x3-side .scroll-list > *, .x3-side .note { min-width: 0; max-width: 100%; }
+.x3-side { overflow-x: hidden; }
+/* In the narrower center column, the need's name wraps before the remove button drops to its own line */
+.x3-center .asc-need-top strong { flex: 1 1 120px; min-width: 0; }

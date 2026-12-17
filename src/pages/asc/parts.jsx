@@ -1,5 +1,5 @@
 // Small pieces the ASC screens share: option buttons, sections, the screening summary and contact labels.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
 import { SCREENING, isConcern, CHANNELS, clockTime, usDate, shown, ASC_STATUS, ASC_STATUS_TONE, EVENT_STATUS, EVENT_STATUS_TONE } from '../../data/asc.js';
 
@@ -22,12 +22,38 @@ export function Options({ label, labelId, value, options, onChange, concern, req
   );
 }
 
-export function Section({ id, title, hint, icon, children, aside, className = '' }) {
+// Three-column trial: an info button beside a heading. Click shows the explanation under the heading; click again,
+// Escape or a click elsewhere hides it. The text stays out of the way until someone wants it.
+export function InfoTip({ label, children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const btn = useRef(null), pop = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => { if (!(pop.current && pop.current.contains(e.target)) && !(btn.current && btn.current.contains(e.target))) setOpen(false); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); if (btn.current) btn.current.focus(); } };
+    document.addEventListener('mousedown', down); document.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key, true); };
+  }, [open]);
   return (
-    <section className={'asc-section ' + className} aria-labelledby={id}>
+    <>
+      <button type="button" ref={btn} className="infotip-btn" aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="info" size={16} /></button>
+      <div className="infotip-pop" id={id} ref={pop} hidden={!open}>{children}</div>
+    </>
+  );
+}
+
+export function Section({ id, title, hint, icon, children, aside, info, className = '' }) {
+  return (
+    <section className={'asc-section ' + (info ? 'has-info ' : '') + className} aria-labelledby={id}>
       <div className="asc-section-head">
         <div>
-          <h3 className="section-label" id={id} tabIndex={-1}>{icon && <Icon name={icon} size={18} />}{title}</h3>
+          {info ? (
+            <div className="asc-head-row">
+              <h3 className="section-label" id={id} tabIndex={-1}>{icon && <Icon name={icon} size={18} />}{title}</h3>
+              {info}
+            </div>
+          ) : <h3 className="section-label" id={id} tabIndex={-1}>{icon && <Icon name={icon} size={18} />}{title}</h3>}
           {hint && <p className="asc-hint">{hint}</p>}
         </div>
         {aside}

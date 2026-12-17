@@ -2,6 +2,18 @@
 
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
+
+## v5.14 — the three-column contact (from the exp/three-column trial)
+- Contact Content is three columns inside the card. Left: who's calling, who the client is (Find them and Or stay anonymous side by side), consent and enrollment, contact info and demographics. Center: Quality of Life Assessment, Client Needs, healthcare coverage, how they found us. Right: call notes, case notes and action items, always open and pinned while the form scrolls, on both steps.
+- The step tabs and the progress chips share one bar, pinned flush under the header. The "3 left · Wrap Up" tag is gone.
+- Safety is one line.
+- Consent and enrollment is slim: the explanations sit behind an info button by the heading (Escape or a click elsewhere closes it).
+- No client summary at the top of the right column. No Add Time on call notes. The anonymous box no longer repeats the reference number (it's the Event ID in the header).
+- The need "Rides to care (MATP)" is now "Rides to care"; saved contacts are renamed. MATP stays on the help it points to.
+- Wraps by the card's width: three columns from about 1080px of card, left and center stacked beside the notes under that, one column under 760px with the pinned Call Notes button.
+- Fixes: the --shadow-pop token pointed at itself, so pop-ups drew no shadow; a client's case-note previews could push the notes column wide.
+- Saves in its own storage (asc514), apart from every earlier version.
+
 ## v5.13: Simpler next steps, Contact Content, services by hand, a simple follow-up (the live version)
 
 v5.13 is the live version at the site's root. v5.12 stays on `archive/v5.12` and at `/v5.12/`. Sample data is kept as `asc513.db` and `asc513.prefs`.
