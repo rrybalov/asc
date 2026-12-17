@@ -108,7 +108,6 @@
   --radius: var(--radius-control);
   --radius-lg: var(--radius-card);
   --radius-xl: var(--radius-card);
-  --shadow-pop: var(--shadow-pop);
   --ease: var(--motion-short) ease;
   --ctl: var(--ctl-default);
   --ctl-sm: var(--ctl-small);

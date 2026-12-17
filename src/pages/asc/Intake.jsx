@@ -11,7 +11,7 @@ import {
   REACH_FIELDS, DEMO_FIELDS, DEMO_OPTIONS, needForScreen, isConcern, usDate, clockTime, ageGroupFor, effective, reachChanged, blankReach, CALLER_RELATION, callerName,
   needsFound, needsScreening, screenedRecently, FLAG_LABELS, missingFor
 } from '../../data/asc.js';
-import { Options, Section, StepHeading, focusLater, removeWithUndo, Badge } from './parts.jsx';
+import { Options, Section, InfoTip, StepHeading, focusLater, removeWithUndo, Badge } from './parts.jsx';
 import { ClientSection } from './Identify.jsx';
 import { PrivacyBanner } from './Summary.jsx';
 import { HelpGiven, PresetList, GENERAL, OnSite } from './Interactions.jsx';
@@ -153,46 +153,43 @@ export function Consent({ k, edit }) {
   const asc = k.client && k.client.asc;
   // Opted in on an earlier contact (or on their record): nothing to ask. Opting in on this one can be undone here.
   const optedBefore = !!(asc && asc.optInAt && asc.optInContactId !== k.id);
+  // Three-column trial: slim. The explanations live behind the info button; what's left is the two answers and their state.
+  const info = (
+    <InfoTip label="About consent and enrollment">
+      <p><strong>Consent to share.</strong> They agree that ASC can share the client’s information with the providers and programs we refer them to.{k.clientId ? ' It’s kept on their record, so it’s asked once.' : ''} Without it, give them a provider’s number but don’t share their details.</p>
+      <p><strong>Enrollment.</strong> Ask if they want ASC to keep working with them. Until they opt in, they’re Unconfirmed. Once they do, their status follows their activity.</p>
+    </InfoTip>
+  );
   return (
-    <Section id="h-consent" title="Consent and enrollment" icon="shield">
-      <p className="field-label">Consent to share information</p>
-      {i.consentOnFile ? (
-        <div className="asc-onfile">
-          <Icon name="checkSmall" size={16} />
-          <span><strong>On file</strong> since {usDate(i.consentOnFile)}, given by {i.consentBy === 'Caller' ? 'a caller' : 'the client'}. Nothing to ask.</span>
-          <button type="button" className="btn-text is-small" onClick={() => edit({ intake: { consent: null, consentBy: '' } }, { now: true })}>They Withdrew It</button>
-        </div>
-      ) : (
-      <>
-      <p className="asc-hint">They agree that ASC can share the client’s information with the providers and programs we refer them to.{k.clientId ? ' Kept on their record, so it’s asked once.' : ''}</p>
-      <label className="check-row asc-consent">
-        <input type="checkbox" id="asc-consent" checked={on} onChange={(e) => edit({ intake: e.target.checked ? { consent: 'Yes', consentBy: by } : { consent: null, consentBy: '' } }, { now: true })} />
-        Consent captured
-      </label>
-      {on && caller && (
+    <Section id="h-consent" title="Consent and enrollment" icon="shield" info={info} className="asc-consent-slim">
+      <div className="asc-consent-row">
+        {i.consentOnFile ? (
+          <div className="asc-onfile">
+            <Icon name="checkSmall" size={16} />
+            <span><strong>On file</strong> since {usDate(i.consentOnFile)}, from {i.consentBy === 'Caller' ? 'a caller' : 'the client'}</span>
+            <button type="button" className="btn-text is-small" onClick={() => edit({ intake: { consent: null, consentBy: '' } }, { now: true })}>They Withdrew It</button>
+          </div>
+        ) : (
+          <label className="check-row asc-consent">
+            <input type="checkbox" id="asc-consent" checked={on} onChange={(e) => edit({ intake: e.target.checked ? { consent: 'Yes', consentBy: by } : { consent: null, consentBy: '' } }, { now: true })} />
+            <span>Consent to share captured{on && i.consentAt && <span className="asc-when"> · {clockTime(i.consentAt)}</span>}</span>
+          </label>
+        )}
+        {!k.clientId ? <span className="asc-hint">Enrollment: find the client first</span>
+          : optedBefore ? <span className="asc-hint is-icon"><Icon name="checkSmall" size={14} />{k.client.first} opted in on {usDate(asc.optInAt)}</span>
+            : (
+              <label className="check-row asc-consent">
+                <input type="checkbox" id="asc-optin" checked={i.optIn === 'Yes'} onChange={(e) => edit({ intake: { optIn: e.target.checked ? 'Yes' : null } }, { now: true })} />
+                {k.client.first} opted in to ASC
+              </label>
+            )}
+      </div>
+      {on && caller && !i.consentOnFile && (
         <div className="asc-consent-by">
-          <p className="field-label" id="h-consent-by">Given by</p>
+          <p className="field-label" id="h-consent-by">Consent given by</p>
           <Options small required labelId="h-consent-by" value={by} options={[{ value: 'Client', label: 'The client' }, { value: 'Caller', label: 'The caller' + (callerName(i) ? ', ' + callerName(i) : '') }]} onChange={(v) => edit({ intake: { consentBy: v } }, { now: true })} />
         </div>
       )}
-      {on && i.consentAt && <p className="asc-hint">Captured {usDate(i.consentAt)} at {clockTime(i.consentAt)}.</p>}
-      {!on && <p className="asc-hint is-icon"><Icon name="info" size={14} />Without it, give them a provider’s number but don’t share their details.</p>}
-      </>
-      )}
-      <div className="asc-optin">
-        <p className="field-label">Enrollment in ASC</p>
-        {!k.clientId ? <p className="asc-hint">Find or register the client first. Until they opt in, they’re Unconfirmed.</p>
-          : optedBefore ? <p className="asc-hint is-icon"><Icon name="checkSmall" size={14} />{k.client.first} opted in on {usDate(asc.optInAt)}.</p>
-            : (
-              <>
-                <label className="check-row asc-consent">
-                  <input type="checkbox" id="asc-optin" checked={i.optIn === 'Yes'} onChange={(e) => edit({ intake: { optIn: e.target.checked ? 'Yes' : null } }, { now: true })} />
-                  {k.client.first} opted in to ASC
-                </label>
-                <p className="asc-hint">{i.optIn === 'Yes' ? 'Enrolled. Their status follows their activity from here.' : 'Ask if they want ASC to keep working with them. Until they say yes, they’re Unconfirmed.'}</p>
-              </>
-            )}
-      </div>
     </Section>
   );
 }
@@ -407,7 +404,7 @@ export function IntakeStep({ k, edit, openModal, next }) {
       {/* Three-column trial: who (left); what they need, then consent and how they found us (center). The right column,
           notes and action items, is laid out by the contact page; the progress chips sit in the step bar. */}
       <div className="x3-cols">
-      <div className="x3-col x3-left" role="group" aria-label="Who’s calling and who the client is">
+      <div className="x3-col x3-left" role="group" aria-label="Who’s calling, who the client is, and consent">
       <Section id="h-who" title={k.direction === 'out' ? 'Who you’re talking to' : 'Who’s calling'} icon="users">
         {c && c.guardian && (
           <div className="asc-confirm">
@@ -426,11 +423,13 @@ export function IntakeStep({ k, edit, openModal, next }) {
       <Section id="h-client" title="Who the client is" icon="user">
         <ClientSection k={k} edit={edit} openModal={openModal} open={open} />
       </Section>
+      {/* Three-column trial: consent and enrollment sit right under who the client is */}
+      <Consent k={k} edit={edit} />
       {/* v5.5: contact info and demographics sit with who the client is, so their details are in one place */}
       <Reach k={k} edit={edit} />
 
       </div>
-      <div className="x3-col x3-center" role="group" aria-label="Quality of life, needs, coverage and consent">
+      <div className="x3-col x3-center" role="group" aria-label="Quality of life, needs, coverage and how they found us">
       {/* v5.9: "What's going on" moved to Call Notes, at the top of the right panel on every step */}
       <Screening k={k} edit={edit} />
       <Needs k={k} edit={edit} openModal={openModal} open={open} />
@@ -446,7 +445,6 @@ export function IntakeStep({ k, edit, openModal, next }) {
         <Options label="Healthcare coverage" value={i.coverage} options={COVERAGE} onChange={set('coverage', true)} />
         {i.coverage && i.coverage !== 'None' && i.coverage !== 'Doesn’t know' && <div className="form-grid is-2"><Field id="asc-cov" label="Plan (optional)" value={i.coverageDetail} onChange={set('coverageDetail')} placeholder="For example: HealthChoices through CCBH" /></div>}
       </Section>
-      <Consent k={k} edit={edit} />
       <Found k={k} edit={edit} />
 
       </div>

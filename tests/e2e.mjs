@@ -1049,8 +1049,13 @@ async function run(mode) {
     await fillIntake();
     await pg.fill('#asc-caller-first', 'Maria'); await pg.fill('#asc-caller-last', 'Ruiz'); await pg.fill('#asc-caller-rel', 'Mother'); await pg.fill('#asc-caller-phone', '412-555-0100');
     await pg.fill('#asc-caller-detail', 'Calling from work');
-    check('consent starts not captured, with a reminder', !(await pg.isChecked('#asc-consent')) && (await text('section[aria-labelledby="h-consent"]')).includes('don’t share their details'));
-    check('opting in waits for a client', (await count('#asc-optin')) === 0 && (await text('section[aria-labelledby="h-consent"]')).includes('Unconfirmed'));
+    check('consent starts not captured, with a reminder', !(await pg.isChecked('#asc-consent')) && (await pg.locator('section[aria-labelledby="h-consent"] .infotip-pop').textContent()).includes('don’t share their details'));
+    check('opting in waits for a client', (await count('#asc-optin')) === 0 && (await text('section[aria-labelledby="h-consent"]')).includes('find the client first') && (await pg.locator('section[aria-labelledby="h-consent"] .infotip-pop').textContent()).includes('Unconfirmed'));
+    // Three-column trial: the explanations sit behind the info button
+    await pg.click('section[aria-labelledby="h-consent"] .infotip-btn');
+    check('the info button shows the explanation', await pg.locator('section[aria-labelledby="h-consent"] .infotip-pop').isVisible() && (await pg.getAttribute('section[aria-labelledby="h-consent"] .infotip-btn', 'aria-expanded')) === 'true');
+    await pg.keyboard.press('Escape');
+    check('Escape hides it and returns focus to the button', await pg.locator('section[aria-labelledby="h-consent"] .infotip-pop').isHidden() && (await pg.evaluate(() => document.activeElement.className)) === 'infotip-btn');
     await pg.check('#asc-consent'); await pg.waitForTimeout(300);
     check('consent: who gave it, the caller by default when someone else is calling', (await opt('h-consent-by', 'The caller, Maria Ruiz').getAttribute('aria-pressed')) === 'true');
     await pg.fill('#asc-found-detail', 'Counselor at his school');
@@ -1093,8 +1098,8 @@ async function run(mode) {
     check('their notes moved to his record', db.notes.filter((n) => n.clientId === 'c65' && n.tag === 'ASC').length >= 2);
     const link = pg.locator('#h-summary a');
     check('his name opens his profile in a new tab', (await link.getAttribute('target')) === '_blank' && (await link.getAttribute('href')) === '#client/c65/asc');
-    check('his earlier events, each ID opening in a new tab, with its status', (await count('.asc-panel-summary .asc-summary-events li')) === 2 && (await pg.locator('.asc-panel-summary .asc-summary-events a').first().getAttribute('target')) === '_blank' && (await count('.asc-panel-summary .asc-summary-events .status')) === 2);
-    check('his summary is in the panel beside the form, with what’s still open', (await text('.asc-panel-summary')).includes('Still open') && (await text('.asc-panel-summary')).includes('When Maria calls back'));
+    // Three-column trial: no client summary in the notes column; what it said is in the form already
+    check('no client summary in the notes column', (await count('.x3-side .asc-panel-summary')) === 0 && (await count('.x3-side #asc-story')) === 1);
     check('a need already on this call isn’t offered again', (await count('.asc-continue')) === 0);
     check('“don’t share” is pinned with the progress bar, so it stays in view', (await count('.x3-bar .asc-privacy')) === 1 && (await count('.asc-privacy')) === 1);
     await opt('h-cconf', 'Yes, Maria Ruiz').click(); await pg.waitForTimeout(300);
@@ -1389,7 +1394,7 @@ async function run(mode) {
     const k = db.contacts.find((x) => x.id === id);
     const c = db.clients.find((x) => x.id === k.clientId);
     check('registered in MCI, on the contact, Unconfirmed', k.identity === 'new' && c && c.first === 'Quinlan' && c.colabs.includes('ASC') && /^R\d{10}$/.test(c.mci) && !c.ascOptIn && (await text('.asc-client-line .status')) === 'Unconfirmed');
-    check('first time with ASC', (await text('.asc-panel-summary')).includes('First time with ASC'));
+    check('no client summary in the notes column', (await count('.asc-panel-summary')) === 0);
     await go(`#client/${c.id}/overview`);
     await pg.waitForSelector('.client-head');
     check('their profile opens, with their ASC status', (await text('.client-head h1')) === 'Quinlan Abernathy' && (await text('.client-head .status')) === 'Unconfirmed');
@@ -1925,7 +1930,7 @@ async function run(mode) {
     await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
     await pg.waitForSelector('.asc-safety');
     const rid = contactId();
-    await pg.locator('.asc-add-row').getByRole('button', { name: 'Rides to care (MATP)' }).click(); await pg.waitForTimeout(300);
+    await pg.locator('.asc-add-row').getByRole('button', { name: 'Rides to care' }).click(); await pg.waitForTimeout(300);
     const ixId = await addIx('MATP');
     await pg.locator('.asc-help').first().getByRole('button', { name: 'Add Reminder' }).click();
     await pg.locator('input[id$="-due"]').first().fill(today()); await btn('Save Reminder', true).click(); await pg.waitForTimeout(800);
@@ -2162,7 +2167,7 @@ async function run(mode) {
     check('housing: no housing first', (await order('house')) === 'No housing|At risk of losing it|Yes, stable|Skip');
     check('food: no first', (await order('food')) === 'No|Sometimes|Yes|Skip');
     // Client details together, fewer words
-    check('contact info and demographics sit right under who the client is', await pg.evaluate(() => { const s = [...document.querySelectorAll('section.asc-section')].map((x) => x.getAttribute('aria-labelledby')); return s.indexOf('h-reach') === s.indexOf('h-client') + 1; }));
+    check('consent, then contact info and demographics, sit right under who the client is', await pg.evaluate(() => { const s = [...document.querySelectorAll('section.asc-section')].map((x) => x.getAttribute('aria-labelledby')); return s.indexOf('h-consent') === s.indexOf('h-client') + 1 && s.indexOf('h-reach') === s.indexOf('h-consent') + 1; }));
     check('the extra hint lines are gone', !(await text('.asc-view')).includes('more narrows it') && !(await text('.asc-view')).includes('Nothing identifies them') && !(await text('.asc-view')).includes('Fills in once you add'));
     // More Fields in Find them
     await btn('More Fields', true).click();
@@ -2203,9 +2208,8 @@ async function run(mode) {
     check('Call Notes are first in the right panel', head === 'asc-callnotes-h' && (await text('#asc-callnotes-h')) === 'Call Notes' && (await count('aside.panel #asc-story')) === 1);
     await pg.fill('#asc-story', 'Mom says the school called twice.'); await pg.waitForTimeout(900);
     check('typing saves with the contact', (await contactOf(id)).intake.story === 'Mom says the school called twice.');
-    await pg.click('.asc-stamp'); await pg.waitForTimeout(500);
-    const v = await pg.inputValue('#asc-story');
-    check('Add Time starts a new line with the time, and keeps focus in the notes', /\n\d{1,2}:\d\d [AP]M — $/.test(v) && (await pg.evaluate(() => document.activeElement.id)) === 'asc-story');
+    check('no Add Time button on the notes', (await count('.asc-stamp')) === 0);
+    await pg.focus('#asc-story'); await pg.keyboard.press('Control+End'); await pg.keyboard.press('Enter');
     await pg.keyboard.type('Needs a ride Thursday.'); await pg.waitForTimeout(900);
     await pg.click('.asc-step[href$="/wrap-up"]'); await pg.waitForSelector('#h-wneeds');
     check('the notes stay on screen on Wrap Up', (await pg.inputValue('#asc-story')).endsWith('Needs a ride Thursday.'));
@@ -2216,7 +2220,7 @@ async function run(mode) {
     check('the notes column can’t be folded away', !(await pg.locator('.x3-side .panel-head .rail-btn').isVisible()) && (await count('.x3-side #asc-story')) === 1);
     const preview = await pg.locator('.asc-note-preview').count() ? await text('.asc-note-preview') : '';
     const note = (await import('../src/data/asc.js')).summaryNote(await contactOf(id), 'Test');
-    check('the summary note carries them, as typed', /Notes from the call:\nMom says the school called twice\.\n\d{1,2}:\d\d [AP]M — Needs a ride Thursday\./.test(note) && !note.includes('In their words') && (preview === '' || preview.includes('Notes from the call')));
+    check('the summary note carries them, as typed', /Notes from the call:\nMom says the school called twice\.\nNeeds a ride Thursday\./.test(note) && !note.includes('In their words') && (preview === '' || preview.includes('Notes from the call')));
     await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(200);
     const jump = pg.locator('.asc-notes-jump');
     check('at phone width a pinned button brings the notes back', await jump.isVisible());

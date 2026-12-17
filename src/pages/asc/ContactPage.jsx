@@ -11,7 +11,6 @@ import { useSession } from '../../state/data.js';
 import { useContact, useContactEditor, useContactHistory, useProviderDirectory } from '../../state/asc.js';
 import { useApi } from '../../state/store.jsx';
 import { useAutoOutcomes } from './Flow.jsx';
-import { ClientSummary } from './Summary.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { Link, navigate } from '../../router.jsx';
 import { Loading, LoadError, Segmented } from '../../ui/controls.jsx';
@@ -198,7 +197,7 @@ export function ContactPage({ route }) {
             {/* Three-column trial: call notes, case notes and action items are the card's right column, on every step */}
             <div className="x3-col x3-side">
               {k.clientId
-                ? <Panel client={{ id: k.clientId }} open setOpen={() => {}} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'summary, case notes and action items'} top={<ClientSummary k={k} />} notes={notes} notesLabel={notesTitle(k)} />
+                ? <Panel client={{ id: k.clientId }} open setOpen={() => {}} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'case notes and action items'} notes={notes} notesLabel={notesTitle(k)} />
                 : <ContactPanel k={k} edit={editor.edit} open setOpen={() => {}} notes={notes} notesLabel={notesTitle(k)} />}
             </div>
           </div>

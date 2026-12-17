@@ -9,6 +9,7 @@ Each version is kept on an `archive/` branch. See "Versions and rolling back" in
 - Wraps by the card’s own width: three columns from about 1080px of card, left and center stacked beside the notes under that, one column under 760px with the pinned Call Notes button.
 - Saves in its own storage (ascx3), apart from every numbered version.
 - Round 2: consent and enrollment, and how they found us, move into the center column (after coverage); the band above the card is gone. The progress chips sit in the step-tab bar, which pins while the form scrolls; the "3 left · Wrap Up" tag is removed. Safety is one line. Find them and Or stay anonymous sit side by side in the left column (the anonymous box drops the repeated reference number; it's the Event ID in the header).
+- Round 3: no client summary at the top of the notes column. The need is "Rides to care" (MATP stays on the help it points to; saved contacts are renamed). No Add Time on call notes. Consent and enrollment move to the left column, right under Who the client is, and are slim: the explanations sit behind an info button by the heading (Escape or a click elsewhere closes it). How they found us stays in the center. Fixes the --shadow-pop token, which pointed at itself and drew no shadow.
 
 ## v5.13: Simpler next steps, Contact Content, services by hand, a simple follow-up (the live version)
 

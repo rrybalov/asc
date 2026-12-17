@@ -12,8 +12,16 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); if (db.ascV513 !== 1) migrateV513(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); if (db.ascV513 !== 1) migrateV513(db); if (db.ascX3 !== 1) migrateX3(db); };
 
+// Three-column trial: the need is "Rides to care"; the MATP name stays on the help it points to.
+function migrateX3(db) {
+  db.ascX3 = 1;
+  const OLD = 'Rides to care (MATP)', NEW = 'Rides to care';
+  (db.contacts || []).forEach((k) => (k.needs || []).forEach((n) => { if (n.name === OLD) n.name = NEW; }));
+  (db.actions || []).forEach((a) => { if (a.need && a.need.name === OLD) a.need.name = NEW; if (typeof a.text === 'string') a.text = a.text.split(OLD).join(NEW); });
+  (db.ascReferrals || []).forEach((r) => { if (Array.isArray(r.needs)) r.needs = r.needs.map((x) => (x === OLD ? NEW : x)); });
+}
 // v5.13: urgency is Routine or Urgent; a need marked Crisis becomes Urgent.
 function migrateV513(db) {
   db.ascV513 = 1;
@@ -1082,7 +1090,7 @@ export function updateAscReferral(db, id, body = {}) {
 const SIMULATED = [
   { source: 'HMIS', person: { first: 'Terrell', last: 'Banks', dob: '1994-09-30', phone: '412-555-0118', zip: '15212' }, referrer: { name: 'Pat Okafor', role: 'Shelter case manager, Smithfield Street shelter', phone: '412-555-0133' }, reason: 'New to the shelter. Asked about counseling and getting his ID replaced.', needs: ['Mental health, adult'] },
   { source: 'CYF', clientId: 'c11', referrer: { name: 'Renee Castillo', role: 'CYF caseworker, Central Region office', phone: '412-555-0174' }, reason: 'Grandmother raising two grandchildren. Needs a mental health evaluation for the older one.', needs: ['Mental health services for a child'] },
-  { source: 'HOSP', person: { first: 'Grace', last: 'Liu', dob: '1961-11-02', phone: '412-555-0199', zip: '15217' }, referrer: { name: 'Erin Walsh', role: 'Discharge planner, inpatient psychiatry', phone: '412-555-0157' }, reason: 'Going home tomorrow. Needs an outpatient psychiatrist and help with a ride to the first visit.', needs: ['Mental health, adult', 'Rides to care (MATP)'] }
+  { source: 'HOSP', person: { first: 'Grace', last: 'Liu', dob: '1961-11-02', phone: '412-555-0199', zip: '15217' }, referrer: { name: 'Erin Walsh', role: 'Discharge planner, inpatient psychiatry', phone: '412-555-0157' }, reason: 'Going home tomorrow. Needs an outpatient psychiatrist and help with a ride to the first visit.', needs: ['Mental health, adult', 'Rides to care'] }
 ];
 export function simulateAscReferral(db) {
   ensure(db);

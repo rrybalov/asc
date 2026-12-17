@@ -4,7 +4,6 @@
 // case note, under "Notes from the call". No AI: what's typed is what's kept.
 import React, { useRef } from 'react';
 import { Icon } from '../../ui/icons.jsx';
-import { clockTime } from '../../data/asc.js';
 import { keyLabel, ariaKeys } from '../../ui/shortcuts.jsx';
 
 export const notesTitle = (k) => (k.channel === 'person' ? 'Visit Notes' : 'Call Notes');
@@ -15,19 +14,11 @@ export function CallNotes({ k, edit }) {
   const box = useRef(null);
   const text = k.intake.story || '';
   const set = (v) => edit({ intake: { story: v } });
-  // A time stamp starts a new line, so the notes read as a rough timeline of the call.
-  const stamp = () => {
-    const t = clockTime(new Date().toISOString()) + ' — ';
-    const next = text && !text.endsWith('\n') ? text + '\n' + t : text + t;
-    edit({ intake: { story: next } }, { now: true });
-    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.setSelectionRange(next.length, next.length); el.scrollTop = el.scrollHeight; } });
-  };
   const what = k.channel === 'person' ? 'visit' : 'call';
   return (
     <section className="panel-section asc-callnotes" aria-labelledby="asc-callnotes-h">
       <div className="panel-title-row">
         <h2 className="panel-title" id="asc-callnotes-h"><Icon name="edit" size={20} />{notesTitle(k)}</h2>
-        <button type="button" className="btn-text is-small asc-stamp" onClick={stamp}><Icon name="clock" size={15} />Add Time</button>
       </div>
       <label className="sr-only" htmlFor="asc-story">{notesTitle(k)}</label>
       <textarea ref={box} className="input is-block asc-callnotes-box" id="asc-story" rows={7} value={text} aria-describedby="asc-callnotes-hint" aria-keyshortcuts={ariaKeys('J')}

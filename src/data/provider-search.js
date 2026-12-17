@@ -12,7 +12,7 @@ export const NOT_COVERED = {
   'Health coverage (MA or HealthChoices)': 'For coverage questions, Community Care Member Services is in the directory (search “Community Care”).',
   'Food or other benefits': 'Food and benefits aren’t in this directory. 211 covers them.',
   'Physical health care': 'Physical health care isn’t in this directory yet.',
-  'Rides to care (MATP)': 'Rides aren’t in this directory. Use the MATP resource.'
+  'Rides to care': 'Rides aren’t in this directory. Use the MATP resource.'
 };
 
 // The person's age from the intake answer, as a directory age group.
