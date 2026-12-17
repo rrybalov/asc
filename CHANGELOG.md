@@ -3,14 +3,16 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
-## Trial: three-column contact (branch exp/three-column, not a numbered version)
-- Top band, above the card: Consent and enrollment, and How they found us, in one strip.
-- In the card: left column for who’s calling, who the client is, and contact info and demographics; center column for Quality of Life Assessment, Client Needs and healthcare coverage; right column for call notes, case notes and action items (always open, sticks while the form scrolls).
-- Wraps by the card’s own width: three columns from about 1080px of card, left and center stacked beside the notes under that, one column under 760px with the pinned Call Notes button.
-- Saves in its own storage (ascx3), apart from every numbered version.
-- Round 2: consent and enrollment, and how they found us, move into the center column (after coverage); the band above the card is gone. The progress chips sit in the step-tab bar, which pins while the form scrolls; the "3 left · Wrap Up" tag is removed. Safety is one line. Find them and Or stay anonymous sit side by side in the left column (the anonymous box drops the repeated reference number; it's the Event ID in the header).
-- Round 3: no client summary at the top of the notes column. The need is "Rides to care" (MATP stays on the help it points to; saved contacts are renamed). No Add Time on call notes. Consent and enrollment move to the left column, right under Who the client is, and are slim: the explanations sit behind an info button by the heading (Escape or a click elsewhere closes it). How they found us stays in the center. Fixes the --shadow-pop token, which pointed at itself and drew no shadow.
-- Fix: with a client on the contact, their one-line case-note previews pushed the notes column wide and it scrolled sideways. The column now holds its width and the previews cut off with an ellipsis. Also: the step bar pins flush under the header (content no longer shows through a gap above it), and a need's remove button stays on its header row in the narrower center column.
+## v5.14 — the three-column contact (from the exp/three-column trial)
+- Contact Content is three columns inside the card. Left: who's calling, who the client is (Find them and Or stay anonymous side by side), consent and enrollment, contact info and demographics. Center: Quality of Life Assessment, Client Needs, healthcare coverage, how they found us. Right: call notes, case notes and action items, always open and pinned while the form scrolls, on both steps.
+- The step tabs and the progress chips share one bar, pinned flush under the header. The "3 left · Wrap Up" tag is gone.
+- Safety is one line.
+- Consent and enrollment is slim: the explanations sit behind an info button by the heading (Escape or a click elsewhere closes it).
+- No client summary at the top of the right column. No Add Time on call notes. The anonymous box no longer repeats the reference number (it's the Event ID in the header).
+- The need "Rides to care (MATP)" is now "Rides to care"; saved contacts are renamed. MATP stays on the help it points to.
+- Wraps by the card's width: three columns from about 1080px of card, left and center stacked beside the notes under that, one column under 760px with the pinned Call Notes button.
+- Fixes: the --shadow-pop token pointed at itself, so pop-ups drew no shadow; a client's case-note previews could push the notes column wide.
+- Saves in its own storage (asc514), apart from every earlier version.
 
 ## v5.13: Simpler next steps, Contact Content, services by hand, a simple follow-up (the live version)
 
