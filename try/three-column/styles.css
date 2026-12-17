@@ -2126,3 +2126,19 @@ strong.asc-next-text { cursor: default; }
 @container (max-width: 359px) { .x3-left .asc-choose { grid-template-columns: minmax(0, 1fr) !important; } }
 .x3-left .asc-find input[type="date"] { padding-inline: 6px; font-size: 13px; }
 .x3-left .asc-find input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 2px; }
+
+/* Round 3: info buttons beside a heading, and a slim consent section */
+.asc-head-row { display: flex; align-items: center; gap: 4px; }
+.asc-section.has-info { position: relative; }
+.infotip-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--slate); cursor: pointer; }
+.infotip-btn:hover { background: var(--smoke); color: var(--blue); }
+.infotip-btn[aria-expanded="true"] { color: var(--blue); background: var(--smoke); }
+.infotip-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.infotip-pop { position: absolute; z-index: 12; left: 0; top: 44px; width: min(400px, 100%); padding: 12px 14px; background: var(--white); color: var(--black); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px rgba(18, 18, 33, 0.14); font-size: 13px; line-height: 1.45; display: grid; gap: 8px; }
+.infotip-pop p { margin: 0; }
+.asc-consent-slim { gap: 8px; }
+.asc-consent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.asc-consent-row .check-row { margin: 0; }
+.asc-consent-row .asc-hint { margin: 0; }
+.asc-consent-row .asc-onfile { margin: 0; flex: 1 1 100%; }
+.asc-when { color: var(--slate); font-weight: 400; }
