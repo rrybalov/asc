@@ -9,11 +9,12 @@ import { useSession } from '../../state/data.js';
 import { useAscMutations } from '../../state/asc.js';
 import { Link, navigate } from '../../router.jsx';
 import { OUTCOMES, OPEN, suggestOutcome, reportingIssues, unitsFor, serviceCode, timeRows, timeByService, serviceLabel, minutesBetween, clockTime, usDate, plural, followUpPlan, weekday, shown } from '../../data/asc.js';
-import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
+import { Badge, Section, StepHeading, useMountFocus, Options } from './parts.jsx';
+import { Field } from '../../ui/controls.jsx';
 import { EditClosed } from './Correction.jsx';
 import { FollowUp, TimeLog } from './Interactions.jsx';
 import { jumpTo } from './Flow.jsx';
-import { missingFor } from '../../data/asc.js';
+import { missingFor, URGENT_DESTINATIONS, URGENT_HOWS } from '../../data/asc.js';
 import { StartButtons } from './Start.jsx';
 
 // Goes to a step and puts focus on the section that needs attention.
@@ -72,6 +73,32 @@ function StateTable({ k }) {
   );
 }
 
+// v5.17: a cancelled contact is a read-only record of the cancel; it isn't counted anywhere.
+function Cancelled({ k }) {
+  const head = useMountFocus();
+  const { staffName } = useSession();
+  return (
+    <div className="view asc-view">
+      <StepHeading>Wrap Up</StepHeading>
+      <div className="success asc-closed is-abandoned" role="status">
+        <Icon name="x" size={44} />
+        <strong tabIndex={-1} ref={head}>Contact cancelled</strong>
+        <span>{usDate(k.cancelled ? k.cancelled.at : k.endedAt)}, {clockTime(k.cancelled ? k.cancelled.at : k.endedAt)}{k.cancelled && k.cancelled.by ? ', by ' + staffName(k.cancelled.by) : ''}</span>
+      </div>
+      <ul className="asc-summary">
+        <li><Icon name="info" size={14} />Kept as a record. Not counted in ASC or state reports, and nothing on it can be changed.</li>
+        {k.logId ? <li><Icon name="phone" size={14} />Call Log ID {k.logId}</li> : <li><Icon name="phone" size={14} />No Call Log ID.</li>}
+      </ul>
+      <div className="asc-inline-row is-center">
+        <StartButtons exclude={k.id} label="Start the next contact" />
+      </div>
+      <div className="asc-inline-row is-center">
+        <Link className="btn-text" to="#asc">Contacts</Link>
+      </div>
+    </div>
+  );
+}
+
 function Closed({ k }) {
   const head = useMountFocus();
   const { staffName } = useSession();
@@ -113,12 +140,33 @@ function Closed({ k }) {
   );
 }
 
+// v5.17: a crisis transfer recorded from Urgent Routing, checked and changed here before closing.
+function Transfer({ k, edit }) {
+  const u = k.urgent;
+  const set = (patch, now = true) => edit({ urgent: { ...u, ...patch } }, { now });
+  return (
+    <Section id="h-transfer" title="Crisis transfer" icon="alert" className="asc-transfer"
+      aside={<button type="button" className="btn-text is-small" onClick={() => edit({ urgent: null }, { now: true })}>Not a Transfer</button>}>
+      <div>
+        <p className="field-label" id="t-dest">Where they went</p>
+        <Options labelId="t-dest" value={u.dest} options={URGENT_DESTINATIONS.map((d) => d.label)} required onChange={(v) => set({ dest: v })} />
+      </div>
+      <div className="form-grid is-2">
+        <div className="field"><label htmlFor="t-how">How</label><select className="select" id="t-how" value={u.how} onChange={(e) => set({ how: e.target.value })}>{URGENT_HOWS.map((h) => <option key={h}>{h}</option>)}</select></div>
+        <div className="field"><span className="field-label">When</span><p className="asc-when-at">{u.at ? clockTime(u.at) + ', ' + usDate(u.at) : 'Now'}</p></div>
+        <Field id="t-note" label="What happened (optional)" value={u.note} onChange={(v) => set({ note: v }, false)} textarea wide />
+      </div>
+    </Section>
+  );
+}
+
 export function WrapUpStep({ k, edit, flush }) {
   const { closeContact } = useAscMutations();
   const { toast } = useApi();
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const { staffName } = useSession();
+  if (k.status === 'cancelled') return <Cancelled k={k} />;
   if (k.status === 'closed' && !k.correction) return <Closed k={k} />;
 
   const issues = wrapIssues(k);
@@ -127,13 +175,14 @@ export function WrapUpStep({ k, edit, flush }) {
   const close = () => {
     setTried(true);
     setBusy(true);
-    flush().then(() => closeContact(k, {})).then(() => { toast('Contact ' + k.ref + (gaps.length ? ' closed incomplete' : ' closed')); setBusy(false); }, () => setBusy(false));
+    flush().then(() => closeContact(k, {})).then(() => { toast('Contact ' + k.ref + (k.urgent ? ' closed as a transfer to ' + shown(k.urgent.dest) : '') + (gaps.length ? (k.urgent ? ', incomplete' : ' closed incomplete') : (k.urgent ? '' : ' closed'))); setBusy(false); }, () => setBusy(false));
   };
   const fix = (i) => goFix(k, i.step, i.anchor);
 
   return (
     <div className="view asc-view">
       <StepHeading>Wrap Up</StepHeading>
+      {k.urgent && <Transfer k={k} edit={edit} />}
       {/* v5.13: schedule a follow-up or don't; anonymous contacts too (the item stays on the contact). */}
       <FollowUp k={k} edit={edit} />
       <Section id="h-wneeds" title="Review" icon="layers" hint="Everything was entered on Contact Content. Check it here; Change takes you to the need.">
@@ -179,7 +228,7 @@ export function WrapUpStep({ k, edit, flush }) {
       {!k.correction && (
         <div className="asc-foot">
           {gaps.length ? <p className="asc-gaps is-error" id="asc-gaps"><Icon name="alert" size={16} /><span>{plural(gaps.length, 'thing is', 'things are')} missing (see above). You can still close: the contact is marked <strong>Closed incomplete</strong> until they’re added.</span></p> : <span />}
-          <button type="button" className="btn-primary" onClick={close} disabled={busy} aria-describedby={gaps.length ? 'asc-gaps' : undefined}>Close Contact</button>
+          <button type="button" className={'btn-primary' + (k.urgent ? ' is-danger' : '')} onClick={close} disabled={busy} aria-describedby={gaps.length ? 'asc-gaps' : undefined}>{k.urgent ? 'Close as Transfer' : 'Close Contact'}</button>
         </div>
       )}
     </div>

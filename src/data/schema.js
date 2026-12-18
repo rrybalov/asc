@@ -72,7 +72,7 @@
  * @typedef {{ dob: string|null, gender: string|null, legalSex: string|null, race: string|null, ethnicity: string|null, language: string|null, marital: string|null, living: string|null }} Demographics
  * @typedef {{
  *   id: string, ref: string, channel: 'phone'|'person', logId: string, site: string, startedAt: string, endedAt: string|null,
- *   status: 'open'|'closed', closedKind: 'anon'|'client'|'urgent'|null, staff: string,
+ *   status: 'open'|'closed'|'cancelled', closedKind: 'anon'|'client'|'urgent'|'cancelled'|null, staff: string,
  *   clientId: string|null, identity: 'matched'|'new'|'unverified'|null, candidateId: string|null, path: 'anon'|'client'|null,
  *   group: string, priorRefs: string[], linkedPrior: 'linked'|'no'|null, unverifiedName: string,
  *   anon: { name: string, zip: string, county: string, language: string }, reach: Reach, demo: Demographics,
@@ -123,7 +123,7 @@ export function normalizeClientSummary(c) {
 }
 
 const ASC_STATUSES = ['unconfirmed', 'active', 'inactive', 'closeout', 'discharged'];
-const EVENT_STATUSES = ['progress', 'tasks', 'complete', 'abandoned'];
+const EVENT_STATUSES = ['progress', 'tasks', 'complete', 'abandoned', 'cancelled'];
 const eventStatusOf = (v) => (EVENT_STATUSES.indexOf(v) >= 0 ? v : 'complete');
 /** A client's ASC status, or null when they've never been in ASC. */
 export function normalizeAscStatus(a) {
@@ -223,7 +223,7 @@ const normalizeKnown = (kn) => (kn ? { reach: strMap(obj(kn.reach), REACH_KEYS),
 export function normalizeContactSummary(k) {
   return {
     id: str(k.id), ref: str(k.ref), channel: k.channel === 'person' ? 'person' : 'phone', site: str(k.site), startedAt: str(k.startedAt), endedAt: strOrNull(k.endedAt),
-    status: k.status === 'closed' ? 'closed' : 'open', closedKind: strOrNull(k.closedKind), staff: str(k.staff), clientId: strOrNull(k.clientId),
+    status: k.status === 'closed' || k.status === 'cancelled' ? k.status : 'open', closedKind: strOrNull(k.closedKind), staff: str(k.staff), clientId: strOrNull(k.clientId),
     identity: strOrNull(k.identity), path: strOrNull(k.path), clientName: str(k.clientName), anonName: str(k.anonName),
     needs: arr(k.needs).map((n) => ({ name: str(n.name), urg: str(n.urg) || 'Routine', outcome: str(n.outcome), resolvedAt: str(n.resolvedAt) })),
     ixCount: num(k.ixCount), ixMin: num(k.ixMin), ixUnits: num(k.ixUnits), direction: k.direction === 'out' ? 'out' : 'in', purpose: str(k.purpose),
@@ -238,7 +238,7 @@ export function normalizeContact(k) {
   const f = obj(k.followUp), o = obj(k.onsite), a = obj(k.anon);
   return {
     id: str(k.id), ref: str(k.ref), channel: k.channel === 'person' ? 'person' : 'phone', logId: str(k.logId), site: str(k.site),
-    startedAt: str(k.startedAt), endedAt: strOrNull(k.endedAt), status: k.status === 'closed' ? 'closed' : 'open', closedKind: strOrNull(k.closedKind), staff: str(k.staff),
+    startedAt: str(k.startedAt), endedAt: strOrNull(k.endedAt), status: k.status === 'closed' || k.status === 'cancelled' ? k.status : 'open', closedKind: strOrNull(k.closedKind), staff: str(k.staff),
     clientId: strOrNull(k.clientId), identity: strOrNull(k.identity), candidateId: strOrNull(k.candidateId), path: strOrNull(k.path),
     group: str(k.group), priorRefs: arr(k.priorRefs).map(str), linkedPrior: strOrNull(k.linkedPrior), unverifiedName: str(k.unverifiedName),
     unverifiedFirst: str(k.unverifiedFirst), unverifiedLast: str(k.unverifiedLast),
@@ -258,6 +258,7 @@ export function normalizeContact(k) {
     actions: arr(k.actions).map((x) => { const n = normalizeAction(x); delete n.clientId; delete n.tag; return n; }),
     links: arr(k.links).map((l) => ({ actionId: str(l.actionId), ixId: strOrNull(l.ixId), auto: strOrNull(l.auto) })),
     urgent: k.urgent ? { dest: str(k.urgent.dest), how: str(k.urgent.how), need: str(k.urgent.need), note: str(k.urgent.note), at: str(k.urgent.at) } : null,
+    cancelled: k.cancelled ? { at: str(k.cancelled.at), by: str(k.cancelled.by) } : null,
     fresh: bool(k.fresh),
     abandoned: k.abandoned ? { reason: str(k.abandoned.reason), note: str(k.abandoned.note), callback: bool(k.abandoned.callback), at: str(k.abandoned.at) } : null,
     eventStatus: eventStatusOf(k.eventStatus),

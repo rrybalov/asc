@@ -33,7 +33,7 @@ function Row({ k }) {
   return (
     <div className="tr is-row is-ruled" role="row">
       <div className="td" role="cell">{usDate(k.startedAt)}<small>{clockTime(k.startedAt)}</small></div>
-      <div className="td" role="cell"><Link className="link-btn mono" to={to}>{k.ref}</Link>{k.channel === 'phone' && <small className={'asc-logid' + (k.logId ? '' : ' is-missing')}>{k.logId ? 'Call Log ' + k.logId : 'No Call Log ID'}</small>}</div>
+      <div className="td" role="cell"><Link className="link-btn mono" to={to}>{k.ref}</Link>{k.channel === 'phone' && (k.logId || k.status !== 'cancelled') && <small className={'asc-logid' + (k.logId ? '' : ' is-missing')}>{k.logId ? 'Call Log ' + k.logId : 'No Call Log ID'}</small>}</div>
       <div className="td" role="cell">{k.clientId ? <Link className="link-btn" to={{ page: 'client', id: k.clientId, sub: 'tab', tab: 'asc' }}>{k.clientName}</Link> : k.person}</div>
       <div className="td asc-cell-icon" role="cell"><Icon name={channelIcon(k.channel)} size={15} />{k.typeLabel}</div>
       <div className="td" role="cell">{k.staffLabel}</div>
@@ -64,7 +64,8 @@ const STATUS_FILTER = Object.entries(EVENT_STATUS).concat([['incomplete', 'Close
 function Contacts({ route }) {
   const { me, staffName, user } = useSession();
   const sup = user.role === SUPERVISOR;
-  const { query, contacts: raw } = useContacts({});
+  // v5.17: cancelled contacts come too, so All, Mine and the Cancelled status can show them
+  const { query, contacts: raw } = useContacts({ cancelled: '1' });
   const { closeouts } = useCloseouts();
   const waiting = closeouts.filter((r) => r.status === 'pending' && (sup || r.by === me)).length;
   const [status, setStatus] = usePref('asc.status', '');

@@ -196,8 +196,7 @@ export function discardContact(db, id) {
   return { discarded: true, id: k.id };
 }
 // v5.16: cancel a contact started by mistake, or one the coordinator just needs to drop. Only while it's open, by the
-// coordinator on it or a supervisor. The contact is deleted with what's on it (answers, needs, call notes, time, its
-// own action items). Anything it set on the client's record is undone: consent and opt-in given on it, and its
+// coordinator on it or a supervisor. v5.17: it's kept as a cancelled record (see below), not deleted. Anything it set on the client's record is undone: consent and opt-in given on it, and its
 // scheduled follow-up. Case notes and action items already saved to the client's record stay there. A next step it
 // was started from goes back to open.
 export function cancelContact(db, id) {
@@ -213,7 +212,15 @@ export function cancelContact(db, id) {
   const auto = new Set((k.links || []).filter((l) => l.auto === 'scheduled' || l.auto === 'need').map((l) => l.actionId));
   db.actions = (db.actions || []).filter((a) => !(auto.has(a.id) && !a.done));
   if (k.purpose && k.purpose.actionId) { const a = db.actions.find((x) => x.id === k.purpose.actionId); if (a && a.status === 'progress') a.status = 'open'; }
+  // v5.17: the contact is kept, as a record of the cancel, apart from every working list, report and count.
+  // Only the Contacts list shows it (status Cancelled), read-only. A call cancelled early usually has no Call Log ID.
+  k.status = 'cancelled'; k.closedKind = 'cancelled'; k.endedAt = new Date().toISOString();
+  k.cancelled = { at: k.endedAt, by: db.userId };
+  k.urgent = null; delete k.fresh;
+  appendLog(k, [{ key: 'cancel', text: 'Cancelled the contact' }], db.userId);
   db.contacts.splice(db.contacts.indexOf(k), 1);
+  if (!db.cancelled) db.cancelled = [];
+  db.cancelled.unshift(k);
   return { cancelled: true, id: k.id, ref: k.ref, clientId: k.clientId || '' };
 }
 function seedCloseout(db) {
@@ -237,13 +244,14 @@ function contactSummary(db, k) {
     id: k.id, ref: k.ref, channel: k.channel, site: k.site, startedAt: k.startedAt, endedAt: k.endedAt, status: k.status, closedKind: k.closedKind,
     staff: k.staff, clientId: k.clientId, identity: k.identity, path: k.path, clientName: clientName(c) || (k.identity === 'unverified' ? k.unverifiedName : ''),
     anonName: [k.anon.name, k.anon.last].filter(Boolean).join(' '), needs: k.needs.map((n) => ({ name: n.name, urg: n.urg, outcome: n.outcome, resolvedAt: n.resolvedAt || '' })), ixCount: t.count, ixMin: t.min, ixUnits: t.units,
-    direction: k.direction || 'in', purpose: k.purpose ? k.purpose.text : '', logId: k.logId || '', eventStatus: eventStatus(db, k), incomplete: incompleteOf(k)
+    direction: k.direction || 'in', purpose: k.purpose ? k.purpose.text : '', logId: k.logId || '', eventStatus: eventStatus(db, k), incomplete: k.status === 'cancelled' ? [] : incompleteOf(k)
   };
 }
 
 // Where an event stands: in progress while open; ended early; closed with something from it still open (an
 // action item from it, or a need left open); or complete. It moves from Open Tasks to Complete on its own.
 function eventStatus(db, k) {
+  if (k.status === 'cancelled') return 'cancelled';
   if (k.status === 'open') return 'progress';
   if (k.closedKind === 'abandoned') return 'abandoned';
   return k.needs.some((n) => n.outcome === OPEN && !n.resolvedAt) || openItemsFrom(db, k).length ? 'tasks' : 'complete';
@@ -264,20 +272,27 @@ function full(db, k) {
   const known = k.clientId || k.candidateId ? db.clients.find((x) => x.id === (k.clientId || k.candidateId)) : null;
   out.known = known ? knownInfo(known, k.id) : null;
   out.eventStatus = eventStatus(db, k);
-  out.incomplete = incompleteOf(k);
+  out.incomplete = k.status === 'cancelled' ? [] : incompleteOf(k);
   if (out.client) out.client.asc = ascStatusOf(db, findClient(db, k.clientId));
   return out;
 }
 
 export function listContacts(db, q = {}) {
   ensure(db);
-  return db.contacts
+  // v5.17: cancelled contacts are listed only when asked for (the Contacts page asks).
+  const all = q.cancelled === '1' || q.cancelled === true ? db.contacts.concat(db.cancelled || []) : db.contacts;
+  return all
     .filter((k) => (!q.status || k.status === q.status) && (!q.clientId || k.clientId === q.clientId))
     .map((k) => contactSummary(db, k))
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 }
 
-export const getContact = (db, id) => { ensure(db); return full(db, findContact(db, id)); };
+export const getContact = (db, id) => {
+  ensure(db);
+  // A cancelled contact can still be opened, read-only, from the Contacts list.
+  const gone = (db.cancelled || []).find((x) => x.id === id);
+  return full(db, gone || findContact(db, id));
+};
 
 export function createContact(db, body = {}) {
   ensure(db);
@@ -446,6 +461,14 @@ export function updateContact(db, id, patch = {}) {
     const id = text(patch.logId, 40).trim();
     if (id !== k.logId) lines.push({ key: 'logId', text: id ? 'Call Log ID: ' + id : 'Cleared the Call Log ID' });
     k.logId = id;
+  }
+  // v5.17: Urgent Routing records the transfer on the open contact; it's reviewed and closed from Wrap Up.
+  if ('urgent' in patch && k.status === 'open') {
+    const u = patch.urgent;
+    const was = k.urgent;
+    k.urgent = u && typeof u === 'object' && text(u.dest, 120) ? { dest: text(u.dest, 120), how: text(u.how, 120), need: text(u.need, 120), note: text(u.note, 2000), at: (was && was.at) || new Date().toISOString() } : null;
+    if (k.urgent && (!was || was.dest !== k.urgent.dest)) lines.push({ key: 'urgent', text: 'Routed to ' + shown(k.urgent.dest) + ' (' + k.urgent.how.split(':')[0].toLowerCase() + ')' });
+    if (!k.urgent && was) lines.push({ key: 'urgent', text: 'Took off the crisis transfer' });
   }
   if ('site' in patch) {
     const site = text(patch.site, 200);
@@ -680,9 +703,10 @@ export function closeContact(db, id, body = {}) {
     k.abandoned = { reason: a.reason, note: text(a.note, 2000), callback: !!a.callback, at: new Date().toISOString() };
     k.needs = k.needs.map((n) => ({ ...n, outcome: n.outcome || OPEN }));
     k.closedKind = 'abandoned';
-  } else if (body.urgent) {
-    const u = body.urgent;
-    k.urgent = { dest: String(u.dest || ''), how: String(u.how || ''), need: String(u.need || ''), note: String(u.note || ''), at: new Date().toISOString() };
+  } else if (body.urgent || k.urgent) {
+    // v5.17: a transfer recorded from Urgent Routing closes as a transfer when Wrap Up is submitted.
+    const u = body.urgent || k.urgent;
+    k.urgent = { dest: String(u.dest || ''), how: String(u.how || ''), need: String(u.need || ''), note: String(u.note || ''), at: (k.urgent && k.urgent.at) || new Date().toISOString() };
     k.needs = k.needs.map((n) => ({ ...n, outcome: n.name === u.need ? CRISIS : (n.outcome || OPEN) }));
     k.closedKind = 'urgent';
   } else {

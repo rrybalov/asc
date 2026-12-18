@@ -159,14 +159,17 @@ export function HistoryModal({ contactId, clientId, onClose }) {
   );
 }
 
+// v5.17: Urgent Routing records the transfer and goes to Wrap Up, where everything can be checked and changed before
+// the contact is closed as a transfer. Nothing is closed from here.
 export function UrgentModal({ contactId, need, onClose }) {
   const { contact: k } = useContact(contactId);
-  const { closeContact } = useAscMutations();
-  const [dest, setDest] = usePref('urgent.dest.' + contactId, 'resolve');
-  const [how, setHow] = useState(URGENT_HOWS[0]);
+  const { updateContact } = useAscMutations();
+  const was = k && k.urgent;
+  const [dest, setDest] = usePref('urgent.dest.' + contactId, was ? (URGENT_DESTINATIONS.find((x) => x.label === was.dest) || {}).id || 'resolve' : 'resolve');
+  const [how, setHow] = useState((was && was.how) || URGENT_HOWS[0]);
   // v5.16: no "Which need" question. Only a need it was opened from closes as a crisis transfer; the rest stay open.
   const which = need || '';
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState((was && was.note) || '');
   const [logId, setLogId] = useState((k && k.logId) || '');
   const [logErr, setLogErr] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -176,13 +179,12 @@ export function UrgentModal({ contactId, need, onClose }) {
   const needsLog = k.channel === 'phone';
   const submit = (e) => {
     e.preventDefault();
-    if (needsLog && !logId.trim()) { setLogErr(true); document.getElementById('u-logid').focus(); return; }
     setBusy(true);
-    closeContact(k, { urgent: { dest: d.label, how, need: which || 'Safety', note }, ...(needsLog && logId.trim() !== (k.logId || '') ? { logId: logId.trim() } : {}) }).then(() => { onClose(); navigate({ page: 'contact', id: k.id, step: 'wrap-up' }); }, () => setBusy(false));
+    updateContact(k, { urgent: { dest: d.label, how, need: which || 'Safety', note }, ...(needsLog && logId.trim() !== (k.logId || '') ? { logId: logId.trim() } : {}) }).then(() => { onClose(); navigate({ page: 'contact', id: k.id, step: 'wrap-up' }); }, () => setBusy(false));
   };
   const others = k.needs.filter((n) => n.name !== which).map((n) => n.name);
   return (
-    <Modal id="asc-urgent" title="Urgent Routing" icon="alert" intro="Transfer first. Log it after." onClose={onClose}>
+    <Modal id="asc-urgent" title="Urgent Routing" icon="alert" intro="Transfer first. Check it in Wrap Up after." onClose={onClose}>
       <form className="view" style={{ gap: 18 }} onSubmit={submit} noValidate>
         <fieldset className="asc-fieldset">
           <legend className="section-label">Where are they going?</legend>
@@ -196,19 +198,18 @@ export function UrgentModal({ contactId, need, onClose }) {
         </fieldset>
         <div className="form-grid is-2">
           <div className="field"><label htmlFor="u-how">How</label><select className="select" id="u-how" value={how} onChange={(e) => setHow(e.target.value)}>{URGENT_HOWS.map((h) => <option key={h}>{h}</option>)}</select></div>
-          {needsLog && <Field id="u-logid" label="Call Log ID" required value={logId} onChange={(v) => { setLogId(v); setLogErr(false); }} autoComplete="off" placeholder="From the phone system" aria-invalid={logErr} aria-describedby={logErr ? 'u-logid-err' : undefined} />}
+          {needsLog && <Field id="u-logid" label="Call Log ID" value={logId} onChange={(v) => { setLogId(v); setLogErr(false); }} autoComplete="off" placeholder="From the phone system" aria-invalid={logErr} aria-describedby={logErr ? 'u-logid-err' : undefined} />}
           <Field id="u-note" label="What happened (optional)" value={note} onChange={setNote} textarea wide />
         </div>
-        {logErr && <p className="field-error" id="u-logid-err" role="alert">Add the Call Log ID from the phone system.</p>}
         <dl className="pairs is-small asc-urgent-record">
-          <dt>The call</dt><dd>Closes as a crisis transfer: {d.label}, {clockTime(new Date().toISOString())}</dd>
+          <dt>Next</dt><dd>Wrap Up, to check everything and close it as a crisis transfer to {d.label}.</dd>
           {which && <><dt>This need</dt><dd>{which}: <strong>{CRISIS}</strong></dd></>}
           <dt>{which ? 'Other needs' : 'Needs'}</dt><dd>{others.length ? others.join(', ') + ': ' + OPEN.toLowerCase() + ', each with a follow-up' : 'None recorded'}</dd>
           <dt>The contact</dt><dd>{k.clientId ? 'Saved on ' + k.client.first + '’s record.' : 'Saved, still anonymous. It can be linked if they identify later.'}</dd>
         </dl>
         <div className="modal-foot">
           <button type="button" className="btn-text" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary is-danger" disabled={busy}>Close as Transfer</button>
+          <button type="submit" className="btn-primary is-danger" disabled={busy}>Continue to Wrap Up<Icon name="arrowRight" /></button>
         </div>
       </form>
     </Modal>
