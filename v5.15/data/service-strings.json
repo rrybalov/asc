@@ -1,0 +1,139 @@
+{
+  "about": "Service strings (interaction types) and their subtypes for logging time in Wrap Up, from the interaction_type_subtypes list. Edit this file to add, rename or retire a service string; the app reads it when it's built. Time is logged once for each service string, so subtypes under one string are combined for reporting. `id` is the list's record id. `code` is the billing code, or null while it's still to come. `places` are where the time was spent; text in [brackets] stays in the data and is hidden from coordinators.",
+  "version": 1,
+  "services": [
+    {
+      "type": "Intake",
+      "id": "recuE0N9x6dtn4Rdm",
+      "code": null
+    },
+    {
+      "type": "Administrative Management Services",
+      "id": "recEmFIsDP7NMeAdQ",
+      "code": null
+    },
+    {
+      "type": "Benefit Assistance",
+      "code": "T1016BA",
+      "subtypes": [
+        {
+          "name": "SSI",
+          "id": "rec9nVF9f8O0TPMMl"
+        },
+        {
+          "name": "SSD",
+          "id": "recZrUU3h4fGVTior"
+        },
+        {
+          "name": "MA",
+          "id": "reciePJzhlfAWy5iw"
+        }
+      ]
+    },
+    {
+      "type": "Liability",
+      "id": "recwErvgTd2V53dlT",
+      "code": null
+    },
+    {
+      "type": "Casefinding",
+      "id": "rec4B8EazApQDENxW",
+      "code": null
+    },
+    {
+      "type": "Referral to BH Services",
+      "code": null,
+      "subtypes": [
+        {
+          "name": "Concrete Goods",
+          "id": "recebpq4jdl42lgmn"
+        },
+        {
+          "name": "Social Rehabilitation Services",
+          "id": "recCQwm1mCBOEB7KP"
+        },
+        {
+          "name": "Peer Support Services",
+          "id": "recU4N8qqF4jhhWNu"
+        },
+        {
+          "name": "Administrative Support",
+          "id": "reckJcIdj2KtwNMQ0"
+        },
+        {
+          "name": "Community Services",
+          "id": "recus4ZPUxxDu8xai"
+        },
+        {
+          "name": "Consumer Driven Services",
+          "id": "rec1LxlO6D9EZIhJ5"
+        },
+        {
+          "name": "Housing Support Services",
+          "id": "reco2yMn7PCbUdIfe"
+        },
+        {
+          "name": "Family Based Mental Health",
+          "id": "recIDkEuKO9mHmLUZ"
+        },
+        {
+          "name": "Community Residential Services",
+          "id": "recHUusg4TFTLaS0S"
+        },
+        {
+          "name": "Outpatient Services",
+          "id": "recKwE6mghiJezoDu"
+        },
+        {
+          "name": "Transition and Community Integration",
+          "id": "recuLKkeaNxD0Ifyk"
+        },
+        {
+          "name": "Family Support Services",
+          "id": "recBjZMHyZnJcJ8Md"
+        },
+        {
+          "name": "Psychiatric Rehabilitation Services",
+          "id": "rec5twAydunCfC8de"
+        },
+        {
+          "name": "Targeted Case Management",
+          "id": "recMtvXPEkB5tvOkK"
+        },
+        {
+          "name": "Community Treatment Team",
+          "id": "rec3qkZy8KV87JKC5"
+        },
+        {
+          "name": "Community Employment",
+          "id": "recvZecOupQOzzQOP"
+        },
+        {
+          "name": "Mental Health Crisis Intervention Service",
+          "id": "rech8pXwbxEBZUXFe"
+        },
+        {
+          "name": "Partial Hospitalization",
+          "id": "rec3UbVdG2HJgZhLC"
+        },
+        {
+          "name": "Inpatient Psychiatric Hospitalization",
+          "id": "rec0JJxgqV2fjrfpP"
+        },
+        {
+          "name": "Children Psychosocial Rehabilitation",
+          "id": "rec0fqRPVrBtr2kIj"
+        },
+        {
+          "name": "Emergency Services",
+          "id": "rec5ER5LwVbsjvIFo"
+        }
+      ]
+    }
+  ],
+  "places": [
+    "Telephone [code TBD]",
+    "Office [code TBD]",
+    "Community [code TBD]"
+  ]
+}
