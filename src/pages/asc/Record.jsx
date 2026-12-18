@@ -91,18 +91,7 @@ export function ContactRecord({ r }) {
           <Pairs rows={[['Sent to', shown(r.urgent.dest)], ['How', or(r.urgent.how)], ['For', or(r.urgent.need)], r.urgent.note && ['What happened', r.urgent.note]]} />
         </Block>
       )}
-      <Block id={p('log')} title="What happened, step by step" icon="history" wide>
-        {r.log.length ? (
-          <ol className="asc-log">
-            {r.log.map((l, n) => (
-              <li key={n} className={l.correction ? 'is-correction' : ''}>
-                <time dateTime={l.at}>{usDate(l.at) !== usDate(r.startedAt) ? usDate(l.at) + ' ' : ''}{clockTime(l.at)}</time>
-                <span>{l.text}{l.by && l.by !== r.staff ? ' · ' + staffName(l.by) : ''}{l.correction && <span className="asc-log-tag">Correction</span>}</span>
-              </li>
-            ))}
-          </ol>
-        ) : <p className="asc-hint">No log for this contact.</p>}
-      </Block>
+      {/* v5.15: no step-by-step activity log in the overview */}
     </div>
   );
 }

@@ -54,6 +54,7 @@ function FindPerson({ k, edit, onNew, openModal }) {
     setRun({ first: form.first.trim(), last: form.last.trim(), dob: form.dob, other: form.other.trim(), ...Object.fromEntries(MORE.map((key) => [key, form[key].trim()])) });
   };
   const lastOnly = () => { const f = { ...BLANK, last: form.last }; setForm(f); setRun({ ...BLANK, last: f.last }); };
+  const saveName = () => edit({ identity: 'unverified', unverifiedFirst: form.first.trim(), unverifiedLast: form.last.trim(), unverifiedName: [form.first.trim(), form.last.trim()].filter(Boolean).join(' ') }, { now: true });
   // Someone already in ASC goes straight on the contact; someone new to ASC gets a look at their details first.
   const pick = (c) => {
     if (!c.asc) { edit({ candidateId: c.id, path: 'client' }, { now: true }); return; }
@@ -139,9 +140,11 @@ function FindPerson({ k, edit, onNew, openModal }) {
                   </ul>
                 </div>
               )}
+              {/* v5.15: the same two ways out as when nothing matches, so a near-miss never strands the caller */}
               <div className="asc-inline-row is-end asc-find-more">
                 <span className="asc-hint">Not them?</span>
-                <button type="button" className="btn-text" onClick={() => onNew(form)}>Register New Client</button>
+                <button type="button" className="btn-outline" onClick={saveName}>Save Name Only</button>
+                <button type="button" className="btn-outline" onClick={() => onNew(form)}>Register New Client</button>
               </div>
             </>
           ) : (
@@ -149,7 +152,7 @@ function FindPerson({ k, edit, onNew, openModal }) {
               <p><strong>No match in MCI or earlier calls.</strong></p>
               <div className="asc-inline-row is-end">
                 {form.last && (form.first || form.dob || form.other) && <button type="button" className="btn-text" onClick={lastOnly}>Search Last Name Only</button>}
-                <button type="button" className="btn-outline" onClick={() => edit({ identity: 'unverified', unverifiedFirst: form.first.trim(), unverifiedLast: form.last.trim(), unverifiedName: [form.first.trim(), form.last.trim()].filter(Boolean).join(' ') }, { now: true })}>Save Name Only</button>
+                <button type="button" className="btn-outline" onClick={saveName}>Save Name Only</button>
                 <button type="button" className="btn-primary" onClick={() => onNew(form)}>Register New Client</button>
               </div>
             </div>

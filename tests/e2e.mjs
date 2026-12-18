@@ -5,6 +5,7 @@
 //   node tests/e2e.mjs       run against the current app.js
 //   node tests/e2e.mjs local only the sample-data mode (or: api)
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -56,7 +57,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc514.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc515.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -444,7 +445,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc514.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc514.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc515.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc515.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -768,7 +769,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc514.db', JSON.stringify(old));
+        localStorage.setItem('asc515.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -786,7 +787,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc514.db', JSON.stringify(old));
+        localStorage.setItem('asc515.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -810,7 +811,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc514.db', JSON.stringify(old));
+        localStorage.setItem('asc515.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -827,7 +828,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc514.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc515.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -886,6 +887,10 @@ async function run(mode) {
     check('minute ranges are whole units', Object.values(ASC.MIN_RANGES).map((r) => ASC.unitsFor(r.min) === r.units).every(Boolean) && Object.values(ASC.MIN_RANGES).map((r) => r.units).join() === '1,2,3');
     check('service codes', ASC.serviceCode('Benefit Assistance · T1016BA') === 'T1016BA' && ASC.serviceCode('Casefinding [code TBD]') === '[TBD]');
     check('placeholders are hidden on screen', ASC.shown('Telephone [code TBD]') === 'Telephone' && ASC.shown('Allegheny Link') === 'Allegheny Link');
+    // v5.15: the service strings come from data/service-strings.json
+    const SVC = JSON.parse(fs.readFileSync(new URL('../data/service-strings.json', import.meta.url), 'utf8'));
+    check('the service strings are read from the JSON file', ASC.SERVICE_TYPES.join('|') === SVC.services.map((g) => g.type).join('|') && ASC.SERVICE_LIST.length === SVC.services.reduce((n, g) => n + ((g.subtypes || []).length || 1), 0) && ASC.PLACES.join('|') === SVC.places.join('|'));
+    check('codes and record ids come from it too', ASC.SERVICE_CODES['Benefit Assistance'] === 'T1016BA' && ASC.serviceRecord('Benefit Assistance', 'MA').id === SVC.services.find((g) => g.type === 'Benefit Assistance').subtypes.find((x) => x.name === 'MA').id);
     // v4.0 data upgrades: old outcome names, safety answers and screening answers
     const B = await import('../src/data/backend-asc.js');
     const old = await source();
@@ -894,7 +899,7 @@ async function run(mode) {
     k0.needs[0].outcome = 'Keep open with a follow-up'; k0.intake.safety = 'Asked: no danger now'; k0.screening.mh = 'Prefers not to say';
     old.staff.forEach((x) => { delete x.role; });
     B.listContacts(old);
-    check('v4.0 answers upgrade to the new names', k0.needs[0].outcome === 'Still open' && k0.intake.safety === 'No' && k0.screening.mh === 'Skip' && Array.isArray(k0.corrections));
+    check('v4.0 answers upgrade to the new names', k0.needs[0].outcome === 'Still open' && k0.intake.safety === 'No' && k0.screening.mh === 'Unknown' && Array.isArray(k0.corrections));
     check('staff gain roles', old.staff.find((x) => x.id === 'u4').role === 'ASC Supervisor' && old.staff.find((x) => x.id === 'u1').role === 'ASC Coordinator');
   });
 
@@ -1021,12 +1026,13 @@ async function run(mode) {
     check('age groups by date of birth', ASC.ageGroupFor('03/14/2020', new Date(2026, 10, 24)) === 'Child, 0–17' && ASC.ageGroupFor('2008-11-24', new Date(2026, 10, 24)) === 'Transition-age youth, 18–25' && ASC.ageGroupFor('2000-11-25', new Date(2026, 10, 24)) === 'Transition-age youth, 18–25' && ASC.ageGroupFor('2000-11-24', new Date(2026, 10, 24)) === 'Adult, 26–59' && ASC.ageGroupFor('1966-11-24', new Date(2026, 10, 24)) === 'Older adult, 60+');
     for (const who of ['The client', 'Provider for their client', 'Other']) {
       await opt('h-caller', who).click();
-      check('caller details under “' + who + '”', who === 'The client' ? (await count('#asc-caller-detail')) === 0 && (await count('#asc-caller-first')) === 0
+      check('caller details under “' + who + '”', who === 'The client' ? (await count('#asc-caller-first')) === 0
         : (await count('#asc-caller-first')) === 1 && (await count('#asc-caller-last')) === 1 && (await count('#asc-caller-phone')) === 1 && (await text('label[for="asc-caller-rel"]')) === ASC.CALLER_RELATION[who]);
       check('“don’t share client information” ' + (who === 'The client' ? 'isn’t shown when the client calls' : 'when someone else calls'), (await count('.asc-privacy')) === (who === 'The client' ? 0 : 1));
     }
     await opt('h-caller', 'Other').click();
-    check('and none when nothing is chosen', (await count('#asc-caller-detail')) === 0 && (await count('.asc-privacy')) === 0);
+    check('and none when nothing is chosen', (await count('#asc-caller-first')) === 0 && (await count('.asc-privacy')) === 0);
+    check('no notes-about-the-caller field (v5.15)', (await count('#asc-caller-detail')) === 0);
     await pg.click('#i-search');
     check('the search needs something to go on', (await count('text=Enter a name, date of birth, phone number or event ID.')) === 1);
     await pg.fill('#i-other', '(412) 555-0142'); await pg.click('#i-search');
@@ -1048,7 +1054,6 @@ async function run(mode) {
     check('the tie shows on Intake', (await text('.asc-view .notice.is-info')).includes('EV-26-000142'));
     await fillIntake();
     await pg.fill('#asc-caller-first', 'Maria'); await pg.fill('#asc-caller-last', 'Ruiz'); await pg.fill('#asc-caller-rel', 'Mother'); await pg.fill('#asc-caller-phone', '412-555-0100');
-    await pg.fill('#asc-caller-detail', 'Calling from work');
     check('consent starts not captured, with a reminder', !(await pg.isChecked('#asc-consent')) && (await pg.locator('section[aria-labelledby="h-consent"] .infotip-pop').textContent()).includes('don’t share their details'));
     check('opting in waits for a client', (await count('#asc-optin')) === 0 && (await text('section[aria-labelledby="h-consent"]')).includes('find the client first') && (await pg.locator('section[aria-labelledby="h-consent"] .infotip-pop').textContent()).includes('Unconfirmed'));
     // Three-column trial: the explanations sit behind the info button
@@ -1067,7 +1072,8 @@ async function run(mode) {
     await btn('Show Demographics', true).click();
     check('the rest of the demographics are behind a toggle', (await count('#asc-demo-gender')) === 1 && (await count('#asc-demo-race')) === 1);
     await btn('Hide Demographics', true).click();
-    check('screening answers are Yes, No and Skip', (await pg.locator('[aria-labelledby="q-mh"] button').allInnerTexts()).map((x) => x.trim()).join() === 'Yes,No,Skip');
+    check('screening answers are Yes, No and Unknown', (await pg.locator('[aria-labelledby="q-mh"] button').allInnerTexts()).map((x) => x.trim()).join() === 'Yes,No,Unknown');
+    check('healthcare coverage is a Quality of Life question, with the same answers', (await text('#q-cov')) === 'Do they have healthcare coverage?' && (await pg.locator('#h-screen').locator('xpath=ancestor::section[1]').locator('[aria-labelledby="q-cov"] button').allInnerTexts()).map((x) => x.trim()).join('|') === ASC.COVERAGE.join('|'));
     check('a concern adds its need straight away', (await count('.asc-need-card')) === 2 && (await text('.asc-needs')).includes('Food or other benefits'));
     check('each need can take the help given for it', (await count('#help-add-0')) === 1 && (await count('#help-add-1')) === 1 && (await text('#help-add-0')) === 'Add What You Did');
     await pg.waitForTimeout(900);
@@ -1076,7 +1082,7 @@ async function run(mode) {
     check('answers are saved', (await pg.inputValue('#asc-story')).startsWith('Calling about her son') && (await btn('School', true).getAttribute('aria-pressed')) === 'true' && (await pg.inputValue('#asc-logid')).startsWith('CL-'));
     const saved = await contactOf(kid);
     check('in the data', saved.screening.food === 'Sometimes' && saved.needs.length === 2 && saved.priorRefs.length === 2 && /^CL-\d+$/.test(saved.logId));
-    check('details, contact info and demographics are saved on the contact', saved.intake.callerFirst === 'Maria' && saved.intake.callerLast === 'Ruiz' && saved.intake.callerRelation === 'Mother' && saved.intake.callerPhone === '412-555-0100' && saved.intake.callerDetail === 'Calling from work' && saved.intake.consent === 'Yes' && saved.intake.consentBy === 'Caller' && !!saved.intake.consentAt && saved.intake.foundDetail === 'Counselor at his school' && saved.reach.zip === '15210' && saved.demo.language === 'Spanish' && saved.demo.interpreter === 'Yes' && saved.reach.phone === null);
+    check('details, contact info and demographics are saved on the contact', saved.intake.callerFirst === 'Maria' && saved.intake.callerLast === 'Ruiz' && saved.intake.callerRelation === 'Mother' && saved.intake.callerPhone === '412-555-0100' && saved.intake.consent === 'Yes' && saved.intake.consentBy === 'Caller' && !!saved.intake.consentAt && saved.intake.foundDetail === 'Counselor at his school' && saved.reach.zip === '15210' && saved.demo.language === 'Spanish' && saved.demo.interpreter === 'Yes' && saved.reach.phone === null);
   });
 
   await part('ASC: find the client, their summary, opting in', async () => {
@@ -1186,8 +1192,7 @@ async function run(mode) {
     check('the state table is behind Show What’s Sent', (await count('.table[aria-label="What goes to the state"]')) === 0);
     await btn('Show What’s Sent', true).click();
     check('the state table has one row per service string, not per piece of help', (await count('.table[aria-label="What goes to the state"] .tr.is-row')) === 1 && (await text('.table[aria-label="What goes to the state"]')).includes('3'));
-    await btn('Preview the Summary Note', true).click();
-    check('the summary note can be read before closing', (await text('.asc-note-preview')).startsWith('ASC phone call summary') && (await text('.asc-note-preview')).includes('Call Log ID'));
+    check('no summary note preview in Wrap Up (v5.15)', (await count('.asc-note-preview')) === 0 && (await btn('Preview the Summary Note', true).count()) === 0);
     check('one list of what to check, each with a way to it', (await count('.asc-checks li')) >= 1 && (await count('.asc-checks li.is-error button, .asc-checks li.is-warn button')) === (await count('.asc-checks li.is-error, .asc-checks li.is-warn')));
     let kk = await contactOf(kid);
     await pg.locator('.asc-review > li').nth(1).getByRole('button', { name: /^Change/ }).click();
@@ -1230,8 +1235,10 @@ async function run(mode) {
     check('flags sit left of enrollment, from what he reported', (await count('.asc-tab-cards .info-card')) === 2 && (await pg.locator('.asc-tab-cards .info-card').first().innerText()).includes('Food access'));
     await btn('Show Full Record', true).first().click();
     check('the full record opens on request, with the screening', (await text('.asc-record')).includes('Sometimes') && (await text('.asc-record')).includes('Mental health'));
-    const log = await pg.locator('.asc-record .asc-log li').allInnerTexts();
-    check('and a step-by-step log of the call', log[0].includes('Started a phone call') && log.some((l) => l.includes('Call Log ID: CL-')) && log.some((l) => l.includes('Matched Jayden Ruiz in MCI')) && log.some((l) => l.includes('Interaction added') && l.includes('IBHS')) && log.some((l) => l.includes('Closed the contact')));
+    // v5.15: the overview shows no step-by-step log; it's still kept with the contact
+    check('no step-by-step log in the overview', (await count('.asc-record .asc-log')) === 0 && !(await text('.asc-record')).includes('step by step'));
+    const log = ((await source()).contacts.find((x) => x.ref === k.ref).log || []).map((l) => l.text);
+    check('the log is still kept with the contact', log[0].includes('Started a phone call') && log.some((l) => l.includes('Call Log ID: CL-')) && log.some((l) => l.includes('Matched Jayden Ruiz in MCI')) && log.some((l) => l.includes('Interaction added') && l.includes('IBHS')) && log.some((l) => l.includes('Closed the contact')));
     check('typing is one line, not one per keystroke', log.filter((l) => l.includes('Call notes')).length === 1);
     await go('#client/c65/services');
     check('ASC shows on the Services tab', (await text('.table[aria-label="Services"]')).includes('Administrative Service Coordination'));
@@ -1499,9 +1506,7 @@ async function run(mode) {
     await pg.locator('.asc-open .asc-status-pick select').first().selectOption('done');
     await pg.waitForTimeout(300);
     check('setting Done completes the action item', (await source()).actions.filter((a) => a.clientId === 'c3' && !a.done).length === before - 1);
-    await pg.locator('.asc-open').getByRole('button', { name: /^View EV-/ }).first().click();
-    await pg.waitForSelector('.asc-closed');
-    check('an open need links to the contact it came from', /#asc\/contact\/.+\/wrap-up$/.test(pg.url()));
+    check('no View EV-… button on open items (v5.15)', (await pg.locator('.asc-open').getByRole('button', { name: /^View EV-/ }).count()) === 0);
     // From inside a new contact, carry an open need over
     await go('#client/c3/asc');
     await pg.locator('.topbar').getByRole('button', { name: 'New Contact' }).click();
@@ -1822,7 +1827,7 @@ async function run(mode) {
     check('urgency is Routine or Urgent (no Crisis)', JSON.stringify((await pg.locator('.asc-need-top .segmented').first().locator('button').allInnerTexts()).map((x) => x.trim())) === '["Routine","Urgent"]');
     // v5.13: Provider Directory by the Client Needs heading is the same search, and Refer Here adds the need
     const browseBtn = pg.locator('section[aria-labelledby="h-needs"] .asc-browse-providers');
-    check('Provider Directory sits by the Client Needs heading', (await browseBtn.count()) === 1 && (await browseBtn.innerText()).trim() === 'Provider Directory' && (await text('#h-needs')).includes('Client Needs'));
+    check('Provider Directory sits by the Client Needs heading', (await browseBtn.count()) === 1 && (await browseBtn.innerText()).trim() === 'Provider Directory' && (await text('#h-needs')) === 'Needs');
     await browseBtn.click();
     await pg.waitForSelector('.asc-pr-count');
     check('it opens the directory near where they live, titled for it, with every need to pick from', /^\d{5}$/.test(await pg.inputValue('#pr-area')) && (await count('.asc-pr')) > 0 && (await text('.modal h2, .modal h1')).includes('Provider Directory') && (await count('#pr-need option')) >= ASC.NEED_OPTIONS.length + 1);
@@ -2158,14 +2163,14 @@ async function run(mode) {
     copy.userId = needK.staff;
     B.resolveNeed(copy, needK.id, { needId: needItem.need.needId, outcome: 'Connected' });
     check('resolving a need marks its follow-up action item done', copy.actions.find((a) => a.id === needItem.id).done);
-    check('old physical health answers were converted', (await source()).contacts.every((k) => !k.screening || ['Yes', 'No', 'Skip', null, undefined, ''].includes(k.screening.ph)));
+    check('old physical health answers were converted', (await source()).contacts.every((k) => !k.screening || ['Yes', 'No', 'Unknown', null, undefined, ''].includes(k.screening.ph)));
     // Screening: the concern first, the same order for every question
     await go('#asc');
     const id = await newCall();
     const order = async (q) => (await pg.locator('[aria-labelledby="q-' + q + '"] button').allInnerTexts()).map((t) => t.trim()).join('|');
-    check('physical health asks like mental health', (await text('#q-ph')) === 'Any physical health concerns?' && (await order('ph')) === 'Yes|No|Skip');
-    check('housing: no housing first', (await order('house')) === 'No housing|At risk of losing it|Yes, stable|Skip');
-    check('food: no first', (await order('food')) === 'No|Sometimes|Yes|Skip');
+    check('physical health asks like mental health', (await text('#q-ph')) === 'Any physical health concerns?' && (await order('ph')) === 'Yes|No|Unknown');
+    check('housing: no housing first', (await order('house')) === 'No housing|At risk of losing it|Yes, stable|Unknown');
+    check('food: no first', (await order('food')) === 'No|Sometimes|Yes|Unknown');
     // Client details together, fewer words
     check('consent, then contact info and demographics, sit right under who the client is', await pg.evaluate(() => { const s = [...document.querySelectorAll('section.asc-section')].map((x) => x.getAttribute('aria-labelledby')); return s.indexOf('h-consent') === s.indexOf('h-client') + 1 && s.indexOf('h-reach') === s.indexOf('h-consent') + 1; }));
     check('the extra hint lines are gone', !(await text('.asc-view')).includes('more narrows it') && !(await text('.asc-view')).includes('Nothing identifies them') && !(await text('.asc-view')).includes('Fills in once you add'));
@@ -2349,7 +2354,7 @@ async function run(mode) {
     await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/); await pg.waitForSelector('.asc-safety');
     check('the step is called Contact Content', (await pg.locator('h2.sr-only', { hasText: 'Contact Content' }).count()) === 1 && (await pg.locator('.asc-step').first().innerText()).includes('Contact Content'));
     check('no crisis numbers line in the Safety banner', (await count('.asc-safety-lines')) === 0 && !(await text('.asc-safety')).includes('988'));
-    check('Quality of Life Assessment and Client Needs headings', (await text('#h-screen')).includes('Quality of Life Assessment') && (await text('#h-needs')).includes('Client Needs'));
+    check('Quality of Life Assessment and Needs headings, under the Client Needs column', (await text('#h-screen')).includes('Quality of Life Assessment') && (await text('#h-needs')) === 'Needs' && (await text('#x3-h-center')) === 'Client Needs');
   });
 
   await part('Three-column trial: a client with history on the contact', async () => {
@@ -2373,6 +2378,24 @@ async function run(mode) {
     check('the info button shows it', await pg.locator('.asc-stay .infotip-pop').isVisible() && (await text('.asc-stay .infotip-pop')).includes('The Event ID is their reference'));
     await pg.mouse.click(5, 400); await pg.waitForTimeout(100);
     check('a click elsewhere hides it', await pg.locator('.asc-stay .infotip-pop').isHidden());
+  });
+
+  await part('v5.15: column headings, client choices, layout', async () => {
+    await pg.setViewportSize({ width: 1366, height: 768 });
+    await go('#home'); await pg.getByRole('button', { name: 'New Contact' }).first().click(); await pg.waitForSelector('.x3');
+    check('a heading for each column', (await text('#x3-h-left')) === 'Client Information' && (await text('#x3-h-center')) === 'Client Needs' && (await text('#x3-h-side')) === 'Notes & Actions'
+      && (await pg.evaluate(() => ['x3-h-left', 'x3-h-center', 'x3-h-side'].every((id) => document.getElementById(id).tagName === 'H2'))));
+    check('the notes column’s sections sit under it as h3s', await pg.evaluate(() => [...document.querySelectorAll('.x3-side .panel-title')].every((h) => h.tagName === 'H3')));
+    check('How they found us is last in the left column', await pg.evaluate(() => { const l = [...document.querySelectorAll('.x3-left > .asc-section')]; return l[l.length - 1].getAttribute('aria-labelledby') === 'h-found' && !document.querySelector('.x3-center [aria-labelledby="h-found"]'); }));
+    check('coverage is the last Quality of Life question, not its own section', (await count('.x3-center .asc-screen #q-cov')) === 1 && (await count('#h-cov')) === 0);
+    const al = await pg.evaluate(() => { const a = document.querySelector('.asc-safety').getBoundingClientRect(), h = document.getElementById('x3-h-side').getBoundingClientRect(); return [Math.round(a.top), Math.round(h.top), Math.round(a.bottom), Math.round(h.bottom)]; });
+    check('the Notes & Actions heading lines up with the Safety line', Math.abs(al[0] - al[1]) <= 1 && Math.abs(al[2] - al[3]) <= 2, JSON.stringify(al));
+    await pg.fill('#i-first', 'Jayden'); await pg.fill('#i-last', 'Ruiz'); await pg.click('#i-search'); await pg.waitForSelector('.asc-result-group');
+    const more = pg.locator('div.asc-find-more');
+    check('with matches, Save Name Only and Register New Client are still there', (await more.getByRole('button', { name: 'Save Name Only', exact: true }).count()) === 1 && (await more.getByRole('button', { name: 'Register New Client', exact: true }).count()) === 1);
+    await more.getByRole('button', { name: 'Save Name Only', exact: true }).click(); await pg.waitForTimeout(300);
+    const kid = pg.url().split('/').slice(-2)[0];
+    check('and Save Name Only works from there', (await contactOf(kid)).identity === 'unverified' && (await contactOf(kid)).unverifiedName === 'Jayden Ruiz');
   });
 
   await part('Accessibility', async () => {

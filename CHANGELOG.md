@@ -3,6 +3,16 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.15
+- Who the client is: Save Name Only and Register New Client show under the matches too ("Not them?"), not only when nothing matches. No "Notes about the caller" field; anything worth keeping goes in the call notes.
+- Quality of Life Assessment: "Skip" is now "Unknown" (saved answers are renamed). Healthcare coverage is its last question, "Do they have healthcare coverage?", with the same answers and the on-file check.
+- Each column has an h2: Client Information, Client Needs, Notes & Actions. The needs list under Client Needs is headed "Needs". The right column's sections are h3s under it, and its heading lines up with the Safety line.
+- How they found us is the last section of the left column.
+- Wrap Up: no summary note preview. Closing still saves the summary as a case note.
+- Client record: an event's overview has no step-by-step log (it's still kept with the contact), and open items have no "View EV-…" button.
+- Service strings, subtypes, record ids, billing codes and places for Time by service live in data/service-strings.json. Edit it and rebuild to change them.
+- Saves in its own storage (asc515).
+
 ## v5.14.2
 - Or stay anonymous: "No name needed. The Event ID is their reference." moves behind an info button by the heading, like Consent and enrollment.
 

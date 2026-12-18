@@ -12,7 +12,7 @@ const usOf = (d) => pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.get
 const findContact = (db, id) => { const k = (db.contacts || []).find((x) => x.id === id); if (!k) throw new NotFound('Contact'); return k; };
 const findClient = (db, id) => { const c = db.clients.find((x) => x.id === id); if (!c) throw new NotFound('Client'); return c; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); if (db.ascV513 !== 1) migrateV513(db); if (db.ascX3 !== 1) migrateX3(db); };
+const ensure = (db) => { if (!db.contacts) db.contacts = []; if (!db.contactSeq) db.contactSeq = 184; if (db.ascModel !== 6) migrate(db); if (db.ascV5 !== 1) migrateV5(db); if (db.ascV51 !== 1) migrateV51(db); if (db.ascV55 !== 1) migrateV55(db); if (db.ascV511 !== 1) migrateV511(db); if (db.ascV512 !== 1) migrateV512(db); if (db.ascV513 !== 1) migrateV513(db); if (db.ascX3 !== 1) migrateX3(db); if (db.ascV515 !== 1) migrateV515(db); };
 
 // Three-column trial: the need is "Rides to care"; the MATP name stays on the help it points to.
 function migrateX3(db) {
@@ -21,6 +21,11 @@ function migrateX3(db) {
   (db.contacts || []).forEach((k) => (k.needs || []).forEach((n) => { if (n.name === OLD) n.name = NEW; }));
   (db.actions || []).forEach((a) => { if (a.need && a.need.name === OLD) a.need.name = NEW; if (typeof a.text === 'string') a.text = a.text.split(OLD).join(NEW); });
   (db.ascReferrals || []).forEach((r) => { if (Array.isArray(r.needs)) r.needs = r.needs.map((x) => (x === OLD ? NEW : x)); });
+}
+// v5.15: the Quality of Life answer "Skip" is now "Unknown".
+function migrateV515(db) {
+  db.ascV515 = 1;
+  (db.contacts || []).forEach((k) => { const s = k.screening || {}; Object.keys(s).forEach((q) => { if (s[q] === 'Skip') s[q] = 'Unknown'; }); });
 }
 // v5.13: urgency is Routine or Urgent; a need marked Crisis becomes Urgent.
 function migrateV513(db) {

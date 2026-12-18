@@ -1,6 +1,7 @@
 // Case notes and action items for a contact with no client record yet. Same look as the client panel; once
 // the person is identified, these move to their record and the client panel takes over.
 import React, { useState } from 'react';
+import { PanelH } from '../../ui/panelHeading.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { useSession } from '../../state/data.js';
 import { Clamp } from '../../ui/controls.jsx';
@@ -25,7 +26,7 @@ function Notes({ k, edit }) {
   };
   return (
     <section className="panel-section" aria-labelledby="k-notes-h">
-      <div className="panel-title-row"><h2 className="panel-title" id="k-notes-h"><Icon name="notes" size={20} />Case Notes <span>({k.notes.length})</span></h2></div>
+      <div className="panel-title-row"><PanelH id="k-notes-h"><Icon name="notes" size={20} />Case Notes <span>({k.notes.length})</span></PanelH></div>
       <ul className="scroll-list">
         {k.notes.length ? k.notes.map((n) => (
           <li className="note" key={n.id}>
@@ -68,7 +69,7 @@ function Actions({ k, edit }) {
   };
   return (
     <section className="panel-section" aria-labelledby="k-actions-h">
-      <div className="panel-title-row"><h2 className="panel-title" id="k-actions-h"><Icon name="inbox" size={20} />Action Items <span>({k.actions.length})</span></h2></div>
+      <div className="panel-title-row"><PanelH id="k-actions-h"><Icon name="inbox" size={20} />Action Items <span>({k.actions.length})</span></PanelH></div>
       <ul className="scroll-list">
         {k.actions.length ? k.actions.map((a) => (
           <li className={'task' + (a.done ? ' is-done' : '')} key={a.id}>

@@ -13,7 +13,7 @@ import { Badge, Section, StepHeading, useMountFocus } from './parts.jsx';
 import { EditClosed } from './Correction.jsx';
 import { FollowUp, TimeLog } from './Interactions.jsx';
 import { jumpTo } from './Flow.jsx';
-import { summaryNote, missingFor } from '../../data/asc.js';
+import { missingFor } from '../../data/asc.js';
 import { StartButtons } from './Start.jsx';
 
 // Goes to a step and puts focus on the section that needs attention.
@@ -68,17 +68,6 @@ function StateTable({ k }) {
           </Table>
         </div>
       )}
-    </div>
-  );
-}
-
-// The summary note closing will save, so nothing in it is a surprise.
-function NotePreview({ k, staffName }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="asc-sent">
-      <button type="button" className="btn-text is-icon" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="chevronDown" size={16} className={'chev' + (open ? ' is-open' : '')} />{open ? 'Hide the Summary Note' : 'Preview the Summary Note'}</button>
-      {open && <pre className="asc-note-preview">{summaryNote(k, staffName(k.staff))}</pre>}
     </div>
   );
 }
@@ -184,7 +173,7 @@ export function WrapUpStep({ k, edit, flush }) {
           {!issues.some((i) => i.kind !== 'warn') && <li className="is-good"><Icon name="check" size={16} /><span>{k.clientId ? 'Ready for state reporting.' : k.identity === 'unverified' ? 'Counted in ASC reports. Sent to the state once verified.' : 'Anonymous. Counted in ASC reports. Reference number ' + k.ref + '.'}</span></li>}
         </ul>
         {k.clientId && timeRows(k).length > 0 && <StateTable k={k} />}
-        <NotePreview k={k} staffName={staffName} />
+        {/* v5.15: no summary note preview; closing still saves it as a case note */}
       </Section>
 
       {!k.correction && (

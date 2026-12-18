@@ -1,5 +1,6 @@
 // The case notes and action items panel beside the client profile. Shows the five most recent of each.
 import React from 'react';
+import { PanelH } from '../../ui/panelHeading.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { usePref } from '../../state/store.jsx';
 import { useClientNotes, useClientActions, useMutations, useSession } from '../../state/data.js';
@@ -22,7 +23,7 @@ function PanelNotes({ client: c, tag }) {
   return (
     <section className="panel-section" aria-labelledby="notes-h">
       <div className="panel-title-row">
-        <h2 className="panel-title" id="notes-h"><Icon name="notes" size={20} />Case Notes {query.ready && <span>({shown.length} of {plural(notes.length, 'note', 'notes')})</span>}</h2>
+        <PanelH id="notes-h"><Icon name="notes" size={20} />Case Notes {query.ready && <span>({shown.length} of {plural(notes.length, 'note', 'notes')})</span>}</PanelH>
         <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'notes' }}>View All Case Notes<Icon name="arrowRight" size={14} /></Link>
       </div>
       <Loaded query={query} what="case notes">{() => (
@@ -65,7 +66,7 @@ function PanelActions({ client: c, tag }) {
   return (
     <section className="panel-section" aria-labelledby="actions-h">
       <div className="panel-title-row">
-        <h2 className="panel-title" id="actions-h"><Icon name="inbox" size={20} />Action Items {query.ready && <span>({shown.length} of {plural(actions.length, 'item', 'items')})</span>}</h2>
+        <PanelH id="actions-h"><Icon name="inbox" size={20} />Action Items {query.ready && <span>({shown.length} of {plural(actions.length, 'item', 'items')})</span>}</PanelH>
         <Link className="link-btn is-small is-inline" to={{ page: 'client', id: c.id, sub: 'actions' }}>View All Action Items<Icon name="arrowRight" size={14} /></Link>
       </div>
       <Loaded query={query} what="action items">{() => (

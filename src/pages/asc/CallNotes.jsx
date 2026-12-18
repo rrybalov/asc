@@ -3,6 +3,7 @@
 // "What's going on" used, intake.story) and stay on the contact until it closes; then they go into the summary
 // case note, under "Notes from the call". No AI: what's typed is what's kept.
 import React, { useRef } from 'react';
+import { PanelH } from '../../ui/panelHeading.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { keyLabel, ariaKeys } from '../../ui/shortcuts.jsx';
 
@@ -18,7 +19,7 @@ export function CallNotes({ k, edit }) {
   return (
     <section className="panel-section asc-callnotes" aria-labelledby="asc-callnotes-h">
       <div className="panel-title-row">
-        <h2 className="panel-title" id="asc-callnotes-h"><Icon name="edit" size={20} />{notesTitle(k)}</h2>
+        <PanelH id="asc-callnotes-h"><Icon name="edit" size={20} />{notesTitle(k)}</PanelH>
       </div>
       <label className="sr-only" htmlFor="asc-story">{notesTitle(k)}</label>
       <textarea ref={box} className="input is-block asc-callnotes-box" id="asc-story" rows={7} value={text} aria-describedby="asc-callnotes-hint" aria-keyshortcuts={ariaKeys('J')}

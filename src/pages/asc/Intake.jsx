@@ -138,7 +138,7 @@ function CallerFields({ i, set }) {
         <Field id="asc-caller-rel" label={CALLER_RELATION[i.caller] || 'Relationship'} value={i.callerRelation} onChange={set('callerRelation')} autoComplete="off" />
         <Field id="asc-caller-phone" label="Callback number" type="tel" value={i.callerPhone} onChange={set('callerPhone')} autoComplete="off" />
       </div>
-      <div className="form-grid is-2 asc-detail"><Field id="asc-caller-detail" label="Notes about the caller (optional)" value={i.callerDetail} onChange={set('callerDetail')} placeholder={(CALLER_DETAIL[i.caller] || {}).placeholder} autoComplete="off" wide /></div>
+      {/* v5.15: no separate notes about the caller; anything worth keeping goes in the call notes */}
     </div>
   );
 }
@@ -283,7 +283,7 @@ function Needs({ k, edit, openModal, open }) {
     focusLater('help-' + ix.id);
   };
   return (
-    <Section id="h-needs" title="Client Needs" icon="layers"
+    <Section id="h-needs" title="Needs" icon="layers"
       aside={<button type="button" className="btn-outline is-small asc-browse-providers" onClick={() => setBrowsing(true)}><Icon name="search" size={14} />Provider Directory</button>}>
       {/* v5.13: the Provider Directory is the same search as Find a Provider on a need. Refer Here adds the need when
           it isn't there yet, with the referral as what you did for it. */}
@@ -339,6 +339,8 @@ function Screening({ k, edit }) {
           <span>{screenedRecently(k) ? <><strong>Screened {usDate(l.at)}</strong> on {l.ref}: {l.concerns.length ? l.concerns.map((c) => FLAG_LABELS[c]).join(', ') : 'no concerns'}.</> : <><strong>Not needed</strong> on a follow-up call.</>}</span>
           <button type="button" className="btn-text is-small" id="asc-screen-again" onClick={() => { setAgain(true); focusLater('q-mh'); }}>{screenedRecently(k) ? 'Screen Again' : 'Screen Now'}</button>
         </div>
+        {/* Coverage is asked on every contact, so it stays out even when the rest is screened recently */}
+        <div className="asc-screen"><CoverageQ k={k} edit={edit} /></div>
       </Section>
     );
   }
@@ -359,8 +361,31 @@ function Screening({ k, edit }) {
             <Options labelId={'q-' + q.key} value={k.screening[q.key]} options={q.options} concern={q.concern} onChange={(v) => answer(q, v)} />
           </div>
         ))}
+        <CoverageQ k={k} edit={edit} />
       </div>
     </Section>
+  );
+}
+
+// v5.15: healthcare coverage is a Quality of Life question. Same answers, same place in the data (intake.coverage),
+// and the on-file check for a found client stays with it.
+function CoverageQ({ k, edit }) {
+  const i = k.intake;
+  const c = k.client;
+  const set = (v) => edit({ intake: { coverage: v } }, { now: true });
+  return (
+    <div className="asc-q asc-q-cov">
+      <p className="asc-q-text" id="q-cov">Do they have healthcare coverage?</p>
+      {c && c.coverage && (
+        <div className="asc-confirm">
+          <p id="h-covconf"><strong>On file:</strong> {c.coverage.plan}, {c.coverage.status.toLowerCase()} as of {c.coverage.asOf}. Still right?</p>
+          <Options labelId="h-covconf" value={i.coverageConfirmed} options={['Yes, still the same', 'It changed']}
+            onChange={(v) => edit({ intake: v === 'Yes, still the same' ? { coverageConfirmed: v, coverage: COVERAGE[0], coverageDetail: c.coverage.plan } : { coverageConfirmed: v, coverage: v ? null : i.coverage } }, { now: true })} />
+        </div>
+      )}
+      <Options labelId="q-cov" value={i.coverage} options={COVERAGE} onChange={set} />
+      {i.coverage && i.coverage !== 'None' && i.coverage !== 'Doesn’t know' && <div className="form-grid is-2"><Field id="asc-cov" label="Plan (optional)" value={i.coverageDetail} onChange={(v) => edit({ intake: { coverageDetail: v } })} placeholder="For example: HealthChoices through CCBH" /></div>}
+    </div>
   );
 }
 
@@ -401,10 +426,12 @@ export function IntakeStep({ k, edit, openModal, next }) {
         </div>
       )}
 
-      {/* Three-column trial: who (left); what they need, then consent and how they found us (center). The right column,
-          notes and action items, is laid out by the contact page; the progress chips sit in the step bar. */}
+      {/* v5.15: each column has its own heading. Left: who's calling, who the client is, consent, contact info and how
+          they found us. Center: the Quality of Life Assessment (healthcare coverage included) and the needs. The right
+          column, Notes & Actions, is laid out by the contact page; the progress chips sit in the step bar. */}
       <div className="x3-cols">
-      <div className="x3-col x3-left" role="group" aria-label="Who’s calling, who the client is, and consent">
+      <section className="x3-col x3-left" aria-labelledby="x3-h-left">
+      <h2 className="x3-col-h" id="x3-h-left">Client Information</h2>
       <Section id="h-who" title={k.direction === 'out' ? 'Who you’re talking to' : 'Who’s calling'} icon="users">
         {c && c.guardian && (
           <div className="asc-confirm">
@@ -427,27 +454,14 @@ export function IntakeStep({ k, edit, openModal, next }) {
       <Consent k={k} edit={edit} />
       {/* v5.5: contact info and demographics sit with who the client is, so their details are in one place */}
       <Reach k={k} edit={edit} />
-
-      </div>
-      <div className="x3-col x3-center" role="group" aria-label="Quality of life, needs, coverage and how they found us">
+      <Found k={k} edit={edit} />
+      </section>
+      <section className="x3-col x3-center" aria-labelledby="x3-h-center">
+      <h2 className="x3-col-h" id="x3-h-center">Client Needs</h2>
       {/* v5.9: "What's going on" moved to Call Notes, at the top of the right panel on every step */}
       <Screening k={k} edit={edit} />
       <Needs k={k} edit={edit} openModal={openModal} open={open} />
-
-      <Section id="h-cov" title="Healthcare coverage" icon="landmark">
-        {c && c.coverage && (
-          <div className="asc-confirm">
-            <p id="h-covconf"><strong>On file:</strong> {c.coverage.plan}, {c.coverage.status.toLowerCase()} as of {c.coverage.asOf}. Still right?</p>
-            <Options labelId="h-covconf" value={i.coverageConfirmed} options={['Yes, still the same', 'It changed']}
-              onChange={(v) => edit({ intake: v === 'Yes, still the same' ? { coverageConfirmed: v, coverage: COVERAGE[0], coverageDetail: c.coverage.plan } : { coverageConfirmed: v, coverage: v ? null : i.coverage } }, { now: true })} />
-          </div>
-        )}
-        <Options label="Healthcare coverage" value={i.coverage} options={COVERAGE} onChange={set('coverage', true)} />
-        {i.coverage && i.coverage !== 'None' && i.coverage !== 'Doesn’t know' && <div className="form-grid is-2"><Field id="asc-cov" label="Plan (optional)" value={i.coverageDetail} onChange={set('coverageDetail')} placeholder="For example: HealthChoices through CCBH" /></div>}
-      </Section>
-      <Found k={k} edit={edit} />
-
-      </div>
+      </section>
       </div>
 
       {next && <div className="asc-foot"><span /><button type="button" className="btn-primary is-icon" onClick={() => navigate({ page: 'contact', id: k.id, step: next[0] })}>Next: {next[1]}<Icon name="arrowRight" /></button></div>}
