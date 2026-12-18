@@ -279,7 +279,7 @@ function Needs({ k, edit, openModal, open }) {
     const has = names.indexOf(need) >= 0;
     const before = { needs: k.needs, interactions: k.interactions };
     edit({ needs: has ? k.needs : k.needs.concat([newNeed(need)]), interactions: k.interactions.concat([ix]) }, { now: true });
-    toast((has ? 'Referral added to ' : 'Added the need ') + need + (has ? '' : ', with the referral'), { undo: () => edit(before, { now: true }) });
+    toast((has ? 'Referral added to ' : 'Added the need ') + need + (has ? '' : ', with the referral'), { undo: () => edit(before, { now: true, undo: false }) });
     focusLater('help-' + ix.id);
   };
   return (
@@ -350,7 +350,7 @@ function Screening({ k, edit }) {
     if (!add) { edit({ screening: { [q.key]: v } }, { now: true }); return; }
     const before = k.needs;
     edit({ screening: { [q.key]: v }, needs: before.concat([newNeed(need)]) }, { now: true });
-    toast(need + ' added to needs', { undo: () => edit({ needs: before }, { now: true }) });
+    toast(need + ' added to needs', { undo: () => edit({ needs: before }, { now: true, undo: false }) });
   };
   return (
     <Section id="h-screen" title="Quality of Life Assessment" icon="check">

@@ -164,7 +164,9 @@ export function useMutations() {
       revert: { removeActions: [tmp.id] },
       call: () => source.createAction(clientId, fields),
       confirm: (x) => ({ actions: [{ ...x, createdOrder: tmp.createdOrder }], removeActions: [tmp.id] }),
-      done
+      done,
+      // v5.18: Undo takes back what was just added
+      undo: (x) => optimistic({ apply: { removeActions: [x.id] }, revert: { actions: [x] }, call: () => source.deleteAction(x.id) })
     });
   }, [source, optimistic]);
 
@@ -173,7 +175,8 @@ export function useMutations() {
     revert: { actions: [a] },
     call: () => source.updateAction(a.id, fields),
     confirm: (x) => ({ actions: [x] }),
-    done: 'Action item updated'
+    done: 'Action item updated',
+    undo: () => { const back = {}; Object.keys(fields).forEach((f) => { back[f] = a[f] === undefined ? null : a[f]; }); return optimistic({ apply: { actions: [{ id: a.id, ...back }] }, revert: { actions: [{ id: a.id, ...fields }] }, call: () => source.updateAction(a.id, back), confirm: (x) => ({ actions: [x] }) }); }
   }), [source, optimistic]);
 
   // ASC's statuses. Done, Unable to reach and Can't complete close the item, so it leaves open lists everywhere.
@@ -216,7 +219,8 @@ export function useMutations() {
       revert: { removeNotes: [tmp.id] },
       call: () => source.createNote(clientId, fields),
       confirm: (x) => ({ notes: [{ ...x, createdOrder: tmp.createdOrder }], removeNotes: [tmp.id] }),
-      done: 'Case note saved'
+      done: 'Case note saved',
+      undo: (x) => optimistic({ apply: { removeNotes: [x.id] }, revert: { notes: [x] }, call: () => source.deleteNote(x.id) })
     });
   }, [source, optimistic]);
 
@@ -225,7 +229,8 @@ export function useMutations() {
     revert: { notes: [n] },
     call: () => source.updateNote(n.id, fields),
     confirm: (x) => ({ notes: [x] }),
-    done: 'Case note updated'
+    done: 'Case note updated',
+    undo: () => { const back = {}; Object.keys(fields).forEach((f) => { back[f] = n[f] === undefined ? null : n[f]; }); return optimistic({ apply: { notes: [{ id: n.id, ...back }] }, revert: { notes: [{ id: n.id, ...fields }] }, call: () => source.updateNote(n.id, back), confirm: (x) => ({ notes: [x] }) }); }
   }), [source, optimistic]);
 
   const deleteNote = useCallback((n) => optimistic({

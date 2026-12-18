@@ -65,7 +65,7 @@ function Actions({ k, edit }) {
   const toggle = (a) => {
     const before = k.actions;
     edit({ actions: k.actions.map((x) => (x.id === a.id ? { ...x, done: !x.done } : x)) }, { now: true });
-    toast(a.done ? 'Marked open' : 'Marked complete', { undo: () => edit({ actions: before }, { now: true }) });
+    toast(a.done ? 'Marked open' : 'Marked complete', { undo: () => edit({ actions: before }, { now: true, undo: false }) });
   };
   return (
     <section className="panel-section" aria-labelledby="k-actions-h">
@@ -73,8 +73,8 @@ function Actions({ k, edit }) {
       <ul className="scroll-list">
         {k.actions.length ? k.actions.map((a) => (
           <li className={'task' + (a.done ? ' is-done' : '')} key={a.id}>
-            <input type="checkbox" id={'ka-' + a.id} checked={a.done} onChange={() => toggle(a)} />
-            <div className="task-body"><label className="task-text" htmlFor={'ka-' + a.id}>{a.text}</label>
+            <input type="checkbox" id={'ka-' + a.id} aria-labelledby={'ka-' + a.id + '-t'} checked={a.done} onChange={() => toggle(a)} />
+            <div className="task-body"><span className="task-text" id={'ka-' + a.id + '-t'}>{a.text}</span>
               <div className="meta"><span>{staffName(a.assignee)}</span><DueDate action={a} className="sep" /></div></div>
             <div className="task-actions"><button type="button" className="icon-btn is-danger" aria-label={'Delete action item: ' + a.text} onClick={() => removeWithUndo(toast, edit, k, 'actions', a, 'Action item')}><Icon name="trash" size={15} /></button></div>
           </li>

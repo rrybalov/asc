@@ -473,7 +473,7 @@ a.brand:hover { color: var(--dark-blue); }
 
 /* ---------- Toast ---------- */
 .toast-root { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 120; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.toast-root.is-top { bottom: auto; top: max(24px, env(safe-area-inset-top, 0px)); }
+.toast-root.is-top { bottom: auto; top: calc(72px + env(safe-area-inset-top, 0px)); }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: var(--black); color: var(--white); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; box-shadow: var(--shadow-pop); }
 .toast button { border: 0; background: transparent; color: var(--sky); font-weight: 600; font-size: 13px; padding: 4px 2px; }
 
@@ -2016,7 +2016,7 @@ input[type=date]:focus, input[type=date]:focus-within { outline: 2px solid var(-
 
 /* v5.13: next steps read like action items */
 .asc-next.has-check > input[type="checkbox"] { width: 20px; height: 20px; margin: 2px; align-self: start; accent-color: var(--blue); cursor: pointer; }
-.asc-next-text { color: var(--text); font-weight: 600; cursor: pointer; }
+.asc-next-text { color: var(--text); font-weight: 600; }
 strong.asc-next-text { cursor: default; }
 .asc-next-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: var(--font-size-sm); }
 .asc-next-who .asc-next-why { font-size: var(--font-size-sm); }
@@ -2204,3 +2204,12 @@ strong.asc-next-text { cursor: default; }
 .asc-transfer .section-label { color: #8A2A20; }
 .asc-transfer .section-label .icon { color: var(--red-text); }
 .asc-when-at { margin: 0; padding-top: 8px; font-size: 14px; color: var(--black); }
+
+/* v5.18: only the checkbox marks an action item done; the text beside it is plain text */
+.asc-next input[type="checkbox"], .feed-item > input[type="checkbox"], .task > input[type="checkbox"] { cursor: pointer; }
+/* v5.18: "+N more" on flags is a button */
+.asc-flag-chips li.is-more { padding: 0; }
+.asc-flag-chips li.is-more button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px; border-radius: var(--radius-sm); cursor: pointer; font: inherit; color: var(--blue); }
+.asc-flag-chips li.is-more button:hover { text-decoration: underline; }
+.asc-flag-chips li.is-more button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.panel-card.is-compact-star .asc-flag-chips.is-all { flex-wrap: wrap; }

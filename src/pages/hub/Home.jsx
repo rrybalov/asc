@@ -4,9 +4,7 @@ import { usePref } from '../../state/store.jsx';
 import { useStarred, useMyActions, useMyNotes, useClientsById, useSession } from '../../state/data.js';
 import { Link } from '../../router.jsx';
 import { Segmented, Loaded, Table } from '../../ui/controls.jsx';
-import { AscStatus, FlagChips, StatusPill, RowActions } from '../asc/parts.jsx';
-import { useStartContact } from '../asc/Start.jsx';
-import { useModalControls } from '../../state/modal.js';
+import { AscStatus, FlagChips, StatusPill } from '../asc/parts.jsx';
 import { usDate, SUPERVISOR, plural } from '../../data/asc.js';
 import { useNextUp, useContacts, useCloseouts, useTeamWork } from '../../state/asc.js';
 import { NextSteps } from '../asc/Outreach.jsx';
@@ -59,8 +57,7 @@ function StarredTable({ scope }) {
                 <div className="td" role="cell"><AscStatus asc={a} plain /></div>
                 <div className="td is-nowrap" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
                 <div className="td star-event" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
-                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}
-                  <StarActions c={c} /></div>
+                <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
               </div>
             );
           })}
@@ -71,18 +68,8 @@ function StarredTable({ scope }) {
     </section>
   );
 }
-// v5.3: start a contact with a starred client from their row.
-export function StarActions({ c }) {
-  const start = useStartContact(c.id);
-  const { openModal } = useModalControls();
-  return (
-    <RowActions label={'Actions for ' + fullName(c)}>
-      <button type="button" className="btn-outline is-small" onClick={() => openModal('peek', { clientId: c.id })}><Icon name="eye" size={14} />Preview<span className="sr-only"> {fullName(c)}</span></button>
-      <button type="button" className="btn-outline is-small" onClick={() => start('phone')}><Icon name="phone" size={14} />Call<span className="sr-only"> {fullName(c)}</span></button>
-      <button type="button" className="btn-outline is-small" onClick={() => start('person')}><Icon name="door" size={14} />In Person<span className="sr-only"> with {fullName(c)}</span></button>
-    </RowActions>
-  );
-}
+// v5.18: no Preview, Call or In Person on a starred client's row. The name opens their record, which has all of it,
+// and the buttons covered the row's flags (+2 more) on hover.
 const ago = (iso) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 
 function RecentActions({ scope }) {

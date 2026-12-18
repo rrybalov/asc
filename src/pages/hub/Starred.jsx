@@ -8,7 +8,6 @@ import { StarButton, clientRoute } from '../../ui/records.jsx';
 import { displayName, dobText, matches, sortRows } from '../../lib.js';
 import { TABLES } from '../../tables.js';
 import { PageHead } from './HubShell.jsx';
-import { StarActions } from './Home.jsx';
 
 const T = TABLES.starred;
 
@@ -53,7 +52,7 @@ export function Starred() {
                   <div className="td" role="cell">{c.favorited}</div>
                   <div className="td" role="cell">*{c.ssn4}</div>
                   <div className="td" role="cell">{c.mci}</div>
-                  <div className="td tag-list" role="cell">{c.colabs.map((k) => <span className="chip-tag" key={k}>{colabTag(k)}</span>)}<StarActions c={c} /></div>
+                  <div className="td tag-list" role="cell">{c.colabs.map((k) => <span className="chip-tag" key={k}>{colabTag(k)}</span>)}</div>
                 </div>
               ))}
             </Table>

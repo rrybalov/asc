@@ -173,7 +173,9 @@ export function Toast() {
       const box = root.current && root.current.firstElementChild, a = document.activeElement;
       if (!box || !a || a === document.body || !a.matches(':focus-visible')) return; // keyboard focus only: a toast doesn't jump under the mouse
       const r = a.getBoundingClientRect(), b = box.getBoundingClientRect();
-      if (r.bottom > b.top - 8 && r.top < b.bottom + 8 && r.right > b.left && r.left < b.right) setTop(true);
+      // v5.18: whichever end it's at, it moves to the other when focus lands under it (the top end sits below the
+      // app's top bar, so it never covers those buttons either).
+      if (r.bottom > b.top - 8 && r.top < b.bottom + 8 && r.right > b.left && r.left < b.right) setTop((x) => !x);
     };
     check();
     document.addEventListener('focusin', check);

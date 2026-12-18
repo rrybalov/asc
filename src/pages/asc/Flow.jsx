@@ -30,7 +30,7 @@ export function useAutoOutcomes(k, edit) {
   }) : [];
   const changed = live && auto.some((n, i) => n.outcome !== k.needs[i].outcome || n.outcomeAuto !== k.needs[i].outcomeAuto);
   const sig = auto.map((n) => n.outcome).join('|');
-  useEffect(() => { if (changed) edit({ needs: auto }, { now: true }); }, [changed, sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (changed) edit({ needs: auto }, { now: true, undo: false }); }, [changed, sig]); // eslint-disable-line react-hooks/exhaustive-deps -- automatic, so no Undo toast of its own
 }
 
 // Jumps to a section, scrolls it under the pinned bar, and puts focus on it.

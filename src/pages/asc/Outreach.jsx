@@ -29,7 +29,7 @@ export function ActionStatus({ a, id, label, k, edit, small }) {
     if (k && edit) {
       const before = k.actions;
       edit({ actions: k.actions.map((x) => (x.id === a.id ? { ...x, status: v, done: ['done', 'unreachable', 'cant'].indexOf(v) >= 0 } : x)) }, { now: true });
-      toast('“' + (a.text.length > 40 ? a.text.slice(0, 40) + '…' : a.text) + '” set to ' + ACTION_STATUS[v], { undo: () => edit({ actions: before }, { now: true }) });
+      toast('“' + (a.text.length > 40 ? a.text.slice(0, 40) + '…' : a.text) + '” set to ' + ACTION_STATUS[v], { undo: () => edit({ actions: before }, { now: true, undo: false }) });
     }
     else setActionStatus(a, v, ACTION_STATUS[v]).catch(() => {});
   };
@@ -252,11 +252,11 @@ export function NextSteps({ focus }) {
     <>
       <section className="panel-card asc-next-steps" id="next-steps" aria-labelledby="asc-next-h">
         <div className="card-head">
-          <h2 className="card-title" id="asc-next-h" tabIndex={-1} ref={head}><Icon name="list" size={22} />{forId === me ? 'Your next steps' : 'Next steps for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
+          <h2 className="card-title" id="asc-next-h" tabIndex={-1} ref={head}><Icon name="list" size={22} />{forId === me ? 'Your Action Items' : 'Action Items for ' + (coordinators.find((c) => c[0] === forId) || ['', ''])[1]} {query.ready && <span>({items.length})</span>}</h2>
           <Link className="link-btn is-small is-inline" to="#my-action-items">View All Action Items<Icon name="arrowRight" size={14} /></Link>
           {sup && <SelectBox id="asc-next-for" label="Coordinator" placeholder="Me" value={who} onChange={setWho} options={coordinators.filter((c) => c[0] !== me)} />}
         </div>
-        <Loaded query={query} what="next steps">{() => (groups.length ? <div id="asc-next-body">{groups.map(([r, list]) => (
+        <Loaded query={query} what="action items">{() => (groups.length ? <div id="asc-next-body">{groups.map(([r, list]) => (
           <div key={r} className="asc-next-group">
             <h3 className="asc-next-label">{RANK_LABEL[r]} <span>({list.length})</span></h3>
             <ul className="asc-next-list">
@@ -268,10 +268,10 @@ export function NextSteps({ focus }) {
                 const cid = 'nx-' + x.key;
                 return (
                   <li key={x.key} className={'asc-next is-' + x.kind + (own ? ' has-check' : '')}>
-                    {own ? <input type="checkbox" id={cid} checked={false} onChange={() => setActionStatus(a, 'done', 'Done').catch(() => {})} />
+                    {own ? <input type="checkbox" id={cid} aria-labelledby={cid + '-t'} checked={false} onChange={() => setActionStatus(a, 'done', 'Done').catch(() => {})} />
                       : <Icon name={KIND_ICON[x.kind]} size={18} />}
                     <div className="asc-next-main">
-                      {own ? <label className="asc-next-text" htmlFor={cid}>{x.text}</label> : <strong className="asc-next-text">{x.text}</strong>}
+                      {own ? <span className="asc-next-text" id={cid + '-t'}>{x.text}</span> : <strong className="asc-next-text">{x.text}</strong>}
                       <span className="asc-next-who">
                         <span className="asc-next-why">{x.why}</span>
                         {x.clientId && x.kind !== 'referral' ? <Link className="link-btn" to={{ page: 'client', id: x.clientId, sub: 'tab', tab: 'asc' }}>{x.clientName}</Link>
@@ -294,7 +294,7 @@ export function NextSteps({ focus }) {
             </ul>
           </div>
         ))}
-          {folds && <button type="button" className="btn-outline asc-next-toggle" aria-expanded={!!opened} aria-controls="asc-next-body" onClick={() => setOpened(!opened)}><Icon name="chevronDown" size={16} className={'chev' + (opened ? ' is-open' : '')} />{opened ? 'Show Fewer' : 'Show All ' + ordered.length + ' Next Steps'}</button>}
+          {folds && <button type="button" className="btn-outline asc-next-toggle" aria-expanded={!!opened} aria-controls="asc-next-body" onClick={() => setOpened(!opened)}><Icon name="chevronDown" size={16} className={'chev' + (opened ? ' is-open' : '')} />{opened ? 'Show Fewer' : 'Show All ' + ordered.length + ' Action Items'}</button>}
         </div> : <div className="empty-state is-calm"><Icon name="check" size={24} /><strong>You’re all caught up</strong><span>Follow-ups as they come due and needs left open will show here.</span></div>)}</Loaded>
       </section>
     </>

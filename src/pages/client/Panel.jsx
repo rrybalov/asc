@@ -76,8 +76,8 @@ function PanelActions({ client: c, tag }) {
           <ul className="scroll-list">
             {shown.length ? shown.map((a) => (
               <li className={'task' + (a.done ? ' is-done' : '')} key={a.id}>
-                <input type="checkbox" id={'ai-' + a.id} checked={a.done} onChange={() => toggleAction(a).catch(() => {})} />
-                <div className="task-body"><label className="task-text" htmlFor={'ai-' + a.id}>{a.text}</label>
+                <input type="checkbox" id={'ai-' + a.id} aria-labelledby={'ai-' + a.id + '-t'} checked={a.done} onChange={() => toggleAction(a).catch(() => {})} />
+                <div className="task-body"><span className="task-text" id={'ai-' + a.id + '-t'}>{a.text}</span>
                   <div className="meta"><span>{staffName(a.assignee)}</span><DueDate action={a} className="sep" />{a.edited && <span className="sep edited">Edited</span>}</div>
                 </div>
                 <div className="task-actions">

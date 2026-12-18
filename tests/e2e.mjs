@@ -57,7 +57,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc517.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc518.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -152,7 +152,7 @@ async function run(mode) {
     await pg.locator('.sidebar').getByRole('link', { name: 'Action Items' }).click();
     await pg.waitForSelector('h1:has-text("Action Items")');
     const n0 = int(await btn(/^Open \(/).innerText());
-    const label = await text('.feed-item label.feed-text');
+    const label = await text('.feed-item .feed-text');
     await pg.locator('.feed-item input[type=checkbox]').first().click();
     check('confirmation offers Undo', (await count('.toast button:has-text("Undo")')) === 1);
     await pg.waitForTimeout(150);
@@ -161,7 +161,7 @@ async function run(mode) {
     await reload();
     check('completed item stays completed after reload', int(await btn(/^Open \(/).innerText()) === n0 - 1);
     await btn(/^Completed/).click();
-    check('completed item listed under Completed', (await pg.locator('.feed-item label.feed-text', { hasText: label.slice(0, 40) }).count()) >= 1);
+    check('completed item listed under Completed', (await pg.locator('.feed-item .feed-text', { hasText: label.slice(0, 40) }).count()) >= 1);
     await pg.locator('.feed-item input[type=checkbox]').first().click();
     await pg.locator('.toast button:has-text("Undo")').click();
     await pg.waitForTimeout(150);
@@ -445,7 +445,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc517.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc517.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc518.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc518.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -769,7 +769,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc517.db', JSON.stringify(old));
+        localStorage.setItem('asc518.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -787,7 +787,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc517.db', JSON.stringify(old));
+        localStorage.setItem('asc518.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -811,7 +811,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc517.db', JSON.stringify(old));
+        localStorage.setItem('asc518.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -828,7 +828,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc517.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc518.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -2139,12 +2139,7 @@ async function run(mode) {
     check('a count leads to the work: Urgent or overdue goes to next steps', (await pg.evaluate(() => document.activeElement.id)) === 'asc-next-h');
     await go('#my-action-items'); await go('#asc/next'); await pg.waitForSelector('.asc-next-steps'); await pg.waitForTimeout(200);
     check('#asc/next opens Home at next steps', (await text('h1')).startsWith('Good') && (await pg.evaluate(() => document.activeElement.id)) === 'asc-next-h');
-    // Preview a starred client, then a contact, without leaving the list
-    const star = pg.locator('[aria-label="Starred clients"] .tr.is-row').first();
-    await star.hover(); await star.getByRole('button', { name: /^Preview/ }).click();
-    await pg.waitForSelector('.modal .peek');
-    check('Preview shows a client’s status, what’s open and recent contacts, beside the list', (await text('.modal')).includes('ASC status') && (await text('.modal')).includes('Still open') && (await count('.modal a:has-text("Open Profile")')) === 1 && pg.url().endsWith('#asc/next'));
-    await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+    // Preview a contact without leaving the list (v5.18: starred clients have no Preview; their name opens the record)
     await go('#asc/all');
     const row = pg.locator('.table[aria-label="ASC contacts"] .tr.is-row').first();
     const ref = (await row.locator('.link-btn.mono').innerText()).trim();
@@ -2354,19 +2349,25 @@ async function run(mode) {
     const t = pg.locator('.asc-next-toggle'); if ((await t.count()) && (await t.getAttribute('aria-expanded')) === 'false') await t.click();
     check('next steps have no Call, Contact or status menu', (await pg.locator('.asc-next-steps').getByRole('button', { name: /^Call/ }).count()) === 0 && (await pg.locator('.asc-next-steps').getByRole('link', { name: /^Contact/ }).count()) === 0 && (await count('.asc-next select')) === 0);
     const box = pg.locator('.asc-next.has-check input[type="checkbox"]').first();
-    check('an action item in next steps has a box to mark it done, labelled with what it is', (await box.count()) === 1 && (await pg.locator('.asc-next.has-check label.asc-next-text').count()) > 0);
+    check('an action item in next steps has a box to mark it done, labelled with what it is', (await box.count()) === 1 && (await pg.locator('.asc-next.has-check .asc-next-text').count()) > 0 && !!(await box.getAttribute('aria-labelledby')));
     const what = (await pg.locator('.asc-next.has-check .asc-next-text').first().innerText()).trim();
     const before = await count('.asc-next');
+    // v5.18: only the box marks it done; clicking its words does nothing
+    await pg.locator('.asc-next.has-check .asc-next-text').first().click(); await pg.waitForTimeout(400);
+    check('clicking the words doesn’t mark it done (v5.18)', (await count('.asc-next')) === before && !(await source()).actions.find((x) => x.text === what).done);
     await box.click(); await pg.waitForTimeout(600);
     check('checking it marks it done and takes it off, with Undo', (await count('.asc-next')) === before - 1 && (await text('.toast')).includes('set to Done') && (await count('.toast [data-shortcut="undo"]')) === 1 && (await source()).actions.find((x) => x.text === what).done);
     await pg.locator('.toast [data-shortcut="undo"]').click(); await pg.waitForTimeout(700);
     check('Undo brings it back', (await count('.asc-next')) === before && !(await source()).actions.find((x) => x.text === what).done);
-    // Starred clients: the row's actions take the place of its flags while they show
+    // v5.18: starred clients have no row buttons, and "+N more" shows the rest of the flags
+    check('starred client rows have no Preview, Call or In Person buttons', (await count('[aria-label="Starred clients"] .row-acts')) === 0);
     const row = pg.locator('[aria-label="Starred clients"] .tr.is-row', { has: pg.locator('.asc-flag-chips .is-more') }).first();
     if (await row.count()) {
-      await row.hover(); await pg.waitForTimeout(250);
-      check('hovering a starred client hides its flags under the actions', (await row.locator('.asc-flag-chips').evaluate((e) => getComputedStyle(e).visibility)) === 'hidden' && (await row.locator('.row-acts').evaluate((e) => getComputedStyle(e).opacity)) === '1');
+      const n = await row.locator('.asc-flag-chips li:not(.is-more)').count();
+      await row.hover(); await row.locator('.asc-flag-chips .is-more button').click(); await pg.waitForTimeout(150);
+      check('hovering doesn’t hide the flags, and +N more shows the rest', (await row.locator('.asc-flag-chips').evaluate((e) => getComputedStyle(e).visibility)) === 'visible' && (await row.locator('.asc-flag-chips li:not(.is-more)').count()) > n && (await row.locator('.asc-flag-chips .is-more button').getAttribute('aria-expanded')) === 'true');
     }
+    check('Home’s list is Your Action Items', (await text('#asc-next-h')).startsWith('Your Action Items') && (await pg.locator('.asc-next-toggle').count() === 0 || /Action Items$|Show Fewer/.test(await text('.asc-next-toggle'))));
     // Contact Content
     await pg.keyboard.press('Alt+KeyN'); await pg.waitForURL(/\/intake$/); await pg.waitForSelector('.asc-safety');
     check('the step is called Contact Content', (await pg.locator('h2.sr-only', { hasText: 'Contact Content' }).count()) === 1 && (await pg.locator('.asc-step').first().innerText()).includes('Contact Content'));
@@ -2462,6 +2463,23 @@ async function run(mode) {
     check('a closed contact has no Cancel button', await (async () => { const db = await source(); const kc = db.contacts.find((x) => x.status === 'closed'); await go('#asc/contact/' + kc.id + '/wrap-up'); await pg.waitForSelector('.asc-closed, .asc-locked, .x3'); return (await pg.locator('.topbar').getByRole('button', { name: 'Cancel Contact' }).count()) === 0; })());
   });
 
+  await part('v5.18: Undo in the toast for every choice on a contact', async () => {
+    await pg.setViewportSize({ width: 1366, height: 768 });
+    await go('#asc');
+    const id = await newCall();
+    await opt('h-caller', 'Parent or guardian').click(); await pg.waitForTimeout(300);
+    check('choosing an answer shows what changed, with Undo', (await text('.toast')).includes('Caller: Parent or guardian') && (await count('.toast [data-shortcut="undo"]')) === 1);
+    await pg.locator('.toast [data-shortcut="undo"]').click(); await pg.waitForTimeout(700);
+    check('Undo puts it back', !(await contactOf(id)).intake.caller && (await count('[aria-labelledby="h-caller"] [aria-pressed="true"]')) === 0);
+    await pg.locator('[aria-labelledby="q-food"]').getByRole('button', { name: 'Yes', exact: true }).click(); await pg.waitForTimeout(500);
+    const k1 = await contactOf(id);
+    await pg.locator('.toast [data-shortcut="undo"]').click(); await pg.waitForTimeout(700);
+    const k2 = await contactOf(id);
+    check('a screening answer can be undone from the toast too', k1.screening.food === 'Yes' && !k2.screening.food);
+    await pg.fill('#asc-story', 'Typing here'); await pg.waitForTimeout(900);
+    check('typing doesn’t pop a toast', !(await pg.locator('.toast').isVisible().catch(() => false)) || !(await text('.toast')).includes('Call notes'));
+  });
+
   await part('Accessibility', async () => {
     const bad = [];
     // Extra states to audit: the address dialog with a row open, the history with a card open, and its table.
@@ -2505,7 +2523,8 @@ async function run(mode) {
         });
         document.querySelectorAll('button, a[href], input, select, textarea').forEach((e) => {
           if (!e.offsetParent) return;
-          const named = e.getAttribute('aria-label') || e.textContent.trim() || (e.id && document.querySelector(`label[for="${e.id}"]`)) || e.closest('label');
+          const by = (e.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).filter((x) => x && x.textContent.trim()).length;
+          const named = e.getAttribute('aria-label') || by || e.textContent.trim() || (e.id && document.querySelector(`label[for="${e.id}"]`)) || e.closest('label');
           if (!named) out.push('unlabeled ' + e.outerHTML.slice(0, 60));
           const r = e.getBoundingClientRect();
           const exempt = e.type === 'checkbox' || (e.type === 'radio' && e.closest('label.check-row')) || e.classList.contains('tag') || e.classList.contains('src-tag') || e.closest('.tip-box');
