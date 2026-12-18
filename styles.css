@@ -2194,3 +2194,13 @@ strong.asc-next-text { cursor: default; }
 .x3-side > .panel { padding-top: 0; }
 .x3-side > .panel > :first-child { margin-top: 0; padding-top: 0; }
 .x3-side > .panel > .panel-head { display: none; }
+.x3-side-set { border: 0; margin: 0; padding: 0; min-width: 0; display: contents; }
+
+/* v5.17: a crisis transfer waiting in Wrap Up, and the transfer section there */
+.notice.is-danger { background: #FFF6F5; border-color: var(--red-text); }
+.notice.is-danger > .icon { color: var(--red-text); }
+.asc-transfer-note { margin-bottom: 4px; }
+.asc-section.asc-transfer { border: 1.5px solid var(--red-text); border-radius: var(--radius-lg); background: #FFF6F5; padding: 16px 18px; }
+.asc-transfer .section-label { color: #8A2A20; }
+.asc-transfer .section-label .icon { color: var(--red-text); }
+.asc-when-at { margin: 0; padding-top: 8px; font-size: 14px; color: var(--black); }

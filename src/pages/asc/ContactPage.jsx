@@ -187,6 +187,13 @@ export function ContactPage({ route }) {
           {step === 'intake' && <PrivacyBanner k={k} guardianConfirmed={!!(k.intake.callerConfirmed && k.intake.callerConfirmed !== 'Someone else')} compact />}
           </div>
           {k.correction && <CorrectionBar k={k} flush={editor.flush} />}
+          {/* v5.17: a transfer waiting in Wrap Up */}
+          {k.status === 'open' && k.urgent && step !== 'wrap-up' ? (
+            <div className="notice is-danger asc-transfer-note"><Icon name="alert" size={18} /><span><strong>Crisis transfer to {k.urgent.dest}</strong> recorded. <Link className="link-btn" to={{ page: 'contact', id: k.id, step: 'wrap-up' }}>Check It and Close in Wrap Up</Link></span></div>
+          ) : null}
+          {k.status === 'cancelled' && step !== 'wrap-up' ? (
+            <div className="notice asc-locked-note"><Icon name="lock" size={18} /><span><strong>This contact was cancelled</strong> ({usDate(k.endedAt)}). It’s kept as a record and can’t be changed.</span></div>
+          ) : null}
           {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (
             <>
               <div className="notice asc-locked-note"><Icon name="lock" size={18} /><span><strong>This contact is closed</strong> ({usDate(k.endedAt)}). Case notes and action items can still be added. <EditClosed k={k} /></span></div>
@@ -194,7 +201,7 @@ export function ContactPage({ route }) {
           ) : null}
           <div className="x3">
             <div className="x3-main">
-              {k.status === 'closed' && !k.correction && step !== 'wrap-up' ? (
+              {((k.status === 'closed' && !k.correction) || k.status === 'cancelled') && step !== 'wrap-up' ? (
                 <fieldset className="asc-locked" disabled><legend className="sr-only">Closed contact, read only</legend>
                   <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={null} />
                 </fieldset>
@@ -204,9 +211,11 @@ export function ContactPage({ route }) {
             <section className="x3-col x3-side" aria-labelledby="x3-h-side">
               <h2 className="x3-col-h x3-side-h" id="x3-h-side">Notes &amp; Actions</h2>
               <PanelLevel.Provider value={3}>
+              <fieldset className="x3-side-set" disabled={k.status === 'cancelled'}><legend className="sr-only">Notes and actions</legend>
               {k.clientId
                 ? <Panel client={{ id: k.clientId }} open setOpen={() => {}} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'case notes and action items'} notes={notes} notesLabel={notesTitle(k)} />
                 : <ContactPanel k={k} edit={editor.edit} open setOpen={() => {}} notes={notes} notesLabel={notesTitle(k)} />}
+              </fieldset>
             </PanelLevel.Provider>
             </section>
           </div>
@@ -224,7 +233,7 @@ export function ContactPage({ route }) {
           {k && !open && <StartButtons compact exclude={k.id} />}
           {k && <HistoryButton k={k} openModal={openModal} />}
           {open && !k.correction && <button type="button" className="btn-ghost" onClick={() => editor.flush().then(() => openModal('ascDropped', { contactId: k.id }), () => {})}><Icon name="phone" />{k.channel === 'person' ? 'Ended Early' : 'Call Dropped'}</button>}
-          {open && <button type="button" className="btn-ghost is-danger" onClick={() => openModal('ascUrgent', { contactId: k.id })}><Icon name="alert" />Urgent Routing</button>}
+          {open && <button type="button" className="btn-ghost is-danger" onClick={() => editor.flush().then(() => openModal('ascUrgent', { contactId: k.id }), () => openModal('ascUrgent', { contactId: k.id }))}><Icon name="alert" />Urgent Routing</button>}
           {/* v5.16: cancel, for a contact started by mistake or one to drop. The coordinator on it, or a supervisor. */}
           {open && !k.correction && (k.staff === user.id || user.role === SUPERVISOR) && <button type="button" className="btn-ghost" onClick={() => editor.flush().then(() => openModal('ascCancel', { contactId: k.id }), () => openModal('ascCancel', { contactId: k.id }))}><Icon name="x" />Cancel Contact</button>}
           <button type="button" className="btn-ghost" onClick={() => openModal('issue')}><Icon name="bug" />Report Issue</button>

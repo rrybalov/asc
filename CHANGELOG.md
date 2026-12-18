@@ -3,6 +3,11 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.17
+- Cancel Contact keeps a record. The contact is marked Cancelled and logged (who, when), kept apart from every working list, report and count, and shown only in the Contacts list (All Contacts, My Clients, and the Cancelled status), read-only. No "No Call Log ID" warning on a cancelled contact.
+- Urgent Routing no longer closes anything. Continue to Wrap Up records the transfer on the open contact (where, how, what happened, the Call Log ID) and opens Wrap Up, which starts with a Crisis transfer section to check and change. Close as Transfer closes it there; Not a Transfer takes it off. The Call Log ID is optional in the dialog; Wrap Up lists it if it's missing. Contact Content shows a banner while a transfer is waiting.
+- Saves in its own storage (asc517).
+
 ## v5.16
 - Cancel Contact, in the top bar of an open contact, for the coordinator on it or a supervisor. It asks first and says what goes: the contact and everything on it are deleted; consent or opt-in given on it and its scheduled follow-up are undone; case notes and action items already saved to the client's record stay. It points to Call Dropped when a real call ended, since that keeps a record. A next step it was started from goes back to open.
 - Urgent Routing: no "Which need" question. The Call Log ID takes its place, filled in when it's already on the contact. Needs stay open, each with a follow-up.
