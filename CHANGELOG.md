@@ -3,6 +3,11 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.16
+- Cancel Contact, in the top bar of an open contact, for the coordinator on it or a supervisor. It asks first and says what goes: the contact and everything on it are deleted; consent or opt-in given on it and its scheduled follow-up are undone; case notes and action items already saved to the client's record stay. It points to Call Dropped when a real call ended, since that keeps a record. A next step it was started from goes back to open.
+- Urgent Routing: no "Which need" question. The Call Log ID takes its place, filled in when it's already on the contact. Needs stay open, each with a follow-up.
+- Saves in its own storage (asc516).
+
 ## v5.15
 - Who the client is: Save Name Only and Register New Client show under the matches too ("Not them?"), not only when nothing matches. No "Notes about the caller" field; anything worth keeping goes in the call notes.
 - Quality of Life Assessment: "Skip" is now "Unknown" (saved answers are renamed). Healthcare coverage is its last question, "Do they have healthcare coverage?", with the same answers and the on-file check.

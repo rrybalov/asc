@@ -72,6 +72,7 @@ const routes = [
   ['GET', /^\/asc\/next-up$/, (m, q) => api.nextUp(db, Object.fromEntries(q))],
   ['PUT', /^\/clients\/([^/]+)\/asc\/status$/, (m, q, body) => api.setAscStatus(db, m[1], body)],
   ['POST', /^\/asc\/contacts\/([^/]+)\/discard$/, (m) => api.discardContact(db, m[1])],
+  ['POST', /^\/asc\/contacts\/([^/]+)\/cancel$/, (m) => api.cancelContact(db, m[1])],
   ['GET', /^\/asc\/people$/, (m, q) => api.findPeople(db, Object.fromEntries(q))],
   ['GET', /^\/asc\/providers\/([^/]+)\/history$/, (m) => api.providerHistory(db, m[1])],
   ['PUT', /^\/asc\/providers\/([^/]+)$/, (m, q, body) => api.saveProvider(db, m[1], body)],

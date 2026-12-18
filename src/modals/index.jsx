@@ -10,10 +10,11 @@ import { HistoryModal, UrgentModal } from '../pages/asc/History.jsx';
 import { CloseoutModal } from '../pages/asc/Closeout.jsx';
 import { CallModal } from '../pages/asc/Outreach.jsx';
 import { DroppedModal } from '../pages/asc/Dropped.jsx';
+import { CancelModal } from '../pages/asc/Cancel.jsx';
 import { ShortcutsModal } from '../ui/shortcuts.jsx';
 import { PeekModal } from '../pages/asc/Peek.jsx';
 
-const DIALOGS = { search: SearchModal, missing: MissingModal, issue: IssueModal, address: AddressModal, ascHistory: HistoryModal, ascUrgent: UrgentModal, ascCloseout: CloseoutModal, ascCall: CallModal, ascDropped: DroppedModal, shortcuts: ShortcutsModal, peek: PeekModal };
+const DIALOGS = { search: SearchModal, missing: MissingModal, issue: IssueModal, address: AddressModal, ascHistory: HistoryModal, ascUrgent: UrgentModal, ascCloseout: CloseoutModal, ascCall: CallModal, ascDropped: DroppedModal, ascCancel: CancelModal, shortcuts: ShortcutsModal, peek: PeekModal };
 
 export function Modals() {
   const [modal] = usePref('modal', null);
