@@ -18,7 +18,8 @@ const PER_PAGE = 10;
 // Starred clients as a table (v5): where each stands with ASC, when they were last contacted, their last event and
 // what's flagged. The star works as in ClientView.
 // Compact (v5.1): four to a page, one line each, so Recent Action Items and Recent Case Notes show without scrolling.
-const STAR_SPEC = { grid: '36px minmax(120px,1fr) minmax(124px,.9fr) minmax(180px,1.2fr) minmax(184px,1.2fr) minmax(184px,1.4fr) 104px', min: 960 };
+// v5.19.1: narrower minimums so the table fits a smaller screen; dates, events and flags wrap instead of scrolling
+const STAR_SPEC = { grid: '36px minmax(110px,1fr) minmax(128px,.9fr) minmax(100px,1fr) minmax(120px,1.6fr) minmax(120px,1.5fr) 104px', min: 720 };
 const STAR_PAGE = 4;
 function StarredTable({ scope }) {
   const { query, clients } = useStarred();
@@ -56,7 +57,7 @@ function StarredTable({ scope }) {
                 <div className="td is-tight" role="cell"><StarButton client={c} /></div>
                 <div className="td" role="cell"><Link className="link-btn" to={a ? { page: 'client', id: c.id, sub: 'tab', tab: 'asc' } : clientRoute(c.id)}>{displayName(c)}</Link></div>
                 <div className="td" role="cell"><AscStatus asc={a} plain /></div>
-                <div className="td is-nowrap" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
+                <div className="td" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
                 <div className="td star-event" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
                 <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
                 <div className="td" role="cell"><PreviewButton c={c} /></div>

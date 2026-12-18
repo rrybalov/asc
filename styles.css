@@ -2222,3 +2222,16 @@ strong.asc-next-text { cursor: default; }
 .asc-unlink p { margin: 0; }
 .asc-unlink-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--slate); }
 .btn-outline.is-danger { color: var(--red-text); border-color: var(--red-text); }
+
+/* v5.19.1 */
+/* The crisis transfer box keeps its whole border, top included, when it's first in Wrap Up */
+.asc-view > :is(h2.sr-only, .asc-step-actions) + .asc-section.asc-transfer { border-top: 1.5px solid var(--red-text); padding-top: 16px; }
+/* Buttons in a dialog's footer keep their words on one line */
+.modal-foot .btn-primary, .modal-foot .btn-outline, .modal-foot .btn-text { white-space: nowrap; flex: none; }
+/* Starred clients: flags wrap to a second line rather than run under Preview */
+.panel-card.is-compact-star .asc-flag-chips, .panel-card.is-compact-star .asc-flag-chips.is-all { flex-wrap: wrap; }
+[aria-label="Starred clients"] .td { min-width: 0; }
+.panel-card.is-compact-star .star-event { flex-wrap: wrap; }
+[aria-label="Starred clients"] .td .asc-muted { white-space: nowrap; }
+/* A long flag can wrap inside its chip when the column is narrow */
+.panel-card.is-compact-star .asc-flag-chips li { white-space: normal; max-width: 100%; }
