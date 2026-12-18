@@ -103,13 +103,15 @@ export function AscStatus({ asc, plain }) {
   if (!asc) return plain ? <span className="asc-muted">Not in ASC</span> : null;
   return <span className={'status ' + ASC_STATUS_TONE[asc.status]}>{ASC_STATUS[asc.status]}</span>;
 }
+// v5.18: "+N more" is a button that shows the rest, and "Show less" folds them back.
 export function FlagChips({ flags, max = 4, label }) {
+  const [all, setAll] = useState(false);
   if (!flags || !flags.length) return <span className="asc-muted">None</span>;
-  const shownFlags = flags.slice(0, max);
+  const shownFlags = all ? flags : flags.slice(0, max);
   return (
-    <ul className="asc-flag-chips" aria-label={label || 'Flags'}>
+    <ul className={'asc-flag-chips' + (all ? ' is-all' : '')} aria-label={label || 'Flags'}>
       {shownFlags.map((f) => <li key={f.key} className={'is-' + f.tone}>{f.tone === 'danger' && <Icon name="alert" size={12} />}{f.label}</li>)}
-      {flags.length > max && <li className="is-more">+{flags.length - max} more</li>}
+      {flags.length > max && <li className="is-more"><button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : '+' + (flags.length - max) + ' more'}</button></li>}
     </ul>
   );
 }
@@ -133,7 +135,7 @@ export function useMountFocus(ready = true) {
 export function removeWithUndo(toast, edit, k, key, item, label) {
   const before = k[key];
   edit({ [key]: before.filter((x) => x.id !== item.id) }, { now: true });
-  toast(label + ' removed', { undo: () => edit({ [key]: before }, { now: true }) });
+  toast(label + ' removed', { undo: () => edit({ [key]: before }, { now: true, undo: false }) });
 }
 export function focusLater(id) { setTimeout(() => { const el = document.getElementById(id); if (el) el.focus(); }, 30); }
 

@@ -83,9 +83,9 @@ export function ActionRow({ action, client, showClient, showAssignee, onEdit, on
   const id = idPrefix + '-' + action.id;
   return (
     <li className={'feed-item' + (action.done ? ' is-done' : '')}>
-      <input type="checkbox" id={id} checked={action.done} onChange={() => toggleAction(action).catch(() => {})} />
+      <input type="checkbox" id={id} aria-labelledby={id + '-t'} checked={action.done} onChange={() => toggleAction(action).catch(() => {})} />
       <div className="feed-body">
-        <label className="feed-text" htmlFor={id}>{action.text}</label>
+        <span className="feed-text" id={id + '-t'}>{action.text}</span>
         <div className="meta">
           {showAssignee && <span>{staffName(action.assignee) || '[Assignee Name]'}</span>}
           <DueDate action={action} className={showAssignee ? 'sep' : ''} />

@@ -1,6 +1,7 @@
 // ASC hooks: load contacts and change them. Like ./data.js, pages never call the data source directly.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi, useData, useQuery } from './store.jsx';
+import { describePatch } from '../data/asc-log.js';
 
 const listKey = (q) => 'contacts:' + JSON.stringify(q || {});
 
@@ -117,8 +118,21 @@ export function useDirectoryMutations() {
 
 // Editing a contact. Text fields save after a short pause; choices save at once. `view` is the contact with any
 // unsaved typing applied, so screens never wait for the network. `status` feeds the "Saved" indicator.
+// v5.18: what a change replaced, so the toast's Undo can put it back. Sections keep only the fields the change set.
+const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+function beforeOf(k, patch) {
+  const out = {};
+  Object.keys(patch).forEach((key) => {
+    const v = patch[key], b = k[key];
+    if (plain(v) && plain(b)) { out[key] = {}; Object.keys(v).forEach((f) => { out[key][f] = b[f] === undefined ? null : b[f]; }); }
+    else out[key] = b === undefined ? null : Array.isArray(b) ? b.slice() : plain(b) ? { ...b } : b;
+  });
+  return out;
+}
+
 export function useContactEditor(contact) {
   const { updateContact } = useAscMutations();
+  const { toast } = useApi();
   const [pending, setPending] = useState({});
   const [status, setStatus] = useState('saved');
   const pendingRef = useRef({});
@@ -147,6 +161,16 @@ export function useContactEditor(contact) {
 
   const edit = useCallback((patch, opts = {}) => {
     const k = contactRef.current;
+    // v5.18: every choice (a change saved at once) offers Undo in the toast at the bottom, so a slip is undone
+    // there rather than by finding the field again. Typing doesn't: the field's own undo covers it. A change that
+    // shows its own toast, or is itself an Undo, passes undo: false.
+    if (opts.now && opts.undo !== false && k && !Object.keys(patch).some((key) => OPS.indexOf(key) >= 0)) {
+      const view = mergePatch(k, pendingRef.current);
+      const before = beforeOf(view, patch);
+      let line = '';
+      try { const lines = describePatch(view, patch); line = lines.length ? lines[0].text : ''; } catch (e) { line = ''; }
+      toast(line || 'Change saved', { undo: () => edit(before, { now: true, undo: false }) });
+    }
     const next = { ...pendingRef.current };
     Object.keys(patch).forEach((key) => {
       const v = patch[key];
@@ -160,7 +184,7 @@ export function useContactEditor(contact) {
     if (opts.now) return flush();
     timer.current = setTimeout(flush, 600);
     return Promise.resolve();
-  }, [flush]);
+  }, [flush, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Saves anything typed when the contact changes or the page closes.
   useEffect(() => () => { flush(); }, [contact && contact.id]);

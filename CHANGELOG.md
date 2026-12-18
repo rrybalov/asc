@@ -3,6 +3,14 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.18
+- Starred clients (Home and the Starred page): no Preview, Call or In Person buttons on the row; the name opens the client's record. Flags stay visible on hover, and "+N more" is a button that shows the rest (and "Show less").
+- Home: "Your next steps" is "Your Action Items", and its button is "Show All N Action Items". A closed contact's "Back to Next Steps" is "Back to Action Items".
+- Action items everywhere (Home, the Action Items page, the client's panel, an anonymous contact's panel): only the checkbox marks one done. The words beside it are plain text and name the checkbox.
+- Undo in the toast at the bottom for every choice on a contact (answers, options, switches, checkboxes), saying what changed. Typing has no toast; the field's own undo covers it. Adding and editing action items and case notes have Undo too. Automatic changes (an outcome filled in from the help given) don't show a toast.
+- The toast moves between the bottom and just below the top bar so it never covers what has keyboard focus, including the top bar's buttons.
+- Saves in its own storage (asc518).
+
 ## v5.17
 - Cancel Contact keeps a record. The contact is marked Cancelled and logged (who, when), kept apart from every working list, report and count, and shown only in the Contacts list (All Contacts, My Clients, and the Cancelled status), read-only. No "No Call Log ID" warning on a cancelled contact.
 - Urgent Routing no longer closes anything. Continue to Wrap Up records the transfer on the open contact (where, how, what happened, the Call Log ID) and opens Wrap Up, which starts with a Crisis transfer section to check and change. Close as Transfer closes it there; Not a Transfer takes it off. The Call Log ID is optional in the dialog; Wrap Up lists it if it's missing. Contact Content shows a banner while a transfer is waiting.

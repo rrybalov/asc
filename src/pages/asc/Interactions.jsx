@@ -173,7 +173,7 @@ export function PresetList() {
 // reported once, combined. Rows start from the services the help uses; others can be added.
 function TimeRow({ k, r, edit }) {
   const save = (patch, now) => edit({ time: (k.time || []).map((t) => (t.id === r.id ? { ...t, ...patch } : t)) }, now ? { now: true } : undefined);
-  const remove = () => { const before = k.time; edit({ time: (k.time || []).filter((t) => t.id !== r.id) }, { now: true }); toast('Time for ' + r.service + ' removed', { undo: () => edit({ time: before }, { now: true }) }); focusLater('asc-time-add'); };
+  const remove = () => { const before = k.time; edit({ time: (k.time || []).filter((t) => t.id !== r.id) }, { now: true }); toast('Time for ' + r.service + ' removed', { undo: () => edit({ time: before }, { now: true, undo: false }) }); focusLater('asc-time-add'); };
   const { toast } = useApi();
   const miss = timeMissing(r);
   const units = unitsFor(r.min);
