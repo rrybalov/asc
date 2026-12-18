@@ -2,6 +2,8 @@
 // Pure functions only, so the browser, the in-browser data source and tools/mock-api.mjs all agree on
 // units, follow-up dates and what the state report needs.
 
+import SERVICE_STRINGS from '../../data/service-strings.json' with { type: 'json' };
+
 export const CHANNELS = { phone: 'Phone call', person: 'In person' };
 // Who started the conversation. Outreach is a call the coordinator makes: a follow-up, a referral, a check-in.
 export const DIRECTIONS = { in: 'They reached us', out: 'We reached out' };
@@ -104,14 +106,14 @@ export const NEED_OPTIONS = ['Mental health services for a child', 'Mental healt
 // Physical health asks like mental health does ("Any … concerns?"); older answers are converted (PH_V55).
 export const PH_V55 = { 'Yes, OK': 'No', Concern: 'Yes' };
 export const SCREENING = [
-  { key: 'mh', label: 'Mental health', short: 'mental health', question: 'Any mental health concerns?', options: ['Yes', 'No', 'Skip'], concern: ['Yes'], need: 'MH' },
-  { key: 'ph', label: 'Physical health', short: 'physical health', question: 'Any physical health concerns?', options: ['Yes', 'No', 'Skip'], concern: ['Yes'], need: 'Physical health care' },
-  { key: 'house', label: 'Housing', short: 'housing', question: 'Do they have housing?', options: ['No housing', 'At risk of losing it', 'Yes, stable', 'Skip'], concern: ['At risk of losing it', 'No housing'], need: 'Housing' },
-  { key: 'food', label: 'Access to food', short: 'food', question: 'Do they have access to food?', options: ['No', 'Sometimes', 'Yes', 'Skip'], concern: ['Sometimes', 'No'], need: 'Food or other benefits' },
-  { key: 'su', label: 'Substance use', short: 'substance use', question: 'Is there a substance use concern?', options: ['Yes', 'No', 'Skip'], concern: ['Yes'], need: 'Substance use treatment' }
+  { key: 'mh', label: 'Mental health', short: 'mental health', question: 'Any mental health concerns?', options: ['Yes', 'No', 'Unknown'], concern: ['Yes'], need: 'MH' },
+  { key: 'ph', label: 'Physical health', short: 'physical health', question: 'Any physical health concerns?', options: ['Yes', 'No', 'Unknown'], concern: ['Yes'], need: 'Physical health care' },
+  { key: 'house', label: 'Housing', short: 'housing', question: 'Do they have housing?', options: ['No housing', 'At risk of losing it', 'Yes, stable', 'Unknown'], concern: ['At risk of losing it', 'No housing'], need: 'Housing' },
+  { key: 'food', label: 'Access to food', short: 'food', question: 'Do they have access to food?', options: ['No', 'Sometimes', 'Yes', 'Unknown'], concern: ['Sometimes', 'No'], need: 'Food or other benefits' },
+  { key: 'su', label: 'Substance use', short: 'substance use', question: 'Is there a substance use concern?', options: ['Yes', 'No', 'Unknown'], concern: ['Yes'], need: 'Substance use treatment' }
 ];
-// "Skip" replaced "Not sure" and "Prefers not to say" (v4.1). Older answers keep their meaning.
-export const SKIP = 'Skip';
+// "Skip" replaced "Not sure" and "Prefers not to say" (v4.1), and became "Unknown" (v5.15). Older answers keep their meaning.
+export const SKIP = 'Unknown';
 export const needForScreen = (q, age) => (q.need === 'MH' ? (age === CHILD ? 'Mental health services for a child' : 'Mental health, adult') : q.need);
 export const isConcern = (q, answer) => q.concern.indexOf(answer) >= 0;
 
@@ -120,41 +122,16 @@ export const IX_TYPES = ['Information and resources [code TBD]', 'Benefit Assist
 // v5.12: the service strings (interaction types) and their subtypes, from the interaction_type_subtypes list. A piece of
 // help names its service string and, where it has them, a subtype. Time is logged once for each service string, so
 // subtypes under one string are combined for reporting. `id` is the list's record id, for matching back to it.
-export const SERVICE_LIST = [
-  { id: 'recuE0N9x6dtn4Rdm', type: 'Intake', subtype: '' },
-  { id: 'recEmFIsDP7NMeAdQ', type: 'Administrative Management Services', subtype: '' },
-  { id: 'rec9nVF9f8O0TPMMl', type: 'Benefit Assistance', subtype: 'SSI' },
-  { id: 'recZrUU3h4fGVTior', type: 'Benefit Assistance', subtype: 'SSD' },
-  { id: 'reciePJzhlfAWy5iw', type: 'Benefit Assistance', subtype: 'MA' },
-  { id: 'recwErvgTd2V53dlT', type: 'Liability', subtype: '' },
-  { id: 'rec4B8EazApQDENxW', type: 'Casefinding', subtype: '' },
-  { id: 'recebpq4jdl42lgmn', type: 'Referral to BH Services', subtype: 'Concrete Goods' },
-  { id: 'recCQwm1mCBOEB7KP', type: 'Referral to BH Services', subtype: 'Social Rehabilitation Services' },
-  { id: 'recU4N8qqF4jhhWNu', type: 'Referral to BH Services', subtype: 'Peer Support Services' },
-  { id: 'reckJcIdj2KtwNMQ0', type: 'Referral to BH Services', subtype: 'Administrative Support' },
-  { id: 'recus4ZPUxxDu8xai', type: 'Referral to BH Services', subtype: 'Community Services' },
-  { id: 'rec1LxlO6D9EZIhJ5', type: 'Referral to BH Services', subtype: 'Consumer Driven Services' },
-  { id: 'reco2yMn7PCbUdIfe', type: 'Referral to BH Services', subtype: 'Housing Support Services' },
-  { id: 'recIDkEuKO9mHmLUZ', type: 'Referral to BH Services', subtype: 'Family Based Mental Health' },
-  { id: 'recHUusg4TFTLaS0S', type: 'Referral to BH Services', subtype: 'Community Residential Services' },
-  { id: 'recKwE6mghiJezoDu', type: 'Referral to BH Services', subtype: 'Outpatient Services' },
-  { id: 'recuLKkeaNxD0Ifyk', type: 'Referral to BH Services', subtype: 'Transition and Community Integration' },
-  { id: 'recBjZMHyZnJcJ8Md', type: 'Referral to BH Services', subtype: 'Family Support Services' },
-  { id: 'rec5twAydunCfC8de', type: 'Referral to BH Services', subtype: 'Psychiatric Rehabilitation Services' },
-  { id: 'recMtvXPEkB5tvOkK', type: 'Referral to BH Services', subtype: 'Targeted Case Management' },
-  { id: 'rec3qkZy8KV87JKC5', type: 'Referral to BH Services', subtype: 'Community Treatment Team' },
-  { id: 'recvZecOupQOzzQOP', type: 'Referral to BH Services', subtype: 'Community Employment' },
-  { id: 'rech8pXwbxEBZUXFe', type: 'Referral to BH Services', subtype: 'Mental Health Crisis Intervention Service' },
-  { id: 'rec3UbVdG2HJgZhLC', type: 'Referral to BH Services', subtype: 'Partial Hospitalization' },
-  { id: 'rec0JJxgqV2fjrfpP', type: 'Referral to BH Services', subtype: 'Inpatient Psychiatric Hospitalization' },
-  { id: 'rec0fqRPVrBtr2kIj', type: 'Referral to BH Services', subtype: 'Children Psychosocial Rehabilitation' },
-  { id: 'rec5ER5LwVbsjvIFo', type: 'Referral to BH Services', subtype: 'Emergency Services' }
-];
+// v5.15: the service strings, their subtypes, billing codes and places come from data/service-strings.json, so they
+// can be updated without touching code. The flat list below is what the rest of the app works with.
+export const SERVICE_LIST = SERVICE_STRINGS.services.flatMap((g) => (g.subtypes && g.subtypes.length
+  ? g.subtypes.map((x) => ({ id: x.id, type: g.type, subtype: x.name }))
+  : [{ id: g.id || '', type: g.type, subtype: '' }]));
 export const SERVICE_TYPES = Array.from(new Set(SERVICE_LIST.map((x) => x.type)));
 export const subtypesOf = (type) => SERVICE_LIST.filter((x) => x.type === type && x.subtype).map((x) => x.subtype);
 export const serviceRecord = (type, subtype) => SERVICE_LIST.find((x) => x.type === type && x.subtype === (subtype || '')) || null;
-// Billing codes for each service string. Only Benefit Assistance's is known; the rest are still to come.
-export const SERVICE_CODES = { 'Benefit Assistance': 'T1016BA' };
+// Billing codes for each service string (null in the file while still to come).
+export const SERVICE_CODES = Object.fromEntries(SERVICE_STRINGS.services.filter((g) => g.code).map((g) => [g.type, g.code]));
 // Older contacts: the placeholder types move to the closest real service string. Service Planning and Coordination
 // and Information and resources have no exact match; they're a best guess to confirm.
 export const LEGACY_SERVICE = {
@@ -164,7 +141,7 @@ export const LEGACY_SERVICE = {
   'Casefinding [code TBD]': 'Casefinding',
   'Liability determination [code TBD]': 'Liability'
 };
-export const PLACES = ['Telephone [code TBD]', 'Office [code TBD]', 'Community [code TBD]'];
+export const PLACES = SERVICE_STRINGS.places;
 export const HOWS = ['Explained by phone', 'Explained in person', 'Number given', 'Warm transfer', 'Walked them to the provider', 'Transferred', 'Sent in writing [not decided]'];
 export const defaultPlace = (channel) => (channel === 'person' ? PLACES[1] : PLACES[0]);
 export const SITES = ['Mercy Behavioral Health', 'Steel Valley Recovery Center', 'Northside Community Health Clinic'];
@@ -217,7 +194,7 @@ export function suggestOutcome(k, need, isOpenAction = () => false) {
 export const LEGACY = {
   outcome: { 'Keep open with a follow-up': OPEN, 'Information given': 'Info given', 'Transferred to crisis': CRISIS, 'Unable to assist': 'Couldn’t help' },
   safety: { 'Asked: no danger now': 'No', 'Not asked yet': null, 'Yes: routed to crisis': 'Yes' },
-  screening: { 'Not sure': SKIP, 'Prefers not to say': SKIP },
+  screening: { 'Not sure': SKIP, 'Prefers not to say': SKIP, Skip: SKIP },
   // v4.6 split 18–59 into 18–25 and 26–59. Contacts without a date of birth to go by become 26–59.
   age: { 'Adult, 18–59': 'Adult, 26–59' }
 };

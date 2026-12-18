@@ -91,7 +91,6 @@ function OpenItem({ o, current, onAddNeed, client }) {
   const { closeModal } = useModalControls();
   const [done, setDone] = useState(false);
   const go = (to) => { closeModal(); navigate(to); };
-  const fromContact = o.contactId && current && o.contactId === current.id;
   let act = null;
   if (o.kind === 'Open need') {
     const here = current && current.needs.some((n) => n.name === o.need);
@@ -101,7 +100,6 @@ function OpenItem({ o, current, onAddNeed, client }) {
       : (
         <span className="asc-open-acts">
           {o.needId && <ResolveNeed x={o} idBase={'ho-' + o.contactId + '-' + o.needId} />}
-          <button type="button" className="btn-text is-small" onClick={() => go({ page: 'contact', id: o.contactId, step: 'wrap-up' })}>View {o.ref}</button>
         </span>
       );
   } else if (o.clientId) {
@@ -114,9 +112,8 @@ function OpenItem({ o, current, onAddNeed, client }) {
         <button type="button" className="btn-text is-small" onClick={() => go({ page: 'client', id: o.clientId, sub: 'actions' })}>View All</button>
       </span>
     );
-  } else if (o.contactId && !fromContact) {
-    act = <button type="button" className="btn-text is-small" onClick={() => go({ page: 'contact', id: o.contactId, step: 'wrap-up' })}>View {o.ref}</button>;
   }
+  // v5.15: no "View EV-…" button; the event's overview on the client's record covers it, and there's no static copy to open.
   return (
     <li className={done ? 'is-done' : ''}>
       <span className={'asc-kind ' + (KIND[o.kind] || '')}>{o.kind}</span>

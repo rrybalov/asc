@@ -1,6 +1,7 @@
 // The client summary, in the panel beside a contact (v5.1): their ASC status and flags, their last few events (each
 // opening in a new tab, so the call isn't lost), and what's still open. Also the privacy reminder for third parties.
 import React from 'react';
+import { PanelH } from '../../ui/panelHeading.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { useClient, useSession } from '../../state/data.js';
 import { useContactHistory } from '../../state/asc.js';
@@ -23,7 +24,7 @@ export function ClientSummary({ k }) {
   const earlier = history.contacts.filter((x) => x.clientId === k.clientId);
   return (
     <section className="panel-section asc-panel-summary" aria-labelledby="p-summary-h">
-      <div className="panel-title-row"><h2 className="panel-title" id="p-summary-h"><Icon name="user" size={20} />{s.first} {s.last}</h2></div>
+      <div className="panel-title-row"><PanelH id="p-summary-h"><Icon name="user" size={20} />{s.first} {s.last}</PanelH></div>
       <div className="asc-panel-status"><AscStatus asc={asc} plain />{asc && <small>{asc.why}</small>}</div>
       {asc && asc.flags.length > 0 && <FlagChips flags={asc.flags} max={6} label={'Flags for ' + s.first} />}
       <Loaded query={query} what="their earlier events">{() => (earlier.length > 0 ? (

@@ -3,6 +3,7 @@
 // the start time is shown, and a contact that ends early closes from the top bar.
 import { CallNotes, NotesJump, notesTitle, takesNotes } from './CallNotes.jsx';
 import { ProgressChips } from './Flow.jsx';
+import { PanelLevel } from '../../ui/panelHeading.jsx';
 import { PrivacyBanner } from './Summary.jsx';
 import React, { useEffect, useRef } from 'react';
 import { Icon, BrandMark } from '../../ui/icons.jsx';
@@ -200,11 +201,14 @@ export function ContactPage({ route }) {
               ) : <View k={k} edit={editor.edit} flush={editor.flush} openModal={openModal} next={idx < STEPS.length - 1 ? STEPS[idx + 1] : null} />}
             </div>
             {/* Three-column trial: call notes, case notes and action items are the card's right column, on every step */}
-            <div className="x3-col x3-side">
+            <section className="x3-col x3-side" aria-labelledby="x3-h-side">
+              <h2 className="x3-col-h x3-side-h" id="x3-h-side">Notes &amp; Actions</h2>
+              <PanelLevel.Provider value={3}>
               {k.clientId
                 ? <Panel client={{ id: k.clientId }} open setOpen={() => {}} tag="ASC" label={'About ' + (k.client ? k.client.first : 'the client') + ': ' + (notes ? 'notes, ' : '') + 'case notes and action items'} notes={notes} notesLabel={notesTitle(k)} />
                 : <ContactPanel k={k} edit={editor.edit} open setOpen={() => {}} notes={notes} notesLabel={notesTitle(k)} />}
-            </div>
+            </PanelLevel.Provider>
+            </section>
           </div>
         </section>
       </>
