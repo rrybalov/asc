@@ -15,7 +15,7 @@ import { useAutoOutcomes } from './Flow.jsx';
 import { useModalControls } from '../../state/modal.js';
 import { Link, navigate } from '../../router.jsx';
 import { Loading, LoadError, Segmented } from '../../ui/controls.jsx';
-import { stepsFor, stepState, clockTime, minutesBetween, usDate, channelPatch, EVENT_STATUS, EVENT_STATUS_TONE } from '../../data/asc.js';
+import { stepsFor, stepState, clockTime, minutesBetween, usDate, channelPatch, EVENT_STATUS, EVENT_STATUS_TONE, SUPERVISOR } from '../../data/asc.js';
 import { Panel } from '../client/Panel.jsx';
 import { channelIcon, channelLabel, initials } from './parts.jsx';
 import { IntakeStep } from './Intake.jsx';
@@ -225,6 +225,8 @@ export function ContactPage({ route }) {
           {k && <HistoryButton k={k} openModal={openModal} />}
           {open && !k.correction && <button type="button" className="btn-ghost" onClick={() => editor.flush().then(() => openModal('ascDropped', { contactId: k.id }), () => {})}><Icon name="phone" />{k.channel === 'person' ? 'Ended Early' : 'Call Dropped'}</button>}
           {open && <button type="button" className="btn-ghost is-danger" onClick={() => openModal('ascUrgent', { contactId: k.id })}><Icon name="alert" />Urgent Routing</button>}
+          {/* v5.16: cancel, for a contact started by mistake or one to drop. The coordinator on it, or a supervisor. */}
+          {open && !k.correction && (k.staff === user.id || user.role === SUPERVISOR) && <button type="button" className="btn-ghost" onClick={() => editor.flush().then(() => openModal('ascCancel', { contactId: k.id }), () => openModal('ascCancel', { contactId: k.id }))}><Icon name="x" />Cancel Contact</button>}
           <button type="button" className="btn-ghost" onClick={() => openModal('issue')}><Icon name="bug" />Report Issue</button>
           {k && k.client && <Link className="user-chip asc-chip-link" to={{ page: 'client', id: k.client.id, sub: 'tab', tab: 'asc' }}><Icon name="user" size={20} /><div><strong>{k.client.first} {k.client.last}</strong><span>MCI ID: {k.client.mci}</span></div></Link>}
         </nav>

@@ -195,6 +195,27 @@ export function discardContact(db, id) {
   if (k.purpose && k.purpose.actionId) { const a = db.actions.find((x) => x.id === k.purpose.actionId); if (a && a.status === 'progress') a.status = 'open'; }
   return { discarded: true, id: k.id };
 }
+// v5.16: cancel a contact started by mistake, or one the coordinator just needs to drop. Only while it's open, by the
+// coordinator on it or a supervisor. The contact is deleted with what's on it (answers, needs, call notes, time, its
+// own action items). Anything it set on the client's record is undone: consent and opt-in given on it, and its
+// scheduled follow-up. Case notes and action items already saved to the client's record stay there. A next step it
+// was started from goes back to open.
+export function cancelContact(db, id) {
+  ensure(db);
+  const k = findContact(db, id);
+  if (k.status !== 'open') throw new BadRequest('Only an open contact can be cancelled. Close it, or ask a supervisor to correct it.');
+  if (k.staff !== db.userId && !isSupervisor(db)) throw new Forbidden('Only the coordinator on this contact, or a supervisor, can cancel it.');
+  const c = k.clientId ? (db.clients || []).find((x) => x.id === k.clientId) : null;
+  if (c) {
+    if (c.ascConsent && c.ascConsent.contactId === k.id) c.ascConsent = null;
+    if (c.ascOptIn && c.ascOptIn.contactId === k.id) c.ascOptIn = null;
+  }
+  const auto = new Set((k.links || []).filter((l) => l.auto === 'scheduled' || l.auto === 'need').map((l) => l.actionId));
+  db.actions = (db.actions || []).filter((a) => !(auto.has(a.id) && !a.done));
+  if (k.purpose && k.purpose.actionId) { const a = db.actions.find((x) => x.id === k.purpose.actionId); if (a && a.status === 'progress') a.status = 'open'; }
+  db.contacts.splice(db.contacts.indexOf(k), 1);
+  return { cancelled: true, id: k.id, ref: k.ref, clientId: k.clientId || '' };
+}
 function seedCloseout(db) {
   db.closeouts = [];
   const done = (db.clients || []).find((c) => c.id !== 'c65' && (c.enrollments || []).some((e) => e.name === ASC_ENROLLMENT && e.kind === 'active')

@@ -164,19 +164,21 @@ export function UrgentModal({ contactId, need, onClose }) {
   const { closeContact } = useAscMutations();
   const [dest, setDest] = usePref('urgent.dest.' + contactId, 'resolve');
   const [how, setHow] = useState(URGENT_HOWS[0]);
-  const [which, setWhich] = useState(need || (k && k.needs.length ? k.needs[0].name : ''));
+  // v5.16: no "Which need" question. Only a need it was opened from closes as a crisis transfer; the rest stay open.
+  const which = need || '';
   const [note, setNote] = useState('');
-  const [logId, setLogId] = useState('');
+  const [logId, setLogId] = useState((k && k.logId) || '');
   const [logErr, setLogErr] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!k) return null;
   const d = URGENT_DESTINATIONS.find((x) => x.id === dest) || URGENT_DESTINATIONS[2];
-  const needsLog = k.channel === 'phone' && !k.logId;
+  // The Call Log ID sits where "Which need" was, on every phone contact: filled in if it's already on the contact.
+  const needsLog = k.channel === 'phone';
   const submit = (e) => {
     e.preventDefault();
     if (needsLog && !logId.trim()) { setLogErr(true); document.getElementById('u-logid').focus(); return; }
     setBusy(true);
-    closeContact(k, { urgent: { dest: d.label, how, need: which || 'Safety', note }, ...(needsLog ? { logId: logId.trim() } : {}) }).then(() => { onClose(); navigate({ page: 'contact', id: k.id, step: 'wrap-up' }); }, () => setBusy(false));
+    closeContact(k, { urgent: { dest: d.label, how, need: which || 'Safety', note }, ...(needsLog && logId.trim() !== (k.logId || '') ? { logId: logId.trim() } : {}) }).then(() => { onClose(); navigate({ page: 'contact', id: k.id, step: 'wrap-up' }); }, () => setBusy(false));
   };
   const others = k.needs.filter((n) => n.name !== which).map((n) => n.name);
   return (
@@ -194,14 +196,14 @@ export function UrgentModal({ contactId, need, onClose }) {
         </fieldset>
         <div className="form-grid is-2">
           <div className="field"><label htmlFor="u-how">How</label><select className="select" id="u-how" value={how} onChange={(e) => setHow(e.target.value)}>{URGENT_HOWS.map((h) => <option key={h}>{h}</option>)}</select></div>
-          <div className="field"><label htmlFor="u-need">Which need</label><select className="select" id="u-need" value={which} onChange={(e) => setWhich(e.target.value)}>{k.needs.length ? k.needs.map((n) => <option key={n.id}>{n.name}</option>) : <option value="">Safety (no need recorded yet)</option>}</select></div>
-          <Field id="u-note" label="What happened (optional)" value={note} onChange={setNote} textarea wide />
           {needsLog && <Field id="u-logid" label="Call Log ID" required value={logId} onChange={(v) => { setLogId(v); setLogErr(false); }} autoComplete="off" placeholder="From the phone system" aria-invalid={logErr} aria-describedby={logErr ? 'u-logid-err' : undefined} />}
+          <Field id="u-note" label="What happened (optional)" value={note} onChange={setNote} textarea wide />
         </div>
         {logErr && <p className="field-error" id="u-logid-err" role="alert">Add the Call Log ID from the phone system.</p>}
         <dl className="pairs is-small asc-urgent-record">
-          <dt>This need</dt><dd>Closes as <strong>{CRISIS}</strong>: {d.label}, {clockTime(new Date().toISOString())}</dd>
-          <dt>Other needs</dt><dd>{others.length ? others.join(', ') + ': ' + OPEN.toLowerCase() : 'None'}</dd>
+          <dt>The call</dt><dd>Closes as a crisis transfer: {d.label}, {clockTime(new Date().toISOString())}</dd>
+          {which && <><dt>This need</dt><dd>{which}: <strong>{CRISIS}</strong></dd></>}
+          <dt>{which ? 'Other needs' : 'Needs'}</dt><dd>{others.length ? others.join(', ') + ': ' + OPEN.toLowerCase() + ', each with a follow-up' : 'None recorded'}</dd>
           <dt>The contact</dt><dd>{k.clientId ? 'Saved on ' + k.client.first + '’s record.' : 'Saved, still anonymous. It can be linked if they identify later.'}</dd>
         </dl>
         <div className="modal-foot">

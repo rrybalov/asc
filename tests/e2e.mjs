@@ -57,7 +57,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc515.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc516.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -445,7 +445,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc515.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc515.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc516.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc516.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -769,7 +769,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc515.db', JSON.stringify(old));
+        localStorage.setItem('asc516.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -787,7 +787,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc515.db', JSON.stringify(old));
+        localStorage.setItem('asc516.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -811,7 +811,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc515.db', JSON.stringify(old));
+        localStorage.setItem('asc516.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -828,7 +828,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc515.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc516.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -1375,6 +1375,7 @@ async function run(mode) {
     await pg.locator('.asc-safety').getByRole('button', { name: 'Yes', exact: true }).click();
     await pg.waitForSelector('.modal .asc-dest');
     await btn(/988 Lifeline/).click();
+    check('no Which need question; the Call Log ID is asked instead (v5.16)', (await count('#u-need')) === 0 && (await count('.modal #u-logid')) === 1);
     await btn('Close as Transfer', true).click();
     check('a transfer still needs the Call Log ID', (await count('#u-logid-err')) === 1);
     await pg.fill('#u-logid', 'CL-80003');
@@ -2396,6 +2397,45 @@ async function run(mode) {
     await more.getByRole('button', { name: 'Save Name Only', exact: true }).click(); await pg.waitForTimeout(300);
     const kid = pg.url().split('/').slice(-2)[0];
     check('and Save Name Only works from there', (await contactOf(kid)).identity === 'unverified' && (await contactOf(kid)).unverifiedName === 'Jayden Ruiz');
+  });
+
+  await part('v5.16: cancel a contact, and Urgent Routing asks for the Call Log ID', async () => {
+    await pg.setViewportSize({ width: 1366, height: 768 });
+    // Urgent Routing fills in a Call Log ID that's already on the contact
+    await go('#asc');
+    let id = await newCall();
+    await pg.fill('#asc-logid', 'CL-81001'); await pg.waitForTimeout(700);
+    await pg.locator('.topbar').getByRole('button', { name: 'Urgent Routing' }).click(); await pg.waitForSelector('.modal #u-logid');
+    check('Urgent Routing shows the Call Log ID already entered', (await pg.inputValue('.modal #u-logid')) === 'CL-81001');
+    await btn('Cancel', true).click(); await pg.waitForTimeout(200);
+    // Cancel: Keep Working leaves it alone
+    await pg.locator('.topbar').getByRole('button', { name: 'Cancel Contact' }).click(); await pg.waitForSelector('#asc-cancel-title');
+    check('Cancel asks first, saying what goes', (await text('.modal')).includes('can’t be undone') && (await text('.modal')).includes('Call Dropped'));
+    await btn('Keep Working', true).click(); await pg.waitForTimeout(200);
+    check('Keep Working keeps the contact', !!(await contactOf(id)) && (await count('#asc-cancel-title')) === 0);
+    // Cancel Contact deletes it and goes home
+    await pg.locator('.topbar').getByRole('button', { name: 'Cancel Contact' }).click(); await pg.waitForSelector('#asc-cancel-title');
+    await pg.locator('.modal').getByRole('button', { name: 'Cancel Contact', exact: true }).click();
+    await pg.waitForFunction(() => !/#asc\/contact\//.test(location.hash));
+    check('Cancel Contact deletes the contact and leaves it', !(await contactOf(id)) && !/#asc\/contact\//.test(pg.url()));
+    // With a client: consent given on the cancelled contact is undone
+    await go('#asc');
+    id = await newCall();
+    await pg.fill('#i-first', 'Jayden'); await pg.fill('#i-last', 'Ruiz'); await pg.click('#i-search');
+    await pg.waitForSelector('.asc-result-group');
+    await btn('Select Jayden Ruiz', true).click(); await pg.waitForTimeout(500);
+    if (await count('#h-confirm')) { await btn('Yes, It’s Them', true).click(); await pg.waitForTimeout(600); }
+    await until(async () => !!(await contactOf(id)).clientId);
+    const cid = (await contactOf(id)).clientId;
+    if (!(await pg.isChecked('#asc-consent').catch(() => true))) { await pg.check('#asc-consent'); await pg.waitForTimeout(700); }
+    const before = (await source()).clients.find((c) => c.id === cid).ascConsent;
+    await pg.locator('.topbar').getByRole('button', { name: 'Cancel Contact' }).click(); await pg.waitForSelector('#asc-cancel-title');
+    check('for a client, it says what stays on their record', (await text('.modal')).includes('Kept'));
+    await pg.locator('.modal').getByRole('button', { name: 'Cancel Contact', exact: true }).click();
+    await pg.waitForFunction(() => !/#asc\/contact\//.test(location.hash));
+    const after = (await source()).clients.find((c) => c.id === cid).ascConsent;
+    check('consent given on it is undone', !before || before.contactId !== id || !after || after.contactId !== id);
+    check('a closed contact has no Cancel button', await (async () => { const db = await source(); const kc = db.contacts.find((x) => x.status === 'closed'); await go('#asc/contact/' + kc.id + '/wrap-up'); await pg.waitForSelector('.asc-closed, .asc-locked, .x3'); return (await pg.locator('.topbar').getByRole('button', { name: 'Cancel Contact' }).count()) === 0; })());
   });
 
   await part('Accessibility', async () => {

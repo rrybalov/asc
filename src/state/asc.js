@@ -75,6 +75,8 @@ export function useAscMutations() {
   // Closing also saves the automatic summary as a case note, which comes back with the closed contact.
   // Closing can change the client's status (open items, a dropped call's callback), so their record and lists reload.
   const closeContact = useCallback((k, body) => source.closeContact(k.id, body).then((r) => { apply(r); ['starred', 'myActions', 'actions:'].concat(k.clientId ? ['client:' + k.clientId] : []).forEach((prefix) => dispatch({ type: 'invalidate', prefix })); return r.contact; }, fail), [source, apply, fail, dispatch]);
+  // v5.16: cancelling deletes the contact; every list it could be in reloads.
+  const cancelContact = useCallback((k) => source.cancelContact(k.id).then((r) => { ['contacts:', 'asc-next:', 'history:', 'starred', 'myActions', 'actions:'].concat(k.clientId ? ['client:' + k.clientId] : []).forEach((prefix) => dispatch({ type: 'invalidate', prefix })); return r; }, fail), [source, fail, dispatch]);
   const lookupContact = useCallback((ref) => source.lookupContact(ref), [source]);
   // Supervisors only: correct a closed contact, with a reason, then save it (which writes a correction note).
   const startCorrection = useCallback((k, reason) => source.startCorrection(k.id, { reason }).then((r) => apply(r).contact, fail), [source, apply, fail]);
@@ -86,7 +88,7 @@ export function useAscMutations() {
     if (done) toast(done);
     return r;
   }, fail), [source, dispatch, fail, toast]);
-  return { createContact, updateContact, linkContact, closeContact, lookupContact, startCorrection, finishCorrection, setAscStatus };
+  return { createContact, updateContact, linkContact, closeContact, cancelContact, lookupContact, startCorrection, finishCorrection, setAscStatus };
 }
 
 // Earlier contacts with no client record that may be this person (by name, phone or event ID).
