@@ -8,6 +8,7 @@ import { StarButton, clientRoute } from '../../ui/records.jsx';
 import { displayName, dobText, matches, sortRows } from '../../lib.js';
 import { TABLES } from '../../tables.js';
 import { PageHead } from './HubShell.jsx';
+import { PreviewButton } from './Home.jsx';
 
 const T = TABLES.starred;
 
@@ -42,7 +43,7 @@ export function Starred() {
               head={<>
                 <div className="th" role="columnheader">Action</div>
                 <SortHead defs={T.cols} sort={sort} onSort={(d) => { onSort(d); p.reset(); }} />
-                <div className="th" role="columnheader">SSN</div><div className="th" role="columnheader">MCI ID</div><div className="th" role="columnheader">CoLabs</div>
+                <div className="th" role="columnheader">SSN</div><div className="th" role="columnheader">MCI ID</div><div className="th" role="columnheader">CoLabs</div><div className="th" role="columnheader"><span className="sr-only">Preview</span></div>
               </>}>
               {p.items.map((c) => (
                 <div className="tr is-row" role="row" key={c.id}>
@@ -53,6 +54,7 @@ export function Starred() {
                   <div className="td" role="cell">*{c.ssn4}</div>
                   <div className="td" role="cell">{c.mci}</div>
                   <div className="td tag-list" role="cell">{c.colabs.map((k) => <span className="chip-tag" key={k}>{colabTag(k)}</span>)}</div>
+                  <div className="td" role="cell"><PreviewButton c={c} /></div>
                 </div>
               ))}
             </Table>

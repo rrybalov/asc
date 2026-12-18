@@ -2213,3 +2213,12 @@ strong.asc-next-text { cursor: default; }
 .asc-flag-chips li.is-more button:hover { text-decoration: underline; }
 .asc-flag-chips li.is-more button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .panel-card.is-compact-star .asc-flag-chips.is-all { flex-wrap: wrap; }
+
+/* v5.19: take the client off a contact */
+.asc-linked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.asc-linked > .asc-client-line { flex: 1 1 260px; min-width: 0; }
+.asc-linked-off { flex: none; }
+.asc-unlink { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--white); }
+.asc-unlink p { margin: 0; }
+.asc-unlink-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--slate); }
+.btn-outline.is-danger { color: var(--red-text); border-color: var(--red-text); }

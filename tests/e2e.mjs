@@ -57,7 +57,7 @@ async function run(mode) {
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 50[03]|status of 404/.test(m.text())) errors.push(m.text()); });
 
   // The data the app is showing, read from its source for comparison.
-  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc518.db'))));
+  const source = async () => (api ? (await fetch(ORIGIN + '/api/__db')).json() : pg.evaluate(() => JSON.parse(localStorage.getItem('asc519.db'))));
   const go = async (hash) => { await pg.goto(BASE + hash); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const reload = async () => { await pg.reload(); await pg.waitForSelector('#main'); await pg.waitForTimeout(80); };
   const btn = (name, exact) => pg.getByRole('button', { name, exact });
@@ -445,7 +445,7 @@ async function run(mode) {
   // values the Replit prototype shows (with correct calendar dates: the prototype shifts date-only values back a day).
   const periodsChip = async () => ((await count('.addr-periods')) ? (await pg.locator('.addr-periods').textContent()).replace(/\s+/g, ' ').trim() : '');
   // Address screens remember their view, filter, sort and open row; each part starts from the defaults.
-  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc518.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc518.prefs', JSON.stringify(p)); });
+  const freshAddressPrefs = () => pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('asc519.prefs') || '{}'); Object.keys(p).filter((k) => k.startsWith('address.') || k === 'sort.addresses').forEach((k) => delete p[k]); localStorage.setItem('asc519.prefs', JSON.stringify(p)); });
   await part('Address: overview', async () => {
     await go('#client/c1/overview');
     if ((await btn('Contact Information').getAttribute('aria-pressed')) !== 'true') await btn('Contact Information').click();
@@ -769,7 +769,7 @@ async function run(mode) {
         old.clients.forEach((c) => { delete c.sources; delete c.ssnFull; });
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept', clientId: 'c1', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v2.1' });
-        localStorage.setItem('asc518.db', JSON.stringify(old));
+        localStorage.setItem('asc519.db', JSON.stringify(old));
       }, db);
       await go('#client/c1/case-notes');
       await reload();
@@ -787,7 +787,7 @@ async function run(mode) {
         const d = new Date(); const p = (n) => String(n).padStart(2, '0');
         old.notes.unshift({ id: 'kept3', clientId: 'c2', date: p(d.getMonth() + 1) + '/' + p(d.getDate()) + '/' + d.getFullYear(), edited: false, restricted: false, tag: 'PERSONAL', author: 'u1', text: 'Written in v3.0' });
         old.actions.find((a) => a.clientId === 'c2').text = 'Changed in v3.0';
-        localStorage.setItem('asc518.db', JSON.stringify(old));
+        localStorage.setItem('asc519.db', JSON.stringify(old));
       }, db);
       await go('#client/c2/case-notes');
       await reload();
@@ -811,7 +811,7 @@ async function run(mode) {
         old.clients = old.clients.filter((c) => c.id !== 'c65');
         old.clients.forEach((c) => { c.colabs = c.colabs.filter((x) => x !== 'ASC'); });
         old.actions.find((a) => a.clientId === 'c4').text = 'Changed in v3.1';
-        localStorage.setItem('asc518.db', JSON.stringify(old));
+        localStorage.setItem('asc519.db', JSON.stringify(old));
       }, db);
       await reload();
       const after = await source();
@@ -828,7 +828,7 @@ async function run(mode) {
       await pg.waitForSelector('h1.is-welcome');
       const db = await source();
       check('restores the sample data at once, no confirm step', !db.notes.some((n) => n.text === 'Written in v2.1') && db.reports.length === 0);
-      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc518.prefs'))) === '{}');
+      check('clears saved choices', (await pg.evaluate(() => localStorage.getItem('asc519.prefs'))) === '{}');
       await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click();
       await pg.waitForSelector('.toast:has-text("Your changes are back")');
       check('Undo puts your data back', (await source()).notes.some((n) => n.text === 'Written in v2.1') && (await source()).notes.length === kept.notes.length);
@@ -2478,6 +2478,49 @@ async function run(mode) {
     check('a screening answer can be undone from the toast too', k1.screening.food === 'Yes' && !k2.screening.food);
     await pg.fill('#asc-story', 'Typing here'); await pg.waitForTimeout(900);
     check('typing doesn’t pop a toast', !(await pg.locator('.toast').isVisible().catch(() => false)) || !(await text('.toast')).includes('Call notes'));
+  });
+
+  await part('v5.19: Preview on starred rows, and taking the wrong client off a contact', async () => {
+    await pg.setViewportSize({ width: 1366, height: 900 });
+    await go('#home'); await pg.waitForSelector('[aria-label="Starred clients"] .tr.is-row');
+    const star = pg.locator('[aria-label="Starred clients"] .tr.is-row').first();
+    check('each starred row has a Preview button, always showing', (await star.getByRole('button', { name: /^Preview/ }).isVisible()) && (await count('[aria-label="Starred clients"] .row-acts')) === 0);
+    await star.getByRole('button', { name: /^Preview/ }).click(); await pg.waitForSelector('.modal .peek');
+    check('Preview shows a client’s status, what’s open and recent contacts, beside the list', (await text('.modal')).includes('ASC status') && (await text('.modal')).includes('Still open') && (await count('.modal a:has-text("Open Profile")')) === 1);
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('.modal', { state: 'detached' });
+    await go('#starred-clients'); await pg.waitForSelector('[aria-label="Starred clients"] .tr.is-row');
+    check('the Starred Clients page has it too', await pg.locator('[aria-label="Starred clients"] .tr.is-row').first().getByRole('button', { name: /^Preview/ }).isVisible());
+    // Take the wrong client off
+    await go('#asc');
+    const id = await newCall();
+    await btn('Add New Case Note', true).click(); await pg.fill('#k-note-draft', 'Before we knew who it was.');
+    await pg.locator('.composer').getByRole('button', { name: 'Save', exact: true }).click(); await pg.waitForTimeout(600);
+    await pg.fill('#i-first', 'Jayden'); await pg.fill('#i-last', 'Ruiz'); await pg.click('#i-search'); await pg.waitForSelector('.asc-result-group');
+    await btn('Select Jayden Ruiz', true).click(); await pg.waitForTimeout(500);
+    if (await count('#h-confirm')) { await btn('Yes, It’s Them', true).click(); await pg.waitForTimeout(600); }
+    await until(async () => !!(await contactOf(id)).clientId);
+    const cid = (await contactOf(id)).clientId;
+    const noteId = (await source()).notes.find((n) => n.clientId === cid && n.text === 'Before we knew who it was.');
+    check('finding them moved the contact’s note to their record', !!noteId);
+    await btn('Wrong Person?', true).click(); await pg.waitForTimeout(150);
+    check('Wrong Person? asks first, saying what changes', (await text('.asc-unlink')).includes('Take Jayden Ruiz off this contact?') && (await pg.evaluate(() => document.activeElement.id)) === 'asc-unlink-go');
+    await btn('Keep Them', true).click();
+    check('Keep Them leaves them on', (await contactOf(id)).clientId === cid && (await count('.asc-unlink')) === 0);
+    await btn('Wrong Person?', true).click(); await btn('Take Them Off', true).click(); await pg.waitForTimeout(800);
+    let k = await contactOf(id); let db = await source();
+    check('Take Them Off takes them off the contact', !k.clientId && !k.identity && (await count('#i-first')) === 1 && (await text('.toast')).includes('taken off this contact'));
+    check('the contact’s note comes back to it, off their record', k.notes.some((n) => n.text === 'Before we knew who it was.') && !db.notes.some((n) => n.clientId === cid && n.text === 'Before we knew who it was.'));
+    check('the log says so', k.log.some((l) => l.text === 'Took Jayden Ruiz off the contact'));
+    await pg.locator('.toast [data-shortcut="undo"]').click(); await pg.waitForTimeout(900);
+    check('Undo puts them back', (await contactOf(id)).clientId === cid);
+    await btn('Wrong Person?', true).click(); await btn('Take Them Off', true).click(); await pg.waitForTimeout(800);
+    // and add another
+    await pg.fill('#i-first', 'Rosa'); await pg.fill('#i-last', 'Graham'); await pg.click('#i-search'); await pg.waitForSelector('.asc-result-group');
+    await btn('Select Rosa Graham', true).click(); await pg.waitForTimeout(500);
+    if (await count('#h-confirm')) { await btn('Yes, It’s Them', true).click(); await pg.waitForTimeout(600); }
+    await until(async () => !!(await contactOf(id)).clientId);
+    k = await contactOf(id);
+    check('and another client can be added', k.clientId && k.clientId !== cid);
   });
 
   await part('Accessibility', async () => {

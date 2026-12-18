@@ -56,8 +56,8 @@ export const TABLES = {
       { key: 'sortName', label: 'Client Name', type: 'text' }, { key: 'dob', label: 'Date of Birth (Age)', type: 'date' },
       { key: 'favorited', label: 'Date Favorited', type: 'date' }
     ],
-    grid: '52px minmax(150px,1.4fr) 156px 132px 64px 120px minmax(120px,1fr)',
-    min: 880, sort: { key: 'favorited', dir: 'desc' }
+    grid: '52px minmax(150px,1.4fr) 156px 132px 64px 120px minmax(120px,1fr) 104px',
+    min: 980, sort: { key: 'favorited', dir: 'desc' }
   },
   search: {
     grid: '58px minmax(150px,1.2fr) minmax(140px,1fr) minmax(220px,1.6fr) minmax(170px,1.2fr)',

@@ -259,6 +259,7 @@ export function normalizeContact(k) {
     links: arr(k.links).map((l) => ({ actionId: str(l.actionId), ixId: strOrNull(l.ixId), auto: strOrNull(l.auto) })),
     urgent: k.urgent ? { dest: str(k.urgent.dest), how: str(k.urgent.how), need: str(k.urgent.need), note: str(k.urgent.note), at: str(k.urgent.at) } : null,
     cancelled: k.cancelled ? { at: str(k.cancelled.at), by: str(k.cancelled.by) } : null,
+    linkUndo: k.linkUndo ? { newEnrollment: bool(k.linkUndo.newEnrollment) } : null,
     fresh: bool(k.fresh),
     abandoned: k.abandoned ? { reason: str(k.abandoned.reason), note: str(k.abandoned.note), callback: bool(k.abandoned.callback), at: str(k.abandoned.at) } : null,
     eventStatus: eventStatusOf(k.eventStatus),
@@ -291,7 +292,7 @@ export function normalizeHistory(h) {
 // person is identified, register a client and move the contact's notes and action items onto their record.
 export const normalizeContactChange = (r) => ({
   contact: normalizeContact(r.contact), client: r.client ? normalizeClient(r.client) : null,
-  notes: (r.notes || []).map(normalizeNote), actions: (r.actions || []).map(normalizeAction), removeActions: r.removeActions || []
+  notes: (r.notes || []).map(normalizeNote), actions: (r.actions || []).map(normalizeAction), removeActions: r.removeActions || [], removeNotes: r.removeNotes || []
 });
 
 // ------------------------------------------------------------------ ASC outreach

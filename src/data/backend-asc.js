@@ -641,6 +641,10 @@ export function linkContact(db, id, body = {}) {
     identity = 'new';
   } else throw new BadRequest('Choose a client or register a new one.');
 
+  // v5.19: what linking changes, so taking the client off again can put it back
+  const wasEnrolled = (c.enrollments || []).some((e) => e.name === ASC_ENROLLMENT && e.kind === 'active');
+  const hadColab = c.colabs.indexOf('ASC') >= 0;
+  const hadOptIn = !!c.ascOptIn, hadConsent = !!c.ascConsent, hadManual = c.ascManual || null;
   enroll(c);
   c.ascManual = null;
   Object.assign(k, { clientId: c.id, identity, path: 'client', candidateId: null, unverifiedName: '', identifiedIn: body.from === 'intake' ? 'intake' : 'identify' });
@@ -664,10 +668,62 @@ export function linkContact(db, id, body = {}) {
   });
   if (k.group) k.linkedPrior = 'linked';
   const moved = moveToClient(db, k);
+  k.linkUndo = { newEnrollment: !wasEnrolled, colabAdded: !hadColab, hadOptIn, hadConsent, manual: hadManual, notes: moved.notes.map((n) => n.id), actions: moved.actions.map((a) => a.id) };
   const sync = syncFollowUps(db, k);
   syncAscService(db, c);
   appendLog(k, [{ key: 'identity', text: (identity === 'new' ? 'Registered ' + c.first + ' ' + c.last + ' in MCI' : 'Matched ' + c.first + ' ' + c.last + ' in MCI') + ' and put the contact on their record' }].concat(earlier.notes.length || earlier.actions.length || k.group ? [{ key: 'linkedPrior', text: 'Earlier contacts moved to their record' }] : []), db.userId);
   return { contact: full(db, k), client: clientOut(db, c), notes: moved.notes.concat(earlier.notes), actions: moved.actions.concat(earlier.actions, sync.changed).map(clone), removeActions: sync.removed };
+}
+
+// v5.19: take the client off an open contact (the wrong person was picked), so another can be found or it can stay
+// anonymous. What linking did is undone: the contact's own notes and action items come back to it, the scheduled
+// follow-up and the contact info it saved leave their record, and consent and opt-in given on this contact are
+// cleared. If this contact is what enrolled them in ASC, and they have no other contact, the enrollment goes too.
+// Case notes and action items added to their record during the call stay there.
+export function unlinkContact(db, id) {
+  ensure(db);
+  const k = findContact(db, id);
+  if (k.status !== 'open') throw new BadRequest('Only an open contact can change who the client is. Ask a supervisor to correct a closed one.');
+  if (!k.clientId) throw new BadRequest('This contact isn’t on a client record.');
+  const c = findClient(db, k.clientId);
+  const u = k.linkUndo || {};
+  const removeActions = [], removeNotes = [];
+  // The scheduled follow-up made on their record for this contact
+  (k.links || []).filter((l) => l.auto === 'scheduled').forEach((l) => {
+    const a = db.actions.find((x) => x.id === l.actionId);
+    if (a && !a.done) { db.actions.splice(db.actions.indexOf(a), 1); removeActions.push(a.id); }
+  });
+  k.links = (k.links || []).filter((l) => l.auto !== 'scheduled');
+  // The contact's own notes and action items, moved to their record when they were found, come back
+  (u.notes || []).forEach((nid) => {
+    const n = db.notes.find((x) => x.id === nid); if (!n) return;
+    db.notes.splice(db.notes.indexOf(n), 1); removeNotes.push(n.id);
+    k.notes.push({ id: n.id, text: n.text, restricted: !!n.restricted, date: n.date, author: n.author, edited: !!n.edited });
+  });
+  (u.actions || []).forEach((aid) => {
+    const a = db.actions.find((x) => x.id === aid); if (!a) return;
+    db.actions.splice(db.actions.indexOf(a), 1); removeActions.push(a.id);
+    k.actions.push({ id: a.id, text: a.text, assignee: a.assignee, due: a.due, done: !!a.done, edited: !!a.edited });
+  });
+  if (c.ascConsent && c.ascConsent.contactId === k.id) c.ascConsent = null;
+  if (c.ascOptIn && c.ascOptIn.contactId === k.id) c.ascOptIn = null;
+  c.addresses = (c.addresses || []).filter((a) => a.id !== 'asc-' + k.id);
+  const others = db.contacts.some((x) => x.id !== k.id && x.clientId === c.id);
+  if (u.newEnrollment && !others) {
+    c.enrollments = (c.enrollments || []).filter((e) => !(e.name === ASC_ENROLLMENT && e.kind === 'active'));
+    if (u.colabAdded) c.colabs = c.colabs.filter((x) => x !== 'ASC');
+    c.services = (c.services || []).filter((s) => s.id !== 'asc');
+    c.instances = (c.instances || []).filter((i) => i.service !== ASC_SERVICE);
+    if (u.manual) c.ascManual = u.manual;
+  }
+  const name = c.first + ' ' + c.last;
+  Object.assign(k, { clientId: null, identity: null, path: null, candidateId: null, identifiedIn: null, linkUndo: null });
+  k.intake.optIn = null; k.intake.consentOnFile = ''; k.intake.coverageConfirmed = null; k.intake.callerConfirmed = null;
+  if (k.group) k.linkedPrior = null;
+  const sync = syncFollowUps(db, k);
+  if (u.newEnrollment && !others) { /* no service rows to rebuild */ } else syncAscService(db, c);
+  appendLog(k, [{ key: 'identity', text: 'Took ' + name + ' off the contact' }], db.userId);
+  return { contact: full(db, k), client: clientOut(db, c), removeNotes, removeActions: removeActions.concat(sync.removed) };
 }
 
 // ASC shows on the client's Services tab: one service row, with one instance per contact (its units and site).
