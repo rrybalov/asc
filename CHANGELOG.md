@@ -3,6 +3,11 @@
 Each version is kept on an `archive/` branch. See "Versions and rolling back" in the README. v5 and later live in this repository; v1.0 to v4.7 are in `rrybalov/dhs-asc`.
 
 
+## v5.19.1
+- Home, starred clients: flags wrap to a second line (and a long flag wraps inside its chip) instead of running under Preview; the columns' minimum widths are smaller so the table fits a smaller screen, with dates and events wrapping.
+- Urgent Routing: dialog buttons keep their words on one line ("Continue to Wrap Up" no longer wraps).
+- Wrap Up: the Crisis transfer box keeps its top border and padding when it's the first thing on the step.
+
 ## v5.19
 - Preview is back on starred client rows (Home and the Starred Clients page), as its own column that's always showing.
 - Wrong Person? beside the client on an open contact. It asks first and says what changes, then takes them off: the contact's own notes and action items come back to it, its scheduled follow-up and the contact info it saved leave their record, consent and opt-in given on it are cleared, and if this contact is what enrolled them in ASC (and they have no other contact) the enrollment is undone. Case notes and action items added to their record during the call stay. The section offers Find them and Or stay anonymous again, so another client can be added. Undo in the toast puts them back. Logged on the contact.
