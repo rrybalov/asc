@@ -48,6 +48,7 @@ const routes = [
   ['GET', /^\/asc\/contacts\/([^/]+)$/, (m) => api.getContact(db, m[1])],
   ['PATCH', /^\/asc\/contacts\/([^/]+)$/, (m, q, body) => api.updateContact(db, m[1], body)],
   ['POST', /^\/asc\/contacts\/([^/]+)\/link$/, (m, q, body) => api.linkContact(db, m[1], body)],
+  ['POST', /^\/asc\/contacts\/([^/]+)\/unlink$/, (m) => api.unlinkContact(db, m[1])],
   ['POST', /^\/asc\/contacts\/([^/]+)\/close$/, (m, q, body) => api.closeContact(db, m[1], body)],
   ['POST', /^\/asc\/contacts\/([^/]+)\/correction$/, (m, q, body) => api.startCorrection(db, m[1], body)],
   ['POST', /^\/asc\/contacts\/([^/]+)\/correction\/finish$/, (m) => api.finishCorrection(db, m[1])],

@@ -55,7 +55,7 @@ export function useAscMutations() {
   const { source, dispatch, toast } = useApi();
   const refreshLists = useCallback(() => ['contacts:', 'history:', 'asc-next:', 'asc-referrals', 'asc-people:'].forEach((prefix) => dispatch({ type: 'invalidate', prefix })), [dispatch]);
   const apply = useCallback((r) => {
-    dispatch({ type: 'records', records: { contacts: [r.contact], clients: r.client ? [r.client] : undefined, notes: r.notes, actions: r.actions, removeActions: r.removeActions } });
+    dispatch({ type: 'records', records: { contacts: [r.contact], clients: r.client ? [r.client] : undefined, notes: r.notes, actions: r.actions, removeActions: r.removeActions, removeNotes: r.removeNotes } });
     refreshLists();
     return r;
   }, [dispatch, refreshLists]);
@@ -73,6 +73,8 @@ export function useAscMutations() {
     });
   }, [source, dispatch, apply, fail]);
   const linkContact = useCallback((k, body) => source.linkContact(k.id, body).then(apply, fail), [source, apply, fail]);
+  // v5.19: take the client off an open contact; their record reloads, since enrollment or status can change.
+  const unlinkContact = useCallback((k) => { const cid = k.clientId; return source.unlinkContact(k.id).then((r) => { apply(r); ['starred', 'myActions', 'actions:', 'client:' + cid].forEach((prefix) => dispatch({ type: 'invalidate', prefix })); return r; }, fail); }, [source, apply, fail, dispatch]);
   // Closing also saves the automatic summary as a case note, which comes back with the closed contact.
   // Closing can change the client's status (open items, a dropped call's callback), so their record and lists reload.
   const closeContact = useCallback((k, body) => source.closeContact(k.id, body).then((r) => { apply(r); ['starred', 'myActions', 'actions:'].concat(k.clientId ? ['client:' + k.clientId] : []).forEach((prefix) => dispatch({ type: 'invalidate', prefix })); return r.contact; }, fail), [source, apply, fail, dispatch]);
@@ -89,7 +91,7 @@ export function useAscMutations() {
     if (done) toast(done);
     return r;
   }, fail), [source, dispatch, fail, toast]);
-  return { createContact, updateContact, linkContact, closeContact, cancelContact, lookupContact, startCorrection, finishCorrection, setAscStatus };
+  return { createContact, updateContact, linkContact, unlinkContact, closeContact, cancelContact, lookupContact, startCorrection, finishCorrection, setAscStatus };
 }
 
 // Earlier contacts with no client record that may be this person (by name, phone or event ID).

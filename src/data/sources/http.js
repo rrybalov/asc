@@ -58,6 +58,7 @@ export function createHttpSource({ baseUrl, headers = {}, credentials = 'same-or
     createContact: (body) => request('POST', '/asc/contacts', body).then(normalizeContact),
     updateContact: (id, patch) => request('PATCH', '/asc/contacts/' + enc(id), patch).then(contactChange),
     linkContact: (id, body) => request('POST', '/asc/contacts/' + enc(id) + '/link', body).then(contactChange),
+    unlinkContact: (id) => request('POST', '/asc/contacts/' + enc(id) + '/unlink', {}).then(contactChange),
     closeContact: (id, body) => request('POST', '/asc/contacts/' + enc(id) + '/close', body).then(contactChange),
     startCorrection: (id, body) => request('POST', '/asc/contacts/' + enc(id) + '/correction', body).then(contactChange),
     finishCorrection: (id) => request('POST', '/asc/contacts/' + enc(id) + '/correction/finish', {}).then(contactChange),

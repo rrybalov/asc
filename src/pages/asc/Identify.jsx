@@ -314,10 +314,53 @@ function NameOnly({ k, edit }) {
   );
 }
 
+// v5.19: the client on an open contact can be taken off (the wrong person was picked), after a plain check of what
+// that changes. The section then offers Find them and Or stay anonymous again. The toast's Undo puts them back.
+function Linked({ k, edit }) {
+  const { unlinkContact, linkContact } = useAscMutations();
+  const { toast } = useApi();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const c = k.client;
+  const canChange = k.status === 'open' && !k.correction;
+  const off = () => {
+    setBusy(true);
+    const cid = k.clientId, name = c ? c.first + ' ' + c.last : 'The client';
+    unlinkContact(k).then(() => {
+      setBusy(false); setAsking(false);
+      toast(name + ' taken off this contact', { undo: () => linkContact({ ...k, clientId: null }, { clientId: cid, from: 'intake' }) });
+      focusLater('i-first');
+    }, () => setBusy(false));
+  };
+  return (
+    <>
+      <div className="asc-linked">
+        <ClientLine k={k} />
+        {canChange && !asking && <button type="button" className="btn-text is-small asc-linked-off" onClick={() => { setAsking(true); focusLater('asc-unlink-go'); }}>Wrong Person?</button>}
+      </div>
+      {asking && (
+        <div className="asc-unlink" id="asc-unlink" role="group" aria-labelledby="asc-unlink-h">
+          <p id="asc-unlink-h"><strong>Take {c ? c.first + ' ' + c.last : 'them'} off this contact?</strong></p>
+          <ul className="asc-unlink-list">
+            <li>This contact’s notes and action items come back to it, and its scheduled follow-up leaves their record.</li>
+            <li>Consent and opt-in given on this contact are cleared{k.linkUndo && k.linkUndo.newEnrollment ? ', and if this contact is what enrolled them in ASC, the enrollment is undone' : ''}.</li>
+            <li>Case notes and action items added to their record during the call stay there.</li>
+          </ul>
+          <div className="asc-inline-row">
+            <button type="button" className="btn-outline is-danger" id="asc-unlink-go" onClick={off} disabled={busy}>Take Them Off</button>
+            <button type="button" className="btn-text" onClick={() => { setAsking(false); focusLater('h-summary'); }}>Keep Them</button>
+          </div>
+        </div>
+      )}
+      <PossibleLinks k={k} edit={edit} />
+    </>
+  );
+}
+
 // The whole "who the client is" block on Intake.
 export function ClientSection({ k, edit, openModal, open }) {
   const [newFrom, setNewFrom] = useState(null);
-  if (k.clientId) return <><ClientLine k={k} /><PossibleLinks k={k} edit={edit} /></>;
+  if (k.clientId) return <Linked k={k} edit={edit} />;
   if (k.identity === 'unverified') return <NameOnly k={k} edit={edit} />;
   if (k.path === 'anon') return <Anonymous k={k} edit={edit} />;
   if (newFrom) return <NewClient k={k} start={newFrom} cancel={() => setNewFrom(null)} />;

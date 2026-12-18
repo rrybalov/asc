@@ -5,6 +5,7 @@ import { useStarred, useMyActions, useMyNotes, useClientsById, useSession } from
 import { Link } from '../../router.jsx';
 import { Segmented, Loaded, Table } from '../../ui/controls.jsx';
 import { AscStatus, FlagChips, StatusPill } from '../asc/parts.jsx';
+import { useModalControls } from '../../state/modal.js';
 import { usDate, SUPERVISOR, plural } from '../../data/asc.js';
 import { useNextUp, useContacts, useCloseouts, useTeamWork } from '../../state/asc.js';
 import { NextSteps } from '../asc/Outreach.jsx';
@@ -17,7 +18,7 @@ const PER_PAGE = 10;
 // Starred clients as a table (v5): where each stands with ASC, when they were last contacted, their last event and
 // what's flagged. The star works as in ClientView.
 // Compact (v5.1): four to a page, one line each, so Recent Action Items and Recent Case Notes show without scrolling.
-const STAR_SPEC = { grid: '36px minmax(120px,1fr) minmax(124px,.9fr) minmax(180px,1.2fr) minmax(184px,1.2fr) minmax(184px,1.4fr)', min: 860 };
+const STAR_SPEC = { grid: '36px minmax(120px,1fr) minmax(124px,.9fr) minmax(180px,1.2fr) minmax(184px,1.2fr) minmax(184px,1.4fr) 104px', min: 960 };
 const STAR_PAGE = 4;
 function StarredTable({ scope }) {
   const { query, clients } = useStarred();
@@ -47,7 +48,7 @@ function StarredTable({ scope }) {
       </div>
       <Loaded query={query} what="starred clients">{() => (starred.length ? (
         <Table label="Starred clients" spec={STAR_SPEC} empty="No starred clients."
-          head={['Star', 'Client', 'Status', 'Last contacted', 'Last event', 'Flags'].map((h) => <div className="th" role="columnheader" key={h}>{h === 'Star' ? <span className="sr-only">Star</span> : h}</div>)}>
+          head={['Star', 'Client', 'Status', 'Last contacted', 'Last event', 'Flags', 'Preview'].map((h) => <div className="th" role="columnheader" key={h}>{h === 'Star' || h === 'Preview' ? <span className="sr-only">{h}</span> : h}</div>)}>
           {shown.map((c) => {
             const a = c.asc, last = a && a.lastContact;
             return (
@@ -58,6 +59,7 @@ function StarredTable({ scope }) {
                 <div className="td is-nowrap" role="cell">{last ? <span title={'By ' + staffName(last.staff)}>{usDate(last.at)} <span className="asc-muted">· {ago(last.at)}</span></span> : <span className="asc-muted">Never</span>}</div>
                 <div className="td star-event" role="cell">{last ? <><Link className="link-btn mono" to={{ page: 'contact', id: last.id, step: last.eventStatus === 'progress' ? 'intake' : 'wrap-up' }}>{last.ref}</Link><StatusPill k={{ eventStatus: last.eventStatus }} /></> : <span className="asc-muted">—</span>}</div>
                 <div className="td" role="cell">{a ? <FlagChips flags={a.flags} max={1} label={'Flags for ' + fullName(c)} /> : <span className="asc-muted">—</span>}</div>
+                <div className="td" role="cell"><PreviewButton c={c} /></div>
               </div>
             );
           })}
@@ -68,8 +70,12 @@ function StarredTable({ scope }) {
     </section>
   );
 }
-// v5.18: no Preview, Call or In Person on a starred client's row. The name opens their record, which has all of it,
-// and the buttons covered the row's flags (+2 more) on hover.
+// v5.18: no Call or In Person on a starred client's row; the name opens their record. v5.19: Preview is back, as its
+// own column that's always there (it no longer appears on hover over the flags).
+export function PreviewButton({ c }) {
+  const { openModal } = useModalControls();
+  return <button type="button" className="btn-outline is-small" onClick={() => openModal('peek', { clientId: c.id })}><Icon name="eye" size={14} />Preview<span className="sr-only"> {fullName(c)}</span></button>;
+}
 const ago = (iso) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 
 function RecentActions({ scope }) {

@@ -137,7 +137,7 @@ const FOCUS = async (p, max = 60) => {
   await audit('client overview', () => go('#client/c1/overview'));
   await audit('search dialog advanced', async () => { await go('#home'); await p.click('.page-tools .search-launch'); await p.waitForSelector('.modal'); await p.click('text=Advanced Search'); });
   await audit('shortcuts dialog', async () => { await p.keyboard.press('Escape'); await p.keyboard.press('Alt+Slash'); await p.waitForSelector('.kbd-list'); });
-  // v5.18: starred rows have no Preview, so the client preview isn't reachable from there any more
+  await audit('peek client', async () => { await p.keyboard.press('Escape'); await go('#home'); await p.locator('[aria-label="Starred clients"] .tr.is-row').first().getByRole('button', { name: /^Preview/ }).click(); await p.waitForSelector('.modal .peek'); });
   await audit('peek contact', async () => { await p.keyboard.press('Escape'); await go('#asc/all'); const r = p.locator('.table[aria-label="ASC contacts"] .tr.is-row').first(); await r.hover(); await r.getByRole('button', { name: /^Preview/ }).click(); await p.waitForSelector('.peek'); });
   await audit('intake new call', async () => { await p.keyboard.press('Escape'); await go('#home'); await p.keyboard.press('Alt+KeyN'); await p.waitForURL(/intake$/); await p.waitForTimeout(800); });
   await audit('intake with needs and help', async () => {
